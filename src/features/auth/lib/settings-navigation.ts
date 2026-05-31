@@ -5,11 +5,6 @@ export const SETTINGS_SECTIONS = [
     title: "Настройки учетной записи",
   },
   {
-    id: "security_and_account_access",
-    href: "/settings/security_and_account_access",
-    title: "Безопасность и доступ к учетной записи",
-  },
-  {
     id: "privacy_and_safety",
     href: "/settings/privacy_and_safety",
     title: "Конфиденциальность и безопасность",
@@ -34,23 +29,44 @@ export function findSettingsSection(sectionId: string | null | undefined) {
   return SETTINGS_SECTIONS.find((section) => section.id === sectionId) ?? null;
 }
 
+export const ACCOUNT_SUBSECTIONS = [
+  {
+    description: "Email, вход и выход из аккаунта.",
+    id: "account_info",
+    href: "/settings/account_info",
+    title: "Учетная запись",
+  },
+  {
+    description: "Отключите аккаунт и временно скройте профиль, посты и комментарии.",
+    id: "deactivate_account",
+    href: "/settings/deactivate_account",
+    title: "Отключение аккаунта",
+  },
+] as const;
+
+export type AccountSubsectionId = (typeof ACCOUNT_SUBSECTIONS)[number]["id"];
+
+export function findAccountSubsection(
+  subsectionId: string | null | undefined,
+) {
+  return ACCOUNT_SUBSECTIONS.find((subsection) => subsection.id === subsectionId) ?? null;
+}
+
 export const PRIVACY_AND_SAFETY_SUBSECTIONS = [
   {
-    description:
-      "Определите, что вы хотите видеть, на основе своих предпочтений, таких как интересы.",
+    description: "Темы и интересы для рекомендаций.",
     id: "content_you_see",
     href: "/settings/content_you_see",
     title: "Контент, который вы видите",
   },
   {
-    description:
-      "Управляйте игнорируемыми или внесенными в черный список учетными записями, словами и уведомлениями.",
+    description: "Аккаунты, слова и уведомления.",
     id: "ignored_and_blocked",
     href: "/settings/ignored_and_blocked",
     title: "Игнорируемые и черный список",
   },
   {
-    description: "Выбирайте, кто может отправлять вам личные сообщения.",
+    description: "Кто может писать вам в личные сообщения.",
     id: "chat",
     href: "/settings/chat",
     title: "Чат",

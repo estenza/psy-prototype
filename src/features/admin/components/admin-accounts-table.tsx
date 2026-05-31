@@ -4,7 +4,6 @@ import type { SortDescriptor } from "@heroui/react";
 
 import { Chip, EmptyState, Modal, Popover, Table } from "@heroui/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
 import {
   ChevronDownIcon,
   CloseIcon,
@@ -16,7 +15,6 @@ import {
   questionButtonClassName,
 } from "@/components/ui/question-button";
 import { UserAvatar } from "@/features/auth/components/user-avatar";
-import { AdminSpecialtyTags } from "@/features/admin/components/admin-specialty-tags";
 import { AdminUserEditorModal } from "@/features/admin/components/admin-user-editor-modal";
 import { AdminUserRowActions } from "@/features/admin/components/admin-user-row-actions";
 import { ROLE_LABELS } from "@/features/auth/constants";
@@ -24,6 +22,7 @@ import type { AdminListedUser } from "@/features/admin/types";
 
 const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
   dateStyle: "medium",
+  timeZone: "Europe/Moscow",
   timeStyle: "short",
 });
 
@@ -36,8 +35,6 @@ const modalInternalPortalSelector = [
   '[data-slot="popover"]',
   '[role="listbox"]',
 ].join(", ");
-const detailsSectionLabelClassName =
-  "text-[14px] font-medium text-[var(--label-tertiary)]";
 
 const SPECIALIST_STATUS_LABELS: Record<string, string> = {
   none: "Без статуса",
@@ -195,7 +192,7 @@ function AdminSpecialtiesCell({ specialties }: { specialties: string[] }) {
 
   if (specialties.length === 0) {
     return (
-      <span className="text-[14px] leading-5 text-[var(--label-primary)]">
+      <span className="type-caption text-[var(--label-primary)]">
         {specialtiesText}
       </span>
     );
@@ -204,12 +201,12 @@ function AdminSpecialtiesCell({ specialties }: { specialties: string[] }) {
   return (
     <div
       ref={containerRef}
-      className="relative min-w-0 text-[14px] leading-5 text-[var(--label-primary)]"
+      className="relative min-w-0 type-caption text-[var(--label-primary)]"
     >
       <div
         ref={measureRef}
         aria-hidden="true"
-        className="pointer-events-none invisible absolute inset-x-0 top-0 text-[14px] leading-5"
+        className="pointer-events-none invisible absolute inset-x-0 top-0 type-caption"
       />
 
       {truncatedSpecialties === null ? (
@@ -225,7 +222,7 @@ function AdminSpecialtiesCell({ specialties }: { specialties: string[] }) {
           <Popover.Root>
             <Popover.Trigger
               aria-label="Показать все психотерапевтические подходы"
-              className="inline p-0 align-baseline text-[14px] leading-5 text-[var(--label-tertiary)]"
+              className="inline p-0 align-baseline type-caption text-[var(--label-tertiary)]"
             >
               Еще {truncatedSpecialties.hiddenCount}
             </Popover.Trigger>
@@ -234,7 +231,7 @@ function AdminSpecialtiesCell({ specialties }: { specialties: string[] }) {
               className="max-w-[360px]"
               onClick={(event) => event.stopPropagation()}
             >
-              <Popover.Dialog className="max-h-[320px] overflow-y-auto p-3 text-[14px] leading-5 text-[var(--label-primary)] outline-none">
+              <Popover.Dialog className="max-h-[320px] overflow-y-auto p-3 type-caption text-[var(--label-primary)] outline-none">
                 {specialtiesText}
               </Popover.Dialog>
               <Popover.Arrow />
@@ -262,27 +259,6 @@ function EmptyTableStateIcon() {
         strokeLinejoin="round"
       />
     </svg>
-  );
-}
-
-function InfoBlock({
-  label,
-  value,
-  className = "",
-}: {
-  label: string;
-  value: string;
-  className?: string;
-}) {
-  return (
-    <div className={`w-full ${className}`.trim()}>
-      <div className={detailsSectionLabelClassName}>
-        {label}
-      </div>
-      <div className="mt-1 text-[16px] text-[var(--label-primary)]">
-        {value}
-      </div>
-    </div>
   );
 }
 
@@ -337,7 +313,9 @@ function getPrimaryName(user: AdminListedUser, isUsersSection: boolean) {
 }
 
 function getSecondaryName(user: AdminListedUser, isUsersSection: boolean) {
-  return isUsersSection && user.nickname ? `@${user.nickname}` : null;
+  void user;
+  void isUsersSection;
+  return null;
 }
 
 function getSortableValue(
@@ -391,7 +369,7 @@ function SortColumnLabel({
   );
 }
 
-function DetailsModal({
+function EditorModal({
   onClose,
   onUserChange,
   user,
@@ -400,17 +378,6 @@ function DetailsModal({
   onUserChange: (user: AdminListedUser) => void;
   user: AdminListedUser;
 }) {
-  const [view, setView] = useState<"details" | "editor">("details");
-  const statusCopy = getStatusCopy(user);
-  const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim();
-  const primaryName = user.role === "specialist"
-    ? fullName || user.displayName
-    : user.displayName;
-  const secondaryName = user.role === "user" && user.nickname ? `@${user.nickname}` : null;
-  const isVerifiedSpecialist = user.role === "specialist"
-    && user.specialistStatus === "verified";
-  const isEditorView = view === "editor";
-
   return (
     <Modal.Backdrop
       isOpen
@@ -428,7 +395,7 @@ function DetailsModal({
         className="!p-4"
       >
         <Modal.Dialog
-          aria-label={isEditorView ? "Редактировать аккаунт" : "Карточка аккаунта"}
+          aria-label="Редактировать аккаунт"
           className="modal-surface relative w-full max-w-[720px] p-6"
         >
           <IconButton
@@ -438,137 +405,13 @@ function DetailsModal({
             icon={<CloseIcon />}
           />
 
-          {isEditorView ? (
-            <AdminUserEditorModal
-              embedded
-              initialUser={user}
-              isOpen
-              onBack={() => setView("details")}
-              onClose={() => setView("details")}
-              onSaved={onUserChange}
-            />
-          ) : (
-            <>
-              <div className="flex items-center gap-4 pr-10">
-                <UserAvatar
-                  avatarUrl={user.avatarUrl}
-                  avatarSeed={user.nickname || user.id}
-                  name={user.displayName}
-                  size="lg"
-                />
-                <div className="min-w-0">
-                  <div className="type-h2 inline-flex max-w-full items-center gap-1 font-semibold text-[var(--label-primary)]">
-                    <span className="min-w-0 truncate">{primaryName}</span>
-                    {isVerifiedSpecialist ? <VerifiedSpecialistIcon /> : null}
-                  </div>
-                  {secondaryName ? (
-                    <div className="mt-1 text-[14px] text-[var(--label-secondary)]">{secondaryName}</div>
-                  ) : null}
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <Chip color={statusCopy.color} variant="soft" className="admin-status-chip">
-                      <Chip.Label style={statusChipLabelStyle}>
-                        {statusCopy.label}
-                      </Chip.Label>
-                    </Chip>
-                    {statusCopy.note ? (
-                      <span className="text-[14px] leading-6 text-[var(--label-secondary)]">
-                        {statusCopy.note}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 grid w-full grid-cols-1 gap-8">
-                {user.role === "user" ? (
-                  <>
-                    <InfoBlock label="Имя" value={user.displayName} />
-                    <InfoBlock label="Имя аккаунта" value={secondaryName ?? "Не указано"} />
-                  </>
-                ) : null}
-
-                <div className="w-full">
-                  <div className={detailsSectionLabelClassName}>
-                    Описание
-                  </div>
-                  <div className="mt-1 text-[16px] leading-6 text-[var(--label-primary)]">
-                    {user.profileDescription?.trim() || "Описание не заполнено"}
-                  </div>
-                </div>
-
-                {user.role === "specialist" ? (
-                  <div className="w-full">
-                    <div className={detailsSectionLabelClassName}>
-                      Психотерапевтические подходы
-                    </div>
-                    <div className="mt-3">
-                      <AdminSpecialtyTags specialties={user.specialties} />
-                    </div>
-                  </div>
-                ) : null}
-
-                {user.role === "specialist" ? (
-                  <div className="w-full">
-                    <div className={detailsSectionLabelClassName}>
-                      Работает с темами
-                    </div>
-                    {user.workTopics.length > 0 ? (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {user.workTopics.map((workTopic) => (
-                          <span
-                            key={workTopic}
-                            className="rounded-full bg-[var(--fill-quaternary)] px-3 py-1 text-[14px] leading-5 text-[var(--label-primary)]"
-                          >
-                            {workTopic}
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="mt-1 text-[16px] leading-6 text-[var(--label-primary)]">
-                        Темы не выбраны
-                      </div>
-                    )}
-                  </div>
-                ) : null}
-
-                {user.role === "specialist" ? (
-                  <div className="w-full">
-                    <div className={detailsSectionLabelClassName}>
-                      Образование
-                    </div>
-                    {user.education.length > 0 ? (
-                      <div className="mt-2 grid gap-3 text-[16px] leading-6 text-[var(--label-primary)]">
-                        {user.education.map((item) => (
-                          <div key={`${item.year}-${item.institution}`}>
-                            <div>{item.year}</div>
-                            <div>{item.institution}</div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="mt-1 text-[16px] leading-6 text-[var(--label-primary)]">
-                        Образование не заполнено
-                      </div>
-                    )}
-                  </div>
-                ) : null}
-
-                <InfoBlock label="Email" value={user.email} />
-
-                <InfoBlock label="Создан" value={dateFormatter.format(new Date(user.createdAt))} />
-              </div>
-
-              <div className="mt-6 flex justify-end">
-                <Button
-                  type="button"
-                  variant="primary"
-                  onClick={() => setView("editor")}
-                >
-                  Редактировать
-                </Button>
-              </div>
-            </>
-          )}
+          <AdminUserEditorModal
+            embedded
+            initialUser={user}
+            isOpen
+            onClose={onClose}
+            onSaved={onUserChange}
+          />
         </Modal.Dialog>
       </Modal.Container>
     </Modal.Backdrop>
@@ -614,9 +457,10 @@ export function AdminAccountsTable({ section, users }: AdminAccountsTableProps) 
 
   return (
     <>
-      <Table>
+      <Table className="admin-accounts-table">
         <Table.ScrollContainer>
           <Table.Content
+            className="admin-accounts-table__content"
             aria-label={isUsersSection ? "Список пользователей" : "Список специалистов"}
             sortDescriptor={sortDescriptor}
             onSortChange={setSortDescriptor}
@@ -667,7 +511,7 @@ export function AdminAccountsTable({ section, users }: AdminAccountsTableProps) 
                       <div className="flex min-w-0 items-center gap-3">
                         <UserAvatar
                           avatarUrl={user.avatarUrl}
-                          avatarSeed={user.nickname || user.id}
+                          avatarSeed={user.id}
                           name={user.displayName}
                           size="sm"
                         />
@@ -716,7 +560,7 @@ export function AdminAccountsTable({ section, users }: AdminAccountsTableProps) 
       </Table>
 
       {selectedUser ? (
-        <DetailsModal
+        <EditorModal
           user={selectedUser}
           onClose={() => setSelectedUser(null)}
           onUserChange={setSelectedUser}

@@ -1,12 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { toast } from "@/components/feedback/toast";
 import { useState } from "react";
+import { buttonClassName } from "@/components/ui/button-styles";
 import { NotIgnoreAuthorIcon } from "@/components/ui/icons";
 import { UserAvatar } from "@/features/auth/components/user-avatar";
+import { TopicBackIcon } from "@/features/topic-creation/components/topic-creation-icons";
 import type { IgnoredAuthorSummary } from "@/features/auth/types";
 
 type IgnoredAuthorsSettingsCardProps = {
+  backHref?: string;
+  className?: string;
+  embedded?: boolean;
   initialAuthors: IgnoredAuthorSummary[];
 };
 
@@ -26,6 +32,9 @@ async function requestUnignoreAuthor(ignoredUserId: string) {
 }
 
 export function IgnoredAuthorsSettingsCard({
+  backHref,
+  className = "",
+  embedded = false,
   initialAuthors,
 }: IgnoredAuthorsSettingsCardProps) {
   const [authors, setAuthors] = useState(initialAuthors);
@@ -35,7 +44,7 @@ export function IgnoredAuthorsSettingsCard({
 
     void requestUnignoreAuthor(author.id)
       .then(() => {
-        toast.success(`${author.handle} больше не в игнор-листе`);
+        toast.success(`${author.name} больше не в игнор-листе`);
       })
       .catch((error: unknown) => {
         setAuthors((current) => (
@@ -51,13 +60,30 @@ export function IgnoredAuthorsSettingsCard({
   }
 
   return (
-    <section className="surface-elevated rounded-[28px] p-6">
+    <section className={`${embedded ? "p-6" : "surface-elevated rounded-[28px] p-6"} ${className}`.trim()}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2 className="type-h2 font-semibold text-[var(--label-primary)]">
-            Игнор-лист
-          </h2>
-          <p className="mt-2 text-[14px] leading-5 text-[var(--label-secondary)]">
+          <div className="flex min-w-0 items-center gap-3">
+            {backHref ? (
+              <Link
+                href={backHref}
+                aria-label="Назад"
+                className={buttonClassName({
+                  isIconOnly: true,
+                  size: "s",
+                  variant: "quaternary",
+                })}
+              >
+                <span className="inline-flex items-center justify-center">
+                  <TopicBackIcon />
+                </span>
+              </Link>
+            ) : null}
+            <h4 className="type-h4 min-w-0 font-semibold text-[var(--label-primary)]">
+              Игнор-лист
+            </h4>
+          </div>
+          <p className="mt-2 type-caption text-[var(--label-secondary)]">
             Посты этих авторов не будут появляться в вашей ленте. Авторы об этом не узнают.
           </p>
         </div>
@@ -70,16 +96,13 @@ export function IgnoredAuthorsSettingsCard({
               <div className="flex min-w-0 items-center gap-3">
                 <UserAvatar
                   avatarUrl={author.avatarUrl}
-                  avatarSeed={author.handle || author.id}
+                  avatarSeed={author.id}
                   name={author.name}
                   size="sm"
                 />
                 <div className="min-w-0">
                   <p className="truncate text-[16px] font-semibold text-[var(--label-primary)]">
                     {author.name}
-                  </p>
-                  <p className="truncate text-[14px] text-[var(--label-tertiary)]">
-                    {author.handle}
                   </p>
                 </div>
               </div>

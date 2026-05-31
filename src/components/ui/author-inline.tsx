@@ -34,11 +34,8 @@ type AuthorInlineProps = {
   metaClassName?: string;
 };
 
-function getHandleInitial(handle: string, name: string) {
-  const normalizedHandle = handle.replace(/^@+/, "").trim();
-  const fallbackSource = normalizedHandle || name.trim();
-
-  return fallbackSource.charAt(0).toUpperCase() || "U";
+function getAvatarInitial(name: string) {
+  return name.trim().charAt(0).toUpperCase() || "U";
 }
 
 export function AuthorInline({
@@ -59,23 +56,26 @@ export function AuthorInline({
   nameHref,
   className = "",
   metaRowClassName = "flex min-h-9 min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5",
-  nameClassName = "text-label-primary relative z-10 max-w-full break-words text-[14px] leading-5 font-medium",
-  handleClassName = "text-label-tertiary max-w-full break-words text-[14px] leading-5",
-  metaClassName = "text-label-tertiary flex shrink-0 items-center gap-1.5 text-[14px] leading-5",
+  nameClassName = "text-label-primary relative z-10 max-w-full break-words type-caption-medium",
+  handleClassName = "text-label-tertiary max-w-full break-words type-caption",
+  metaClassName = "text-label-tertiary flex shrink-0 items-center gap-1.5 type-caption",
 }: AuthorInlineProps) {
+  void handle;
+  void handleClassName;
+
   const drawerNavigation = useDrawerNavigation();
   const resolvedAvatarHref = avatarHref ?? profileHref;
   const resolvedNameHref = nameHref ?? profileHref;
   const shouldUseDrawerLinks = Boolean(drawerNavigation && profileHref);
-  const fallbackText = getHandleInitial(handle, name);
-  const shouldShowHandle = role !== "specialist";
+  const fallbackText = getAvatarInitial(name);
+  const avatarSeed = id ?? name;
   const shouldShowVerifiedBadge = isVerifiedSpecialist
     ?? (role === "specialist" && specialistStatus === "verified");
   const profileCard: AuthorProfilePopoverUser = {
-    avatarSeed: handle,
+    avatarSeed,
     avatarUrl,
     fallbackText,
-    handle,
+    handle: name,
     id,
     name,
     profileHref: resolvedAvatarHref,
@@ -93,7 +93,7 @@ export function AuthorInline({
     <div className={`flex min-w-0 items-center gap-3 ${className}`.trim()}>
       <UserAvatarAction
         avatarUrl={avatarUrl}
-        avatarSeed={handle}
+        avatarSeed={avatarSeed}
         fallbackText={fallbackText}
         name={name}
         showStatusDot={showStatusDot}
@@ -127,11 +127,6 @@ export function AuthorInline({
             {nameContent}
           </span>
         )}
-        {shouldShowHandle ? (
-          <span className={handleClassName}>
-            {handle}
-          </span>
-        ) : null}
         <div className={metaClassName}>
           <span aria-hidden="true">•</span>
           {compactMeta ? (

@@ -93,14 +93,14 @@ export function PasswordResetConfirmForm({
         <h1 className="type-h1 font-bold text-label-primary">
           Новый пароль
         </h1>
-        <p className="type-body-relaxed text-[var(--label-secondary)]">
+        <p className="type-caption text-[var(--label-secondary)]">
           Задайте новый пароль для входа. После сохранения старые сессии будут
           завершены, и войти можно будет только с новым паролем.
         </p>
       </div>
 
       {!tokenValid ? (
-        <div className="feedback-critical-surface type-body-relaxed mt-6 rounded-2xl px-4 py-4">
+        <div className="feedback-critical-surface type-caption mt-6 rounded-2xl px-4 py-4">
           <p>Ссылка для восстановления недействительна или уже истекла.</p>
           <p className="mt-2">
             <Link
@@ -114,7 +114,7 @@ export function PasswordResetConfirmForm({
       ) : null}
 
       {successMessage ? (
-        <div className="feedback-primary-surface type-body-relaxed mt-6 rounded-2xl px-4 py-4">
+        <div className="feedback-primary-surface type-caption mt-6 rounded-2xl px-4 py-4">
           <p>{successMessage}</p>
           <p className="mt-2">
             <Link
@@ -183,7 +183,7 @@ export function PasswordResetConfirmForm({
         </form>
       ) : null}
 
-      <div className="type-body-relaxed mt-5 text-[var(--label-secondary)]">
+      <div className="type-caption mt-5 text-[var(--label-secondary)]">
         <Link
           href="/sign-in"
           className="font-semibold text-[var(--label-primary)] underline decoration-[var(--underline-primary)] underline-offset-4"

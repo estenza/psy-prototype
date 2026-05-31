@@ -90,7 +90,7 @@ function OnboardingField({
         className={`${fieldControlInputClassName} w-full`}
       />
       {error ? (
-        <ErrorMessage className="mt-0.5 text-[14px] leading-5 text-[var(--danger)]">
+        <ErrorMessage className="mt-0.5 type-caption text-[var(--danger)]">
           {error}
         </ErrorMessage>
       ) : null}
@@ -295,7 +295,7 @@ export function AuthOnboarding({
           <h1 className="type-h1 font-bold text-[var(--label-primary)]">
             Готовим профиль
           </h1>
-          <p className="type-body-relaxed text-[var(--label-secondary)]">
+          <p className="type-caption text-[var(--label-secondary)]">
             Ещё секунда, и можно будет опубликовать пост.
           </p>
           {formError ? (
@@ -336,10 +336,10 @@ export function AuthOnboarding({
                     : "bg-transparent"
                 }`}
               >
-                <div className="type-subtitle text-[var(--label-primary)]">
+                <div className="type-body-medium text-[var(--label-primary)]">
                   {option.title}
                 </div>
-                <div className="type-body-md mt-1 text-[var(--label-secondary)]">
+                <div className="type-caption mt-1 text-[var(--label-secondary)]">
                   {option.description}
                 </div>
               </button>
@@ -409,7 +409,7 @@ export function AuthOnboarding({
               onInput={(event) => {
                 updateDisplayName(event.currentTarget.value);
               }}
-              autoComplete="nickname"
+              autoComplete="name"
               autoCapitalize="words"
               autoCorrect="off"
               spellCheck={false}
@@ -417,7 +417,7 @@ export function AuthOnboarding({
               className={`${fieldControlInputClassName} w-full`}
             />
             {fieldErrors.nickname ? (
-              <ErrorMessage className="mt-0.5 text-[14px] leading-5 text-[var(--danger)]">
+              <ErrorMessage className="mt-0.5 type-caption text-[var(--danger)]">
                 {fieldErrors.nickname}
               </ErrorMessage>
             ) : null}

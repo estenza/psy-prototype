@@ -17,31 +17,29 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from "react";
+import {
+  fieldControlDisabledClassName,
+  fieldControlInputClassName,
+  fieldControlLabelClassName,
+  fieldControlSelectItemClassName,
+  fieldControlSelectItemIndicatorClassName,
+  fieldControlSelectTriggerClassName,
+  fieldControlTextareaClassName,
+} from "@/components/ui/field-control-styles";
 import { CheckIndicatorIcon } from "@/components/ui/icons";
 
-export const fieldControlLabelClassName =
-  "pl-0.5 text-[14px] font-normal leading-5 text-[var(--label-tertiary)]";
-
-export const fieldControlInputClassName =
-  "h-12 min-h-12 rounded-[16px] px-4 py-[12px] text-[16px] leading-6";
-
-export const fieldControlSelectTriggerClassName =
-  "h-12 min-h-12 rounded-[16px] px-4 py-[12px] text-[16px] font-normal leading-6 shadow-none";
-
-export const fieldControlSelectButtonClassName =
-  "flex min-h-[48px] w-full items-center justify-between gap-3 rounded-[16px] bg-[var(--field-background)] px-4 py-[12px] text-left text-[16px] font-normal leading-6 shadow-none";
-
-export const fieldControlDateTriggerClassName =
-  "field-control-date-trigger min-h-[48px] w-full rounded-[16px] px-4 py-[12px] text-[16px] font-normal leading-6 shadow-none";
-
-export const fieldControlPhoneGroupClassName =
-  "field-control-phone-group flex h-12 min-h-12 items-center gap-2 rounded-[16px] px-1 py-1";
-
-export const fieldControlSelectItemClassName =
-  "gap-0 !pl-4 !pr-4 py-2 font-normal transition-colors data-[selected=true]:text-[var(--accent-primary)]";
-
-export const fieldControlSelectItemIndicatorClassName =
-  "!static !top-auto !right-auto !translate-y-0 ml-3 flex h-5 w-5 flex-none items-center justify-center text-[var(--accent-primary)]";
+export {
+  fieldControlDateTriggerClassName,
+  fieldControlDisabledClassName,
+  fieldControlInputClassName,
+  fieldControlLabelClassName,
+  fieldControlPhoneGroupClassName,
+  fieldControlSelectButtonClassName,
+  fieldControlSelectItemClassName,
+  fieldControlSelectItemIndicatorClassName,
+  fieldControlSelectTriggerClassName,
+  fieldControlTextareaClassName,
+} from "@/components/ui/field-control-styles";
 
 type TextInputFieldProps = {
   autoCapitalize?: "characters" | "none" | "off" | "on" | "sentences" | "words";
@@ -66,6 +64,7 @@ type TextInputFieldProps = {
 
 type TextareaFieldProps = {
   autoResize?: boolean;
+  disabled?: boolean;
   error?: string;
   helper?: ReactNode;
   label: string;
@@ -80,6 +79,7 @@ type TextareaFieldProps = {
 };
 
 type SelectFieldProps = {
+  disabled?: boolean;
   error?: string;
   label: string;
   onChange: (value: string) => void;
@@ -90,7 +90,7 @@ type SelectFieldProps = {
 
 export function FieldControlError({ children }: { children?: ReactNode }) {
   return children ? (
-    <ErrorMessage className="mt-0.5 text-[14px] leading-5 text-[var(--danger)]">
+    <ErrorMessage className="mt-0.5 type-caption text-[var(--danger)]">
       {children}
     </ErrorMessage>
   ) : null;
@@ -131,12 +131,12 @@ export function TextInputField({
       <FieldControlLabel>{label}</FieldControlLabel>
       <div className="relative">
         {counter && isFocused ? (
-          <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 pl-2 text-[12px] font-medium leading-4 text-[var(--label-tertiary)]">
+          <span className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 pl-2 type-caption-small-medium text-[var(--label-tertiary)]">
             {counter}
           </span>
         ) : null}
         {prefix ? (
-          <span className="pointer-events-none absolute left-4 top-1/2 z-10 w-[1ch] -translate-y-1/2 text-center text-[16px] leading-6 text-[var(--label-secondary)]">
+          <span className="pointer-events-none absolute left-4 top-1/2 z-10 w-[1ch] -translate-y-1/2 text-center type-body text-[var(--label-secondary)]">
             {prefix}
           </span>
         ) : null}
@@ -167,6 +167,7 @@ export function TextInputField({
             "w-full",
             prefix ? "pl-8" : "",
             counter && isFocused ? "pr-12" : "",
+            disabled ? fieldControlDisabledClassName : "",
           )}
         />
       </div>
@@ -177,6 +178,7 @@ export function TextInputField({
 
 export function TextareaField({
   autoResize = true,
+  disabled = false,
   error,
   helper,
   label,
@@ -213,6 +215,7 @@ export function TextareaField({
         rows={rows}
         maxLength={maxLength}
         name={name}
+        disabled={disabled}
         value={value}
         onChange={(event) => {
           onChange(event.target.value);
@@ -226,9 +229,10 @@ export function TextareaField({
         }}
         placeholder={placeholder}
         className={cn(
-          "w-full overflow-hidden rounded-[16px] px-4 py-4 text-[16px] leading-6 shadow-none",
+          fieldControlTextareaClassName,
           resize === "vertical" ? "resize-y" : "resize-none",
           minHeightClassName,
+          disabled ? fieldControlDisabledClassName : "",
         )}
       />
       <FieldControlError>{error}</FieldControlError>
@@ -237,6 +241,7 @@ export function TextareaField({
 }
 
 export function SelectField({
+  disabled = false,
   error,
   label,
   onChange,
@@ -251,6 +256,7 @@ export function SelectField({
     <TextField isInvalid={Boolean(error)} className="grid gap-2 text-sm">
       <FieldControlLabel>{label}</FieldControlLabel>
       <Select
+        isDisabled={disabled}
         selectedKey={value || undefined}
         onSelectionChange={(nextKey) => {
           if (typeof nextKey === "string") {
@@ -261,9 +267,12 @@ export function SelectField({
       >
         <Select.Trigger
           data-invalid={error ? "true" : undefined}
-          className={fieldControlSelectTriggerClassName}
+          className={cn(
+            fieldControlSelectTriggerClassName,
+            disabled ? fieldControlDisabledClassName : "",
+          )}
         >
-          <Select.Value className="min-w-0 text-[16px] leading-6">
+          <Select.Value className="min-w-0 type-body">
             <span
               className={selectedLabel
                 ? "min-w-0 truncate text-[var(--label-primary)]"
@@ -277,7 +286,7 @@ export function SelectField({
         <Select.Popover className="dropdown-popover" placement="bottom start">
           <ListBox
             aria-label={label}
-            className="dropdown-menu-default max-h-[320px] overflow-y-auto text-[16px] leading-6"
+            className="dropdown-menu-default max-h-[320px] overflow-y-auto type-body"
           >
             <ListBox.Section>
               {options.map((option) => (

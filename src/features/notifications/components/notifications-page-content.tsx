@@ -64,11 +64,11 @@ export function NotificationsPageContent({
               {notification.title}
             </span>
             {notification.body ? (
-              <span className="mt-0.5 block truncate text-[14px] leading-5 text-[var(--label-secondary)]">
+              <span className="mt-0.5 block truncate type-caption text-[var(--label-secondary)]">
                 {notification.body}
               </span>
             ) : null}
-            <span className="mt-1 block text-[12px] leading-4 text-[var(--label-tertiary)]">
+            <span className="mt-1 block type-caption-small text-[var(--label-tertiary)]">
               {formatNotificationTime(notification.createdAt)}
             </span>
           </span>

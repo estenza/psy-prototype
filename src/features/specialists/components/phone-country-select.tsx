@@ -119,7 +119,7 @@ export function PhoneCountrySelect({
         data-invalid={isInvalid ? "true" : undefined}
         className={phoneCountrySelectTriggerClassName}
       >
-        <Select.Value className="!w-[34px] !min-w-[34px] !flex-none overflow-visible text-[16px] font-normal leading-6">
+        <Select.Value className="!w-[34px] !min-w-[34px] !flex-none overflow-visible type-body">
           <span className="flex w-[34px] flex-none items-center text-[var(--label-primary)]">
             <PhoneCountryFlag
               countryCode={selectedCountry.code}
@@ -142,7 +142,7 @@ export function PhoneCountrySelect({
       >
         <ListBox
           aria-label={ariaLabel}
-          className="dropdown-menu-default dropdown-menu-compact max-h-[360px] w-full min-w-0 overflow-y-auto text-[16px] leading-6"
+          className="dropdown-menu-default dropdown-menu-compact max-h-[360px] w-full min-w-0 overflow-y-auto type-body"
         >
           <ListBox.Section>
             {SPECIALIST_PHONE_COUNTRIES

@@ -51,6 +51,7 @@ export function PostFeedItem({
       <CardPostItem
         post={post}
         postHref={postHref}
+        showExpandControl
         onToggleBookmark={onToggleBookmark}
         onToggleLike={onToggleLike}
         onPostMenuAction={onPostMenuAction}

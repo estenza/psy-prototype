@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { DrawerNavigationProvider } from "@/components/ui/drawer-navigation-context";
 import { ArrowLeftIcon, ChevronDownIcon, CloseIcon } from "@/components/ui/icons";
-import { buildPublicProfilePathFromHandle } from "@/features/auth/lib/profile";
+import { buildPublicProfilePath } from "@/features/auth/lib/profile";
 import { CommentsSection } from "@/features/comments/components/comments-section";
 import type {
   AdminCommentStatus,
@@ -21,9 +21,11 @@ import type { Post, PostMutationResponse } from "@/features/feed/types";
 
 const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
   dateStyle: "medium",
+  timeZone: "Europe/Moscow",
 });
 
 const timeFormatter = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Moscow",
   timeStyle: "short",
 });
 
@@ -125,7 +127,6 @@ function UserCell({
       >
         {user.name}
       </button>
-      <div className="truncate text-[var(--label-tertiary)]">{user.handle}</div>
     </div>
   );
 }
@@ -241,7 +242,7 @@ function getSortableValue(comment: AdminCommentTimelineItem, column: CommentColu
     case "activity":
       return new Date(getActivityDate(comment)).getTime();
     case "author":
-      return `${comment.author.name} ${comment.author.handle}`;
+      return comment.author.name;
     case "createdAt":
       return new Date(comment.createdAt).getTime();
     case "post":
@@ -271,7 +272,12 @@ function ProfilePreviewDrawer({
   user: AdminCommentTimelineItem["author"] | null;
 }) {
   const isOpen = Boolean(user);
-  const profileHref = user ? buildPublicProfilePathFromHandle(user.handle) : null;
+  const profileHref = user
+    ? buildPublicProfilePath({
+        displayName: user.name,
+        id: user.id,
+      })
+    : null;
 
   return (
     <Drawer.Root isOpen={isOpen} onOpenChange={onOpenChange}>
@@ -288,8 +294,8 @@ function ProfilePreviewDrawer({
                     Превью профиля
                   </Drawer.Heading>
                   {user ? (
-                    <p className="mt-1 truncate text-[14px] leading-5 text-[var(--label-secondary)]">
-                      {user.name} · {user.handle}
+                    <p className="mt-1 truncate type-caption text-[var(--label-secondary)]">
+                      {user.name}
                     </p>
                   ) : null}
                 </div>
@@ -317,7 +323,7 @@ function ProfilePreviewDrawer({
                 />
               ) : (
                 <div className="px-5 py-6">
-                  <div className="feedback-critical-surface rounded-2xl px-4 py-3 text-[14px] leading-5">
+                  <div className="feedback-critical-surface rounded-2xl px-4 py-3 type-caption">
                     Не удалось открыть профиль пользователя.
                   </div>
                 </div>
@@ -535,7 +541,7 @@ function PostPreviewPanel({
 
       {status === "error" ? (
         <div className="px-5 py-6">
-          <div className="feedback-critical-surface rounded-2xl px-4 py-3 text-[14px] leading-5">
+          <div className="feedback-critical-surface rounded-2xl px-4 py-3 type-caption">
             {errorMessage ?? "Не удалось загрузить пост."}
           </div>
         </div>
@@ -673,7 +679,7 @@ function CommentPostPreviewDrawer({
                       {headerTitle}
                     </Drawer.Heading>
                     {headerSubtitle ? (
-                      <p className="mt-1 truncate text-[14px] leading-5 text-[var(--label-secondary)]">
+                      <p className="mt-1 truncate type-caption text-[var(--label-secondary)]">
                         {headerSubtitle}
                       </p>
                     ) : null}
@@ -829,7 +835,7 @@ export function AdminCommentsTable({
                     >
                       {comment.postTitle}
                     </button>
-                    <div className="text-[14px] leading-5 text-[var(--label-tertiary)]">
+                    <div className="type-caption text-[var(--label-tertiary)]">
                       {comment.depth > 0 ? "Ветка комментариев" : "Комментарий"}
                     </div>
                   </Table.Cell>
@@ -839,7 +845,7 @@ export function AdminCommentsTable({
                       {getCommentBody(comment)}
                     </div>
                     {comment.hiddenReason ? (
-                      <div className="max-w-[420px] truncate text-[14px] leading-5 text-[var(--label-tertiary)]">
+                      <div className="max-w-[420px] truncate type-caption text-[var(--label-tertiary)]">
                         {comment.hiddenReason}
                       </div>
                     ) : null}
@@ -850,7 +856,7 @@ export function AdminCommentsTable({
                       <ActivityIcon comment={comment} />
                       {getActivityLabel(comment)}
                     </div>
-                    <div className="whitespace-nowrap text-[14px] leading-5 text-[var(--label-tertiary)]">
+                    <div className="whitespace-nowrap type-caption text-[var(--label-tertiary)]">
                       {timeFormatter.format(activityDate)}, {dateFormatter.format(activityDate)}
                     </div>
                   </Table.Cell>
@@ -859,7 +865,7 @@ export function AdminCommentsTable({
                     <div className="flex items-center gap-2">
                       {comment.uncheckedReportsCount > 0 ? (
                         <Link
-                          href={`/admin/reports?objectType=comment&status=open&search=${encodeURIComponent(comment.author.handle)}`}
+                          href={`/admin/reports?objectType=comment&status=open&search=${encodeURIComponent(comment.author.name)}`}
                           className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[var(--accent-primary)] px-2 text-[12px] font-semibold leading-none text-white no-underline"
                           aria-label={`${comment.uncheckedReportsCount} непроверенных репортов`}
                         >

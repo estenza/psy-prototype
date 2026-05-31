@@ -7,6 +7,7 @@ import {
   Input,
   InputOTP,
   REGEXP_ONLY_DIGITS,
+  ScrollShadow,
   Tabs,
   cn,
 } from "@heroui/react";
@@ -24,6 +25,7 @@ import type {
 import { useDropzone } from "react-dropzone";
 import { Button } from "@/components/ui/button";
 import { buttonClassName } from "@/components/ui/button-styles";
+import { ZoomableImage } from "@/components/ui/zoomable-image";
 import {
   SelectField,
   fieldControlInputClassName,
@@ -35,7 +37,6 @@ import {
   CheckIndicatorIcon,
   ChevronDownIcon,
   CloseIcon,
-  VerifiedSpecialistIcon,
 } from "@/components/ui/icons";
 import { EMAIL_PATTERN } from "@/features/auth/constants";
 import type { AdminManagedUserErrorResponse } from "@/features/admin/types";
@@ -49,10 +50,11 @@ import {
   DEFAULT_SPECIALIST_PHONE_COUNTRY,
   type SpecialistPhoneCountryCode,
 } from "@/features/specialists/lib/specialist-phone";
+import { SpecialistDocumentPreview } from "@/features/specialists/components/specialist-document-preview";
+import { SpecialistApplicationSuccessCard } from "@/features/specialists/components/specialist-application-success-card";
 import { THERAPEUTIC_APPROACH_OPTIONS } from "@/features/specialists/lib/therapeutic-approaches";
 
 type FlowScreen =
-  | "general"
   | "contact"
   | ApplicationStepId
   | "success";
@@ -161,6 +163,8 @@ export type SpecialistApplicationDraft = {
 
 const STORAGE_KEY = "vnutri:specialist-application-draft:v1";
 const RESEND_COOLDOWN_SECONDS = 60;
+const CONTACT_VERIFICATION_SUCCESS_DELAY_MS = 650;
+const CONTACT_EMAIL_FORMAT_ERROR = "Введите корректный Email.";
 const PHOTO_ACCEPT = ".jpg,.jpeg,.png";
 const PHOTO_AVATAR_OUTPUT_SIZE = 512;
 const DEFAULT_PHOTO_CROP_RECT: PhotoCropRect = {
@@ -415,6 +419,14 @@ export function readSpecialistApplicationState() {
   }
 }
 
+export function clearSpecialistApplicationState() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // The form can continue with a clean in-memory state if storage is unavailable.
+  }
+}
+
 function normalizePhotoCropRect(value: Partial<PhotoCropRect> | null | undefined) {
   const size = value?.size;
   const x = value?.x;
@@ -468,9 +480,12 @@ function normalizeStoredScreen(value: unknown): FlowScreen | null {
     return LEGACY_SCREEN_MAP[value] ?? null;
   }
 
+  if (value === "general") {
+    return "contact";
+  }
+
   if (
-    value === "general"
-    || value === "contact"
+    value === "contact"
     || value === "success"
     || APPLICATION_STEPS.some((step) => step.id === value)
   ) {
@@ -508,6 +523,41 @@ function isSupervisionPositive(status: SpecialistApplicationDraft["supervisionSt
   return status === "regular" || status === "periodic";
 }
 
+function isApplicationStepVisible(
+  screen: ApplicationStepId,
+  draft: SpecialistApplicationDraft,
+) {
+  if (screen === "supervision-frequency") {
+    return isSupervisionPositive(draft.supervisionStatus);
+  }
+
+  return true;
+}
+
+function getNextVisibleStep(
+  currentIndex: number,
+  draft: SpecialistApplicationDraft,
+) {
+  return APPLICATION_STEPS.slice(currentIndex + 1).find((step) => (
+    isApplicationStepVisible(step.id, draft)
+  ));
+}
+
+function getPreviousVisibleStep(
+  currentIndex: number,
+  draft: SpecialistApplicationDraft,
+) {
+  for (let index = currentIndex - 1; index >= 0; index -= 1) {
+    const step = APPLICATION_STEPS[index];
+
+    if (step && isApplicationStepVisible(step.id, draft)) {
+      return step;
+    }
+  }
+
+  return null;
+}
+
 function readFileAsDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -522,6 +572,12 @@ function readFileAsDataUrl(file: File) {
     };
     reader.onerror = () => reject(new Error("Не удалось прочитать файл."));
     reader.readAsDataURL(file);
+  });
+}
+
+function wait(ms: number) {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, ms);
   });
 }
 
@@ -821,10 +877,7 @@ function getPreferredContactKey(value: ContactKey): PreferredContactKey {
 
 function getContactValue(draft: SpecialistApplicationDraft, key: ContactKey) {
   if (key === "email") {
-    return (draft.contacts.email.isPublic
-      ? draft.contacts.email.value
-      : draft.contacts.email.value || draft.email
-    ).trim();
+    return draft.contacts.email.value.trim();
   }
 
   if (key === "whatsapp") {
@@ -835,6 +888,10 @@ function getContactValue(draft: SpecialistApplicationDraft, key: ContactKey) {
 }
 
 function isStepComplete(screen: ApplicationStepId, draft: SpecialistApplicationDraft) {
+  if (!isApplicationStepVisible(screen, draft)) {
+    return true;
+  }
+
   switch (screen) {
     case "specialization":
       return draft.specializations.length > 0;
@@ -856,8 +913,7 @@ function isStepComplete(screen: ApplicationStepId, draft: SpecialistApplicationD
     case "supervision-status":
       return Boolean(draft.supervisionStatus);
     case "supervision-frequency":
-      return !isSupervisionPositive(draft.supervisionStatus)
-        || Boolean(draft.supervisionFrequency);
+      return Boolean(draft.supervisionFrequency);
     case "personal-therapy":
       return Boolean(draft.personalTherapyStatus);
     case "profile-photo":
@@ -867,11 +923,45 @@ function isStepComplete(screen: ApplicationStepId, draft: SpecialistApplicationD
   }
 }
 
+function getStepValidationError(screen: ApplicationStepId, draft: SpecialistApplicationDraft) {
+  if (!isApplicationStepVisible(screen, draft)) {
+    return "";
+  }
+
+  if (screen === "profile-contact") {
+    const selectedContact = getPreferredContactKey(draft.selectedPublicContact);
+    const contactValue = getContactValue(draft, selectedContact);
+
+    if (!contactValue) {
+      return REQUIRED_STEP_ERROR;
+    }
+
+    if (selectedContact === "email" && !EMAIL_PATTERN.test(contactValue)) {
+      return CONTACT_EMAIL_FORMAT_ERROR;
+    }
+
+    return "";
+  }
+
+  return isStepComplete(screen, draft) ? "" : REQUIRED_STEP_ERROR;
+}
+
 function getReachableStepIndex(draft: SpecialistApplicationDraft) {
   let reachableIndex = 0;
 
   for (let index = 0; index < APPLICATION_STEPS.length - 1; index += 1) {
-    if (!isStepComplete(APPLICATION_STEPS[index].id, draft)) {
+    const step = APPLICATION_STEPS[index];
+
+    if (!step) {
+      continue;
+    }
+
+    if (!isApplicationStepVisible(step.id, draft)) {
+      reachableIndex = index + 1;
+      continue;
+    }
+
+    if (!isStepComplete(step.id, draft)) {
       break;
     }
 
@@ -942,7 +1032,7 @@ function FlowBareInput({
 
 function FieldError({ children }: { children?: string }) {
   return children ? (
-    <ErrorMessage className="text-[14px] leading-5 text-[var(--danger)]">
+    <ErrorMessage className="type-caption text-[var(--danger)]">
       {children}
     </ErrorMessage>
   ) : null;
@@ -968,7 +1058,7 @@ function RadioCards<TValue extends string>({
           <label
             key={option.value}
             className={cn(
-              "group flex cursor-pointer items-center gap-4 py-2 pl-0.5 text-[16px] leading-6 transition-colors",
+              "group flex cursor-pointer items-center gap-4 py-2 pl-0.5 type-body transition-colors",
               isSelected
                 ? "text-[var(--accent-primary)]"
                 : "text-[var(--label-primary)]",
@@ -1019,7 +1109,7 @@ function CheckCards({
           <label
             key={option}
             className={cn(
-              "group flex cursor-pointer items-center gap-4 py-2 pl-0.5 text-[16px] leading-6 transition-colors",
+              "group flex cursor-pointer items-center gap-4 py-2 pl-0.5 type-body transition-colors",
               isSelected
                 ? "text-[var(--accent-primary)]"
                 : "text-[var(--label-primary)]",
@@ -1054,30 +1144,6 @@ function CheckCards({
         );
       })}
     </div>
-  );
-}
-
-function DocumentIcon() {
-  return (
-    <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" aria-hidden="true">
-      <path
-        d="M5.75 2.25h5.42c.4 0 .78.16 1.06.44l2.58 2.58c.28.28.44.66.44 1.06v7.92A3.5 3.5 0 0 1 11.75 17.75h-6A3.5 3.5 0 0 1 2.25 14.25v-8.5A3.5 3.5 0 0 1 5.75 2.25Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M11.25 2.5v3.25c0 .55.45 1 1 1h3"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M6 10.25h6M6 13.25h4"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeWidth="1.5"
-      />
-    </svg>
   );
 }
 
@@ -1129,40 +1195,6 @@ function FlowPlusCircleIcon() {
         fill="currentColor"
       />
     </svg>
-  );
-}
-
-function PdfPreviewImage({
-  name,
-}: {
-  name: string;
-}) {
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setPreviewUrl(createPdfDocumentPreviewUrl(name) ?? null);
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [name]);
-
-  if (!previewUrl) {
-    return (
-      <span className="grid size-full place-items-center text-[var(--accent-primary)] [&_svg]:size-8">
-        <DocumentIcon />
-      </span>
-    );
-  }
-
-  return (
-    <img
-      src={previewUrl}
-      alt={name}
-      className="block size-full object-cover object-top"
-    />
   );
 }
 
@@ -1232,40 +1264,13 @@ function CompactUploadField({
       >
         <input {...getInputProps({ id })} />
 
-        {documents.map((document) => {
-          const isImage = document.mimeType.startsWith("image/");
-          const isPdf = document.mimeType === "application/pdf";
-          const previewUrl = document.previewUrl ?? (isImage ? document.url : null);
-
-          return (
-            <div
-              key={document.id}
-              className="group relative size-[112px] overflow-hidden rounded-[18px] border border-[var(--color-field-border)] bg-[var(--field-background)]"
-            >
-              {previewUrl ? (
-                <img
-                  src={previewUrl}
-                  alt={document.name}
-                  className="block size-full object-cover object-top"
-                />
-              ) : isPdf ? (
-                <PdfPreviewImage name={document.name} />
-              ) : (
-                <span className="grid size-full place-items-center text-[var(--accent-primary)] [&_svg]:size-8">
-                  <DocumentIcon />
-                </span>
-              )}
-              <button
-                type="button"
-                className="absolute right-2 top-2 z-[1] grid size-7 place-items-center rounded-full bg-black/50 text-white opacity-0 transition-[background-color,opacity] hover:bg-black/70 focus-visible:opacity-100 group-hover:opacity-100 [&_svg]:!size-4"
-                aria-label={`Удалить ${document.name}`}
-                onClick={() => onChange(documents.filter((item) => item.id !== document.id))}
-              >
-                <CloseIcon />
-              </button>
-            </div>
-          );
-        })}
+        {documents.map((document) => (
+          <SpecialistDocumentPreview
+            key={document.id}
+            document={document}
+            onRemove={() => onChange(documents.filter((item) => item.id !== document.id))}
+          />
+        ))}
 
         {canUploadMore ? (
           <div
@@ -1559,11 +1564,11 @@ function PhotoUploadField({
           htmlFor="specialist-profile-photo"
           className={buttonClassName({
             className: "w-fit cursor-pointer",
-            size: "sm",
+            size: "md",
             variant: "secondary",
           })}
         >
-          Заменить фото
+          {value ? "Заменить фото" : "Загрузить фото"}
         </label>
         {value ? (
           <Button
@@ -1685,11 +1690,11 @@ function PhotoUploadField({
           <div className="grid w-full content-start gap-3">
             <p className={`${fieldControlLabelClassName} text-center`}>Превью</p>
             <div className="relative size-[180px] overflow-hidden rounded-full bg-[var(--fill-primary)]">
-              <img
+              <ZoomableImage
                 src={value}
                 alt=""
                 draggable={false}
-                className="pointer-events-none absolute max-w-none select-none"
+                className="absolute max-w-none select-none"
                 style={previewImageStyle}
               />
             </div>
@@ -1716,9 +1721,6 @@ function ContactPreferenceTabs({
   onWhatsappChange: (value: string) => void;
 }) {
   const selectedKey = getPreferredContactKey(draft.selectedPublicContact);
-  const emailValue = draft.contacts.email.isPublic
-    ? draft.contacts.email.value
-    : draft.contacts.email.value || draft.email;
   const whatsappValue = draft.contacts.whatsapp.value;
 
   return (
@@ -1749,15 +1751,16 @@ function ContactPreferenceTabs({
       <Tabs.Panel key="email" id="email" className="!px-0 !pb-0 pt-2">
         <FlowTextInput
           label="Email"
+          placeholder="Введите Email"
           type="email"
-          value={emailValue}
+          value={draft.contacts.email.value}
           onChange={(event) => onEmailChange(event.target.value)}
         />
       </Tabs.Panel>
       <Tabs.Panel key="telegram" id="telegram" className="!px-0 !pb-0 pt-2">
         <FlowTextInput
           label="Telegram"
-          placeholder="@username"
+          placeholder="username"
           value={draft.contacts.telegram.value}
           onChange={(event) => onTelegramChange(event.target.value)}
         />
@@ -1800,7 +1803,7 @@ function FlowSidebar({
                 disabled={!canNavigate}
                 aria-current={isCurrent ? "step" : undefined}
                 className={cn(
-                  "flex min-h-[52px] w-full items-center gap-3 rounded-[14px] px-4 text-left text-[16px] font-medium leading-6 transition-colors",
+                  "type-body-medium flex min-h-[52px] w-full items-center gap-3 rounded-[14px] px-4 text-left transition-colors",
                   isCurrent
                     ? "bg-[var(--color-accent-soft)] text-[var(--accent-primary)]"
                     : "",
@@ -1867,7 +1870,7 @@ function MobileFlowNavigation({
         <span className="w-10" />
         <button
           type="button"
-          className="inline-flex min-w-0 items-center gap-1 text-[16px] font-semibold leading-6 text-[var(--label-primary)]"
+          className="inline-flex min-w-0 items-center gap-1 type-body font-semibold text-[var(--label-primary)]"
           onClick={() => onOpenChange(true)}
         >
           <span className="truncate">{getCategoryLabel(activeCategory)}</span>
@@ -1933,10 +1936,12 @@ function StepFrame({
 }) {
   return (
     <section className="surface-elevated flex h-full max-h-full min-h-0 flex-col overflow-hidden rounded-[28px] max-[900px]:rounded-none">
-      <div
+      <ScrollShadow
         ref={contentRef}
         data-allow-native-wheel="true"
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-8"
+        className="flex min-h-0 flex-1 flex-col overscroll-contain p-8"
+        size={32}
+        visibility="top"
       >
         <div className="grid max-w-[640px] gap-7">
           <div className="grid gap-3">
@@ -1944,7 +1949,7 @@ function StepFrame({
               {title}
             </h2>
             {description ? (
-              <div className="max-w-[560px] text-[16px] leading-6 text-[var(--label-primary)]">
+              <div className="max-w-[560px] type-body text-[var(--label-primary)]">
                 {description}
               </div>
             ) : null}
@@ -1955,7 +1960,7 @@ function StepFrame({
             <FieldError>{error}</FieldError>
           </div>
         </div>
-      </div>
+      </ScrollShadow>
 
       <div className="flex flex-none items-center justify-between gap-3 border-t border-[var(--separator-primary)] bg-[var(--background-elevated)] py-4 pl-4 pr-8 [border-top-color:color-mix(in_oklab,var(--separator-primary)_46%,transparent)]">
         <Button
@@ -1991,7 +1996,6 @@ function ContactConfirmationStep({
   email,
   error,
   isSubmitting,
-  onBack,
   onCodeChange,
   onResend,
   resendCooldown,
@@ -2001,7 +2005,6 @@ function ContactConfirmationStep({
   email: string;
   error?: string;
   isSubmitting: boolean;
-  onBack: () => void;
   onCodeChange: (code: string) => void;
   onResend: () => void;
   resendCooldown: number;
@@ -2009,10 +2012,10 @@ function ContactConfirmationStep({
   return (
     <section className="surface-elevated mx-auto grid min-h-[560px] w-full max-w-[640px] content-start gap-6 rounded-[28px] p-5 min-[720px]:p-10">
       <div className="grid gap-3">
-        <h1 className="text-[28px] font-semibold leading-[34px] text-[var(--label-primary)] min-[720px]:text-[32px] min-[720px]:leading-[38px]">
+        <h2 className="type-h2 font-semibold text-[var(--label-primary)]">
           Подтвердите электронную почту
-        </h1>
-        <p className="text-[16px] leading-7 text-[var(--label-secondary)]">
+        </h2>
+        <p className="text-[16px] leading-7 text-[var(--label-tertiary)]">
           Мы отправили код на {email}.
         </p>
       </div>
@@ -2041,22 +2044,19 @@ function ContactConfirmationStep({
         </InputOTP>
         <FieldError>{error}</FieldError>
         {debugCode ? (
-          <p className="rounded-[16px] bg-[var(--fill-secondary)] px-4 py-3 text-[14px] leading-5 text-[var(--label-secondary)]">
+          <p className="rounded-[16px] bg-[var(--fill-secondary)] px-4 py-3 type-caption text-[var(--label-secondary)]">
             Локальный код:{" "}
             <span className="font-semibold text-[var(--label-primary)]">{debugCode}</span>
           </p>
         ) : null}
       </div>
 
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
-        <Button type="button" variant="secondary" onPress={onBack}>
-          <ArrowLeftIcon />
-          Назад
-        </Button>
+      <div className="mt-auto flex flex-wrap items-center justify-start gap-3">
         <Button
           type="button"
           variant="secondary"
           disabled={resendCooldown > 0 || isSubmitting}
+          isLoading={isSubmitting}
           onPress={onResend}
         >
           {resendCooldown > 0
@@ -2068,36 +2068,10 @@ function ContactConfirmationStep({
   );
 }
 
-function GeneralFallback({
-  onStart,
-}: {
-  onStart: () => void;
-}) {
-  return (
-    <section className="mx-auto grid min-h-[420px] w-full max-w-[640px] content-center gap-4 rounded-[24px] bg-[var(--background-primary)] p-8 text-center">
-      <h1 className="text-[28px] font-semibold leading-[34px] text-[var(--label-primary)]">
-        Проверка специалиста
-      </h1>
-      <p className="text-[16px] leading-6 text-[var(--label-secondary)]">
-        Заполните стартовые данные на странице «Специалистам», затем продолжите проверку.
-      </p>
-      <Button type="button" variant="primary" className="mx-auto" onPress={onStart}>
-        Перейти к проверке
-      </Button>
-    </section>
-  );
-}
-
-export function SpecialistApplicationFlow({
-  mode = "entry",
-}: {
-  mode?: "application" | "entry";
-}) {
+export function SpecialistApplicationFlow() {
   const router = useRouter();
   const [draft, setDraft] = useState<SpecialistApplicationDraft>(createInitialDraft);
-  const [screen, setScreen] = useState<FlowScreen>(
-    mode === "application" ? "contact" : "general",
-  );
+  const [screen, setScreen] = useState<FlowScreen>("contact");
   const [furthestStepIndex, setFurthestStepIndex] = useState(0);
   const [stepError, setStepError] = useState("");
   const [formError, setFormError] = useState("");
@@ -2106,7 +2080,7 @@ export function SpecialistApplicationFlow({
   const [debugContactCode, setDebugContactCode] = useState("");
   const [isContactSubmitting, setIsContactSubmitting] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
-  const isSubmitting = false;
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [isMobileNavigationOpen, setIsMobileNavigationOpen] = useState(false);
   const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -2122,7 +2096,6 @@ export function SpecialistApplicationFlow({
     getReachableStepIndex(draft),
   );
   const canContinue = screen !== "contact"
-    && screen !== "general"
     && screen !== "success"
     && isStepComplete(activeStep, draft);
 
@@ -2133,15 +2106,13 @@ export function SpecialistApplicationFlow({
       setDraft(storedApplicationState.draft);
 
       if (storedApplicationState.draft.applicationStatus === "pending_review") {
-        setScreen("success");
+        router.replace("/for-psychologists");
         setFurthestStepIndex(APPLICATION_STEPS.length - 1);
-      } else if (mode === "application") {
+      } else {
         const storedScreen = storedApplicationState.screen;
-        const shouldUseStoredScreen = storedScreen
-          && storedScreen !== "general";
         const nextScreen = storedApplicationState.draft.contactVerified
           ? (
-              shouldUseStoredScreen && storedScreen !== "contact"
+              storedScreen && storedScreen !== "contact"
                 ? storedScreen
                 : "specialization"
             )
@@ -2152,13 +2123,31 @@ export function SpecialistApplicationFlow({
       }
     }
 
-    if (mode === "application" && !storedApplicationState) {
+    if (!storedApplicationState) {
       setScreen("specialization");
       setFurthestStepIndex(0);
     }
 
     setIsReady(true);
-  }, [mode]);
+  }, [router]);
+
+  useEffect(() => {
+    if (!isReady) {
+      return;
+    }
+
+    const currentIndex = getApplicationStepIndex(screen);
+
+    if (currentIndex < 0 || isApplicationStepVisible(activeStep, draft)) {
+      return;
+    }
+
+    commitScreen(
+      getNextVisibleStep(currentIndex, draft)?.id
+      ?? getPreviousVisibleStep(currentIndex, draft)?.id
+      ?? "specialization",
+    );
+  }, [activeStep, draft, isReady, screen]);
 
   useEffect(() => {
     if (!isReady || screen === "success") {
@@ -2195,7 +2184,6 @@ export function SpecialistApplicationFlow({
   useEffect(() => {
     if (
       !isReady
-      || mode !== "application"
       || screen !== "contact"
       || draft.contactVerified
       || hasAutoSentContactCodeRef.current
@@ -2207,12 +2195,11 @@ export function SpecialistApplicationFlow({
     hasAutoSentContactCodeRef.current = true;
     void sendContactCode();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.contactVerified, draft.email, isReady, mode, screen]);
+  }, [draft.contactVerified, draft.email, isReady, screen]);
 
   useEffect(() => {
     if (
       !isReady
-      || mode !== "application"
       || screen !== "contact"
       || !draft.contactVerified
     ) {
@@ -2220,7 +2207,7 @@ export function SpecialistApplicationFlow({
     }
 
     commitScreen("specialization");
-  }, [draft.contactVerified, isReady, mode, screen]);
+  }, [draft.contactVerified, isReady, screen]);
 
   useEffect(() => {
     const targetId = pendingScrollTargetRef.current;
@@ -2465,6 +2452,7 @@ export function SpecialistApplicationFlow({
         contactVerified: true,
       };
 
+      await wait(CONTACT_VERIFICATION_SUCCESS_DELAY_MS);
       setDraft(nextDraft);
       persistSpecialistApplicationDraft(nextDraft, "specialization");
       commitScreen("specialization");
@@ -2478,12 +2466,8 @@ export function SpecialistApplicationFlow({
   }
 
   function returnToEntryScreen() {
-    persistSpecialistApplicationDraft(draft, "general");
-    setScreen("general");
-
-    if (mode === "application") {
-      router.push("/for-psychologists");
-    }
+    persistSpecialistApplicationDraft(draft, screen);
+    router.push("/for-psychologists");
   }
 
   function handleBack() {
@@ -2494,7 +2478,7 @@ export function SpecialistApplicationFlow({
       return;
     }
 
-    commitScreen(APPLICATION_STEPS[currentIndex - 1]?.id ?? "specialization");
+    commitScreen(getPreviousVisibleStep(currentIndex, draft)?.id ?? "specialization");
   }
 
   function handleCategorySelect(categoryId: FlowCategoryId) {
@@ -2512,12 +2496,17 @@ export function SpecialistApplicationFlow({
       return;
     }
 
-    if (!isStepComplete(APPLICATION_STEPS[currentIndex].id, draft)) {
-      setStepError(REQUIRED_STEP_ERROR);
+    const currentStep = APPLICATION_STEPS[currentIndex];
+    const stepValidationError = currentStep
+      ? getStepValidationError(currentStep.id, draft)
+      : REQUIRED_STEP_ERROR;
+
+    if (stepValidationError) {
+      setStepError(stepValidationError);
       return;
     }
 
-    const nextStep = APPLICATION_STEPS[currentIndex + 1];
+    const nextStep = getNextVisibleStep(currentIndex, draft);
 
     if (nextStep) {
       commitScreen(nextStep.id);
@@ -2528,17 +2517,18 @@ export function SpecialistApplicationFlow({
   }
 
   async function handleSubmit() {
-    const firstIncompleteStep = APPLICATION_STEPS.find((step) => (
-      !isStepComplete(step.id, draft)
+    const firstInvalidStep = APPLICATION_STEPS.find((step) => (
+      Boolean(getStepValidationError(step.id, draft))
     ));
 
-    if (firstIncompleteStep) {
-      commitScreen(firstIncompleteStep.id);
-      setStepError(REQUIRED_STEP_ERROR);
+    if (firstInvalidStep) {
+      commitScreen(firstInvalidStep.id);
+      setStepError(getStepValidationError(firstInvalidStep.id, draft));
       return;
     }
 
     setFormError("");
+    setIsSubmitting(true);
     const selectedContact = getPreferredContactKey(draft.selectedPublicContact);
 
     let avatarUrl: string | null = null;
@@ -2547,6 +2537,7 @@ export function SpecialistApplicationFlow({
       avatarUrl = await buildCroppedPhotoDataUrl(draft.photoUrl, draft.photoCropRect);
     } catch {
       setFormError("Не удалось подготовить фото. Попробуйте загрузить его еще раз.");
+      setIsSubmitting(false);
       return;
     }
 
@@ -2556,46 +2547,60 @@ export function SpecialistApplicationFlow({
       selectedPublicContact: selectedContact,
     };
 
-    void fetch("/api/specialist-applications", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        avatarCardUrl: null,
-        avatarSourceUrl: draft.photoUrl,
-        avatarUrl,
-        education: buildEducationPayload(draft),
-        email: draft.email.trim(),
-        firstName: draft.firstName.trim(),
-        lastName: draft.lastName.trim(),
-        patronymic: draft.patronymic.trim(),
-        profileDescription: buildProfileDescription(draft),
-        role: "specialist",
-        specialties: draft.trainings
-          .map((training) => training.approach.trim())
-          .filter(Boolean),
-        specialistApplication: {
-          status: "pending_review",
-          submittedAt: new Date().toISOString(),
-          version: 2,
-          draft: submittedDraft,
-        },
-        specialistBirthDate: draft.specialistBirthDate,
-        specialistGender: draft.specialistGender,
-        specialistPhoneCountry: null,
-        specialistPhoneNumber: null,
-        specialistTelegramUrl: selectedContact === "telegram"
-          ? normalizeTelegramUrl(draft.contacts.telegram.value)
-          : null,
-        specialistWhatsappUrl: selectedContact === "whatsapp"
-          ? normalizeWhatsappUrl(getContactValue(draft, "whatsapp"))
-          : null,
-        workTopics: draft.workTopics,
-      }),
-    }).catch(() => undefined);
+    try {
+      const response = await fetch("/api/specialist-applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          avatarCardUrl: null,
+          avatarSourceUrl: draft.photoUrl,
+          avatarUrl,
+          education: buildEducationPayload(draft),
+          email: draft.email.trim(),
+          firstName: draft.firstName.trim(),
+          lastName: draft.lastName.trim(),
+          patronymic: draft.patronymic.trim(),
+          profileDescription: buildProfileDescription(draft),
+          role: "specialist",
+          specialties: draft.trainings
+            .map((training) => training.approach.trim())
+            .filter(Boolean),
+          specialistApplication: {
+            status: "pending_review",
+            submittedAt: new Date().toISOString(),
+            version: 2,
+            draft: submittedDraft,
+          },
+          specialistBirthDate: draft.specialistBirthDate,
+          specialistGender: draft.specialistGender,
+          specialistPhoneCountry: null,
+          specialistPhoneNumber: null,
+          specialistTelegramUrl: selectedContact === "telegram"
+            ? normalizeTelegramUrl(draft.contacts.telegram.value)
+            : null,
+          specialistWhatsappUrl: selectedContact === "whatsapp"
+            ? normalizeWhatsappUrl(getContactValue(draft, "whatsapp"))
+            : null,
+          workTopics: draft.workTopics,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorResponse = await response.json().catch(() => null) as { error?: string } | null;
+
+        setFormError(errorResponse?.error || "Не удалось отправить заявку.");
+        setIsSubmitting(false);
+        return;
+      }
+    } catch {
+      setFormError("Не удалось отправить заявку. Проверьте соединение и попробуйте еще раз.");
+      setIsSubmitting(false);
+      return;
+    }
 
     setDraft(submittedDraft);
     persistSpecialistApplicationDraft(submittedDraft, "success");
-    commitScreen("success");
+    router.replace("/for-psychologists");
   }
 
   function handleStepSubmit(event: FormEvent<HTMLFormElement>) {
@@ -2637,7 +2642,7 @@ export function SpecialistApplicationFlow({
                 >
                   {draft.mainEducation.length > 1 ? (
                     <div className="flex items-center justify-between gap-3">
-                      <p className="text-[16px] font-semibold leading-6 text-[var(--label-primary)]">
+                      <p className="type-body font-semibold text-[var(--label-primary)]">
                         Образование {index + 1}
                       </p>
                       {index > 0 ? (
@@ -2734,93 +2739,104 @@ export function SpecialistApplicationFlow({
                       : "",
                   )}
                 >
-                  {draft.trainings.length > 1 ? (
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-[16px] font-semibold leading-6 text-[var(--label-primary)]">
-                        Метод {index + 1}
-                      </p>
-                      {index > 0 ? (
-                        <Button
-                          type="button"
-                          variant="quaternary-accent"
-                          size="sm"
-                          onPress={() => removeTrainingItem(index)}
-                        >
-                          Удалить
-                        </Button>
+                  <div className="grid gap-10">
+                    <div className="grid gap-6">
+                      {draft.trainings.length > 1 ? (
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="type-body font-semibold text-[var(--label-primary)]">
+                            Метод {index + 1}
+                          </p>
+                          {index > 0 ? (
+                            <Button
+                              type="button"
+                              variant="quaternary-accent"
+                              size="sm"
+                              onPress={() => removeTrainingItem(index)}
+                            >
+                              Удалить
+                            </Button>
+                          ) : null}
+                        </div>
                       ) : null}
-                    </div>
-                  ) : null}
 
-                  <FlowTextInput
-                    label="Институт или программа"
-                    placeholder="Институт гештальта"
-                    value={training.institution}
-                    onChange={(event) => updateTrainingItem(index, {
-                      institution: event.target.value,
-                    })}
-                  />
-                  <SelectField
-                    label="Метод"
-                    placeholder="Выберите метод"
-                    value={training.approach}
-                    options={METHOD_SELECT_OPTIONS}
-                    onChange={(value) => updateTrainingItem(index, { approach: value })}
-                  />
-                  <div className="grid gap-6 min-[560px]:grid-cols-2">
-                    <FlowTextInput
-                      inputMode="numeric"
-                      label="Год начала"
-                      maxLength={4}
-                      placeholder="2020"
-                      value={training.startYear}
-                      onChange={(event) => updateTrainingItem(index, {
-                        startYear: event.target.value.replace(/\D/g, ""),
-                      })}
-                    />
-                    <FlowTextInput
-                      inputMode="numeric"
-                      label="Год окончания"
-                      maxLength={4}
-                      placeholder="2022"
-                      value={training.endYear}
-                      onChange={(event) => updateTrainingItem(index, {
-                        endYear: event.target.value.replace(/\D/g, ""),
-                      })}
-                    />
-                  </div>
-                  <div className="grid gap-6">
-                    <div className="grid gap-1">
-                      <p className="text-[18px] font-semibold leading-7 text-[var(--label-primary)]">
-                        Сколько часов курса вы прошли?
-                      </p>
-                      <p className="text-[16px] leading-6 text-[var(--label-primary)]">
-                        Укажите объем обучения к настоящему времени (в академических часах)
-                      </p>
-                    </div>
-                    <div className="grid gap-6 min-[560px]:grid-cols-2">
-                      <FlowBareInput
-                        aria-label="Количество часов курса"
-                        inputMode="numeric"
-                        placeholder="500"
-                        suffix="ч"
-                        value={training.academicHours}
+                      <FlowTextInput
+                        label="Институт или программа"
+                        placeholder="Институт гештальта"
+                        value={training.institution}
                         onChange={(event) => updateTrainingItem(index, {
-                          academicHours: event.target.value.replace(/\D/g, ""),
+                          institution: event.target.value,
                         })}
                       />
+                      <SelectField
+                        label="Метод"
+                        placeholder="Выберите метод"
+                        value={training.approach}
+                        options={METHOD_SELECT_OPTIONS}
+                        onChange={(value) => updateTrainingItem(index, { approach: value })}
+                      />
+                      <div className="grid gap-6 min-[560px]:grid-cols-2">
+                        <FlowTextInput
+                          inputMode="numeric"
+                          label="Год начала"
+                          maxLength={4}
+                          placeholder="2020"
+                          value={training.startYear}
+                          onChange={(event) => updateTrainingItem(index, {
+                            startYear: event.target.value.replace(/\D/g, ""),
+                          })}
+                        />
+                        <FlowTextInput
+                          inputMode="numeric"
+                          label="Год окончания"
+                          maxLength={4}
+                          placeholder="2022"
+                          value={training.endYear}
+                          onChange={(event) => updateTrainingItem(index, {
+                            endYear: event.target.value.replace(/\D/g, ""),
+                          })}
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <div className="grid gap-2">
-                    <span className={fieldControlLabelClassName}>
-                      Фото документа (сертификата, диплома, удостоверения)
-                    </span>
-                    <CompactUploadField
-                      documents={training.documents}
-                      emptyTitle="Добавить документ"
-                      id={`training-document-upload-${training.id}`}
-                      onChange={(documents) => updateTrainingItem(index, { documents })}
-                    />
+
+                    <div className="grid gap-6">
+                      <div className="grid gap-1">
+                        <p className="type-h4 font-semibold text-[var(--label-primary)]">
+                          Сколько часов курса вы прошли?
+                        </p>
+                        <p className="type-body text-[var(--label-primary)]">
+                          Укажите объем обучения к настоящему времени (в академических часах)
+                        </p>
+                      </div>
+                      <div className="grid gap-6 min-[560px]:grid-cols-2">
+                        <FlowBareInput
+                          aria-label="Количество часов курса"
+                          inputMode="numeric"
+                          placeholder="500"
+                          suffix="ч"
+                          value={training.academicHours}
+                          onChange={(event) => updateTrainingItem(index, {
+                            academicHours: event.target.value.replace(/\D/g, ""),
+                          })}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid gap-6">
+                      <div className="grid gap-1">
+                        <p className="type-h4 font-semibold text-[var(--label-primary)]">
+                          Фото документа
+                        </p>
+                        <p className="type-body text-[var(--label-primary)]">
+                          Сертификат, диплом или удостоверение
+                        </p>
+                      </div>
+                      <CompactUploadField
+                        documents={training.documents}
+                        emptyTitle="Добавить документ"
+                        id={`training-document-upload-${training.id}`}
+                        onChange={(documents) => updateTrainingItem(index, { documents })}
+                      />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -2920,17 +2936,13 @@ export function SpecialistApplicationFlow({
         return {
           title: "Как часто вы проходите супервизии?",
           description: "Индивидуально или в группе до 10 человек",
-          content: isSupervisionPositive(draft.supervisionStatus) ? (
+          content: (
             <RadioCards
               name="supervision-frequency"
               options={SUPERVISION_FREQUENCY_OPTIONS}
               value={draft.supervisionFrequency}
               onChange={(value) => updateDraft("supervisionFrequency", value)}
             />
-          ) : (
-            <div className="rounded-[18px] bg-[var(--fill-quaternary)] px-4 py-3 text-[16px] leading-6 text-[var(--label-secondary)]">
-              Продолжим без дополнительных полей.
-            </div>
           ),
         };
       case "personal-therapy":
@@ -2963,7 +2975,7 @@ export function SpecialistApplicationFlow({
       case "profile-contact":
         return {
           title: "Контакты",
-          description: "Каким способом нам связаться с вами?",
+          description: "Выберите удобный способ для связи с вами",
           content: (
             <ContactPreferenceTabs
               draft={draft}
@@ -2983,47 +2995,8 @@ export function SpecialistApplicationFlow({
     );
   }
 
-  if (screen === "general") {
-    return (
-      <GeneralFallback
-        onStart={() => {
-          if (mode === "entry") {
-            router.push("/for-psychologists");
-            return;
-          }
-
-          commitScreen(draft.contactVerified ? "specialization" : "contact");
-        }}
-      />
-    );
-  }
-
   if (screen === "success") {
-    return (
-      <section
-        className="mx-auto grid min-h-[560px] w-full max-w-[936px] content-center justify-items-center gap-6 rounded-[24px] bg-[var(--background-primary)] p-8 text-center"
-        data-typography-system
-      >
-        <VerifiedSpecialistIcon size={48} />
-        <div className="grid w-full max-w-[384px] gap-3">
-          <h2 className="type-h2 font-semibold text-[var(--label-primary)]">
-            Спасибо, получили вашу заявку!
-          </h2>
-          <p className="mx-auto max-w-full text-[14px] leading-5 text-[var(--label-secondary)]">
-            Рассмотрим ее и в течение трех дней дадим ответ
-            на указанную вами почту
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="secondary"
-          className="w-fit"
-          onPress={() => router.push("/")}
-        >
-          На главную
-        </Button>
-      </section>
-    );
+    return <SpecialistApplicationSuccessCard />;
   }
 
   if (screen === "contact") {
@@ -3034,7 +3007,6 @@ export function SpecialistApplicationFlow({
         email={draft.email}
         error={contactCodeError}
         isSubmitting={isContactSubmitting}
-        onBack={returnToEntryScreen}
         onCodeChange={(value) => {
           setContactCode(value);
           setContactCodeError("");

@@ -127,6 +127,39 @@ jobs:
             echo "::warning::ADMIN_APP_HOST/ADMIN_APP_URL is set but ADMIN_ALLOWED_EMAILS is empty; admin access will be denied for everyone."
           fi
 
+      - name: Check optional runtime feature secrets
+        env:
+          AUTH_EMAIL_FROM: ${{ secrets.AUTH_EMAIL_FROM }}
+          AUTH_SMTP_HOST: ${{ secrets.AUTH_SMTP_HOST }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DOMAIN_EVENTS_WORKER_SECRET: ${{ secrets.DOMAIN_EVENTS_WORKER_SECRET }}
+          HYVOR_TALK_DATA_API_KEY: ${{ secrets.HYVOR_TALK_DATA_API_KEY }}
+          HYVOR_TALK_CONSOLE_API_KEY: ${{ secrets.HYVOR_TALK_CONSOLE_API_KEY }}
+        run: |
+          has_smtp=0
+          has_telegram=0
+
+          if [ -n "${AUTH_EMAIL_FROM//[[:space:]]/}" ] && [ -n "${AUTH_SMTP_HOST//[[:space:]]/}" ]; then
+            has_smtp=1
+          fi
+
+          if [ -n "${TELEGRAM_BOT_TOKEN//[[:space:]]/}" ] && [ -n "${TELEGRAM_CHAT_ID//[[:space:]]/}" ]; then
+            has_telegram=1
+          fi
+
+          if [ "$has_smtp" -eq 0 ] && [ "$has_telegram" -eq 0 ]; then
+            echo "::warning::No OTP delivery channel is configured for staging. Deploy can proceed, but auth codes will fail at runtime unless SMTP or Telegram secrets are added."
+          fi
+
+          if [ -z "${DOMAIN_EVENTS_WORKER_SECRET//[[:space:]]/}" ]; then
+            echo "::warning::DOMAIN_EVENTS_WORKER_SECRET is not configured for staging. Domain-event worker calls will be denied."
+          fi
+
+          if [ -z "${HYVOR_TALK_DATA_API_KEY//[[:space:]]/}" ] || [ -z "${HYVOR_TALK_CONSOLE_API_KEY//[[:space:]]/}" ]; then
+            echo "::warning::Hyvor API secrets are incomplete for staging. Hyvor-backed comment operations may be disabled."
+          fi
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -165,14 +198,28 @@ jobs:
           revision-network-id: ${{ env.YC_NETWORK_ID }}
           revision-env: |
             APP_ENV=staging
+            GIT_COMMIT=${{ github.sha }}
             AUTH_APP_URL=https://staging.vnutri.live
             AUTH_DATABASE_URL=${{ secrets.AUTH_DATABASE_URL }}
             AUTH_DATABASE_SSL=false
+            DOMAIN_EVENTS_WORKER_SECRET=${{ secrets.DOMAIN_EVENTS_WORKER_SECRET }}
+            HYVOR_TALK_WEBSITE_ID=${{ vars.HYVOR_TALK_WEBSITE_ID || '15244' }}
+            HYVOR_TALK_DATA_API_KEY=${{ secrets.HYVOR_TALK_DATA_API_KEY }}
+            HYVOR_TALK_CONSOLE_API_KEY=${{ secrets.HYVOR_TALK_CONSOLE_API_KEY }}
+            AUTH_EMAIL_FROM=${{ secrets.AUTH_EMAIL_FROM }}
+            AUTH_SMTP_HOST=${{ secrets.AUTH_SMTP_HOST }}
+            AUTH_SMTP_PORT=${{ secrets.AUTH_SMTP_PORT }}
+            AUTH_SMTP_SECURE=${{ secrets.AUTH_SMTP_SECURE }}
+            AUTH_SMTP_USERNAME=${{ secrets.AUTH_SMTP_USERNAME }}
+            AUTH_SMTP_PASSWORD=${{ secrets.AUTH_SMTP_PASSWORD }}
+            AUTH_SMTP_HELO_HOST=${{ secrets.AUTH_SMTP_HELO_HOST }}
+            TELEGRAM_BOT_TOKEN=${{ secrets.TELEGRAM_BOT_TOKEN }}
+            TELEGRAM_CHAT_ID=${{ secrets.TELEGRAM_CHAT_ID }}
             ADMIN_APP_HOST=${{ env.STAGING_ADMIN_HOST }}
             ADMIN_APP_URL=${{ secrets.ADMIN_APP_URL }}
             ADMIN_ALLOWED_EMAILS=${{ secrets.ADMIN_ALLOWED_EMAILS }}
             ADMIN_ACCESS_KEY=${{ secrets.ADMIN_ACCESS_KEY }}
 
-      - name: Smoke check staging URL
+      - name: Smoke check staging health
         run: |
-          curl --fail --show-error --silent --location --retry 5 --retry-delay 3 --head "${STAGING_URL}"
+          curl --fail --show-error --silent --location --retry 5 --retry-delay 3 "${STAGING_URL}/api/health"

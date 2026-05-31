@@ -22,6 +22,8 @@
 - TypeScript
 - SQLite локально и PostgreSQL-ready auth storage для cloud deploy
 - Yandex Cloud Serverless Container + API Gateway для staging и production
+- production остается на managed/cloud-схеме; VM-migration track отменен и
+  оставлен только как архивный runbook
 
 ## Быстрый старт
 
@@ -156,8 +158,10 @@ Rate limiting:
 - GitHub Environment secret `YC_SA_JSON_CREDENTIALS`
 - `develop` workflow читает его из environment `staging`
 - `main` workflow читает его из environment `production`
-- production workflow дополнительно требует `AUTH_DATABASE_URL`
-- Hyvor и SMTP runtime env тоже должны жить в GitHub Environments, а не в `.env.local` внутри Docker image
+- staging и production дополнительно требуют `AUTH_DATABASE_URL`
+- Hyvor, SMTP, Telegram и domain-event runtime env должны жить в GitHub
+  Environments, а не в `.env.local` внутри Docker image; если они не заданы,
+  workflow предупреждает, но не валится
 
 Для нормальной работы нужно один раз настроить environment secrets в GitHub.
 Подробности ниже в документации.
@@ -169,6 +173,7 @@ Rate limiting:
 - [Auth storage migration](./docs/auth-storage-migration.md)
 - [Staging deployment](./docs/staging-deployment.md)
 - [Production deployment](./docs/production-deployment.md)
+- [Deprecated VM production runbook](./docs/vm-production-runbook.md)
 
 ## Структура проекта
 

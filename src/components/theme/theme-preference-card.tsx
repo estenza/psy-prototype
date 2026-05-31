@@ -23,7 +23,17 @@ const THEME_OPTIONS: Array<{
   { label: "Системная", value: "system" },
 ];
 
-export function ThemePreferenceCard() {
+type ThemePreferenceCardProps = {
+  className?: string;
+  embedded?: boolean;
+  title?: string;
+};
+
+export function ThemePreferenceCard({
+  className = "",
+  embedded = false,
+  title,
+}: ThemePreferenceCardProps) {
   const { setTheme, themePreference } = useAppTheme();
   const isMobileViewport = useMobileViewport();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -32,7 +42,13 @@ export function ThemePreferenceCard() {
     ?? "Светлая";
 
   return (
-    <section className="surface-elevated rounded-[28px] p-6">
+    <section className={`${embedded ? "p-6" : "surface-elevated rounded-[28px] p-6"} ${className}`.trim()}>
+      {title ? (
+        <h4 className="type-h4 mb-5 font-semibold text-[var(--label-primary)]">
+          {title}
+        </h4>
+      ) : null}
+
       <div className="flex flex-col gap-3">
         <label
           htmlFor="theme-preference"
@@ -79,14 +95,14 @@ export function ThemePreferenceCard() {
             className="w-full max-w-[420px]"
           >
             <Select.Trigger className={fieldControlSelectTriggerClassName}>
-              <Select.Value className="min-w-0 text-[16px] font-normal leading-6">
+              <Select.Value className="min-w-0 type-body">
                 <span className="min-w-0 truncate">{selectedThemeLabel}</span>
               </Select.Value>
               <Select.Indicator className="right-4 text-[var(--field-placeholder)]" />
             </Select.Trigger>
 
             <Select.Popover placement="bottom start">
-              <ListBox aria-label="Тема оформления" className="text-[16px] leading-6">
+              <ListBox aria-label="Тема оформления" className="type-body">
                 <ListBox.Section>
                   {THEME_OPTIONS.map((option) => (
                     <ListBox.Item

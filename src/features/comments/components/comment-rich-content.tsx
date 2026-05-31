@@ -1,10 +1,7 @@
 "use client";
 
 import { memo, useEffect, useRef } from "react";
-import {
-  buildProfilePathFromNickname,
-  buildPublicProfilePathFromHandle,
-} from "@/features/auth/lib/profile";
+import { buildProfilePathFromNickname } from "@/features/auth/lib/profile";
 
 type CommentRichContentProps = {
   html: string;
@@ -243,10 +240,8 @@ function decorateCommentHtml(html: string) {
       const trimmedMentionLabel = mentionLabel.trim();
       const profilePath = targetProfileNickname
         ? buildProfilePathFromNickname(targetProfileNickname)
-        : buildPublicProfilePathFromHandle(`@${trimmedMentionLabel}`);
-      const visibleMentionLabel = targetProfileNickname
-        ? trimmedMentionLabel
-        : `@${trimmedMentionLabel}`;
+        : null;
+      const visibleMentionLabel = trimmedMentionLabel;
 
       if (!profilePath) {
         return visibleMentionLabel;
@@ -516,7 +511,7 @@ function CommentRichContentComponent({
   return (
     <div
       ref={rootRef}
-      className="comment-rich-content text-label-primary w-full text-[16px] leading-6"
+      className="comment-rich-content text-label-primary w-full type-body"
       dangerouslySetInnerHTML={{
         __html: decorateCommentHtml(html),
       }}

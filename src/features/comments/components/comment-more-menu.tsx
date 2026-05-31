@@ -179,7 +179,7 @@ export function CommentMoreMenu({
                   <h3 className="type-h3 font-bold text-[var(--label-primary)]">
                     О чем хотите сообщить?
                   </h3>
-                  <p className="text-[14px] font-normal leading-5 text-[var(--label-secondary)]">
+                  <p className="type-caption text-[var(--label-secondary)]">
                     Выберите категорию, которая лучше всего описывает ваш вопрос
                   </p>
                 </div>
@@ -201,7 +201,7 @@ export function CommentMoreMenu({
                       <Radio.Control className="report-reason-radio-control">
                         <Radio.Indicator />
                       </Radio.Control>
-                      <Radio.Content className="text-[16px] leading-6 text-[var(--label-primary)]">
+                      <Radio.Content className="type-body text-[var(--label-primary)]">
                         {reason.label}
                       </Radio.Content>
                     </Radio>

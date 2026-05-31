@@ -81,7 +81,7 @@ export function AuthField({
             data-form-type={disablePasswordManagerHints ? "other" : undefined}
             data-lpignore={disablePasswordManagerHints ? "true" : undefined}
             style={maskedTextStyle}
-            className="min-w-0 px-4 py-[12px] text-[16px] leading-6"
+            className="min-w-0 px-4 py-[12px] type-body"
           />
           <InputGroup.Suffix className="pr-3">
             <button
@@ -120,7 +120,7 @@ export function AuthField({
         />
       )}
       {error ? (
-        <ErrorMessage className="mt-0.5 text-[14px] leading-5 text-[var(--danger)]">
+        <ErrorMessage className="mt-0.5 type-caption text-[var(--danger)]">
           {error}
         </ErrorMessage>
       ) : null}

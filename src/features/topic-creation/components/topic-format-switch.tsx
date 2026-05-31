@@ -37,7 +37,7 @@ export function TopicFormatSwitch({
               }`.trim()}
             >
               <span
-                className={`block pl-1 text-[14px] leading-5 font-medium ${
+                className={`block pl-1 type-caption-medium ${
                   isSelected
                     ? "text-[var(--accent-primary)]"
                     : "text-[var(--label-tertiary)]"
@@ -50,7 +50,7 @@ export function TopicFormatSwitch({
         })}
       </div>
 
-      <p className="pl-1 text-[14px] leading-5 text-[var(--label-tertiary)] transition-opacity duration-200 ease-out">
+      <p className="pl-1 type-caption text-[var(--label-tertiary)] transition-opacity duration-200 ease-out">
         {selectedFormat.description}
       </p>
     </div>

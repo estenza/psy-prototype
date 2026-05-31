@@ -106,7 +106,6 @@ export function ProfilePostsSection({
             <ContentPlaceholder
               title={emptyTitle}
               titleAs="h4"
-              titleClassName="type-h4 font-semibold text-[var(--label-primary)]"
               description={emptyDescription}
               action={emptyAction}
             />

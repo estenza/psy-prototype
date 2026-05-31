@@ -8,9 +8,7 @@ type RouteErrorResponse = {
 };
 
 export function getPostAuthorHandle(post: Post) {
-  return post.author.handle.startsWith("@")
-    ? post.author.handle
-    : `@${post.author.handle}`;
+  return post.author.name;
 }
 
 export function filterPostsByIgnoredAuthor(posts: Post[], ignoredUserId: string) {

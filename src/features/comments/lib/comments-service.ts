@@ -38,7 +38,7 @@ function buildAnonymousViewer(): CommentsViewer {
   return {
     avatarUrl: null,
     displayName: "Гость",
-    handle: "@guest",
+    handle: "Гость",
     initials: "Г",
     hyvorUserHtid: null,
     kind: "anonymous",

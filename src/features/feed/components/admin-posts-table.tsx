@@ -32,7 +32,7 @@ import {
   CloseIcon,
   MoreHorizontalIcon,
 } from "@/components/ui/icons";
-import { buildPublicProfilePathFromHandle } from "@/features/auth/lib/profile";
+import { buildPublicProfilePath } from "@/features/auth/lib/profile";
 import { CommentsSection } from "@/features/comments/components/comments-section";
 import { CardPostItem } from "@/features/feed/components/card-post-item";
 import { getPostBodyText } from "@/features/feed/lib/post-detail";
@@ -54,9 +54,11 @@ import type { PostIntent, PostTopic } from "@/types/post-taxonomy";
 
 const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
   dateStyle: "medium",
+  timeZone: "Europe/Moscow",
 });
 
 const timeFormatter = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Moscow",
   timeStyle: "short",
 });
 
@@ -184,7 +186,10 @@ function StatusPill({ status }: { status: AdminPostStatus }) {
 }
 
 function UserCell({ user }: { user: AdminPostTimelineItem["author"] }) {
-  const profileHref = buildPublicProfilePathFromHandle(user.handle);
+  const profileHref = buildPublicProfilePath({
+    displayName: user.name,
+    id: user.id,
+  });
 
   return (
     <div className="min-w-0">
@@ -201,7 +206,6 @@ function UserCell({ user }: { user: AdminPostTimelineItem["author"] }) {
       ) : (
         <div className="truncate text-[var(--label-primary)]">{user.name}</div>
       )}
-      <div className="truncate text-[var(--label-tertiary)]">{user.handle}</div>
     </div>
   );
 }
@@ -221,7 +225,7 @@ function getPostStatusDate(post: AdminPostTimelineItem) {
 function getSortableValue(post: AdminPostTimelineItem, column: PostColumnKey) {
   switch (column) {
     case "author":
-      return `${post.author.name} ${post.author.handle}`;
+      return post.author.name;
     case "createdAt":
       return new Date(post.createdAt).getTime();
     case "post":
@@ -373,14 +377,14 @@ function EditPostForm({
             className="w-full"
           >
             <Select.Trigger className={fieldControlSelectTriggerClassName}>
-              <Select.Value className="min-w-0 text-[16px] font-normal leading-6">
+              <Select.Value className="min-w-0 type-body">
                 <span className="min-w-0 truncate">{selectedIntentLabel}</span>
               </Select.Value>
               <Select.Indicator className="right-4 text-[var(--field-placeholder)]" />
             </Select.Trigger>
 
             <Select.Popover placement="bottom start">
-              <ListBox aria-label="Формат поста" className="text-[16px] leading-6">
+              <ListBox aria-label="Формат поста" className="type-body">
                 <ListBox.Section>
                   {Object.entries(POST_INTENT_META).map(([value, meta]) => (
                     <ListBox.Item
@@ -431,14 +435,14 @@ function EditPostForm({
             className="w-full"
           >
             <Select.Trigger className={fieldControlSelectTriggerClassName}>
-              <Select.Value className="min-w-0 text-[16px] font-normal leading-6">
+              <Select.Value className="min-w-0 type-body">
                 <span className="min-w-0 truncate">{selectedTopicLabel}</span>
               </Select.Value>
               <Select.Indicator className="right-4 text-[var(--field-placeholder)]" />
             </Select.Trigger>
 
             <Select.Popover placement="bottom start">
-              <ListBox aria-label="Тема поста" className="text-[16px] leading-6">
+              <ListBox aria-label="Тема поста" className="type-body">
                 <ListBox.Section>
                   <ListBox.Item
                     key="none"
@@ -498,14 +502,14 @@ function EditPostForm({
           className="w-full"
         >
           <Select.Trigger className={fieldControlSelectTriggerClassName}>
-            <Select.Value className="min-w-0 text-[16px] font-normal leading-6">
+            <Select.Value className="min-w-0 type-body">
               <span className="min-w-0 truncate">{selectedSubtopicLabel}</span>
             </Select.Value>
             <Select.Indicator className="right-4 text-[var(--field-placeholder)]" />
           </Select.Trigger>
 
           <Select.Popover placement="bottom start">
-            <ListBox aria-label="Подтема поста" className="text-[16px] leading-6">
+            <ListBox aria-label="Подтема поста" className="type-body">
               <ListBox.Section>
                 {availableSubtopics.map((subtopic) => (
                   <ListBox.Item
@@ -531,7 +535,7 @@ function EditPostForm({
       </div>
 
       {errorMessage ? (
-        <div className="feedback-critical-surface rounded-2xl px-4 py-3 text-[14px] leading-5">
+        <div className="feedback-critical-surface rounded-2xl px-4 py-3 type-caption">
           {errorMessage}
         </div>
       ) : null}
@@ -748,7 +752,7 @@ function PreviewPostDrawer({
                     {mode === "edit" ? "Редактировать пост" : "Превью поста"}
                   </Drawer.Heading>
                   {post ? (
-                    <p className="mt-1 truncate text-[14px] leading-5 text-[var(--label-secondary)]">
+                    <p className="mt-1 truncate type-caption text-[var(--label-secondary)]">
                       {post.title}
                     </p>
                   ) : null}
@@ -794,7 +798,7 @@ function PreviewPostDrawer({
 
               {mode === "preview" && status === "error" ? (
                 <div className="px-5 py-6">
-                  <div className="feedback-critical-surface rounded-2xl px-4 py-3 text-[14px] leading-5">
+                  <div className="feedback-critical-surface rounded-2xl px-4 py-3 type-caption">
                     {errorMessage ?? "Не удалось загрузить пост."}
                   </div>
                 </div>
@@ -1037,7 +1041,7 @@ export function AdminPostsTable({
                     <Table.Cell>
                       <StatusPill status={post.status} />
                       {post.status !== "published" ? (
-                        <div className="mt-1 whitespace-nowrap text-[14px] leading-5 text-[var(--label-tertiary)]">
+                        <div className="mt-1 whitespace-nowrap type-caption text-[var(--label-tertiary)]">
                           {timeFormatter.format(statusDate)}, {dateFormatter.format(statusDate)}
                         </div>
                       ) : null}
@@ -1052,7 +1056,7 @@ export function AdminPostsTable({
                         {getTopicLabel(post)}
                       </div>
                       {getSubtopicLabel(post) ? (
-                        <div className="max-w-[220px] truncate text-[14px] leading-5 text-[var(--label-tertiary)]">
+                        <div className="max-w-[220px] truncate type-caption text-[var(--label-tertiary)]">
                           {getSubtopicLabel(post)}
                         </div>
                       ) : null}
@@ -1064,7 +1068,7 @@ export function AdminPostsTable({
                           {post.title}
                         </div>
                         <div
-                          className="mt-1 text-[14px] leading-5 text-[var(--label-secondary)]"
+                          className="mt-1 type-caption text-[var(--label-secondary)]"
                           style={{
                             WebkitBoxOrient: "vertical",
                             WebkitLineClamp: 2,
@@ -1081,7 +1085,7 @@ export function AdminPostsTable({
                       <div className="whitespace-nowrap text-[var(--label-primary)]">
                         {post.commentsCount} коммент.
                       </div>
-                      <div className="whitespace-nowrap text-[14px] leading-5 text-[var(--label-tertiary)]">
+                      <div className="whitespace-nowrap type-caption text-[var(--label-tertiary)]">
                         {post.likesCount} лайков · {post.viewsCount} просмотров
                       </div>
                     </Table.Cell>
@@ -1089,7 +1093,7 @@ export function AdminPostsTable({
                     <Table.Cell>
                       {post.uncheckedReportsCount > 0 ? (
                         <Link
-                          href={`/admin/reports?objectType=post&status=open&search=${encodeURIComponent(post.author.handle)}`}
+                          href={`/admin/reports?objectType=post&status=open&search=${encodeURIComponent(post.author.name)}`}
                           className="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-[var(--accent-primary)] px-2 text-[12px] font-semibold leading-none text-white no-underline"
                           aria-label={`${post.uncheckedReportsCount} непроверенных репортов`}
                           onClick={(event) => event.stopPropagation()}

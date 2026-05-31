@@ -126,14 +126,14 @@ export function ProfileFollowPanel({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-4">
         <ProfileTextLink
           href={`${profilePath}?view=followers`}
-          className="text-[16px] leading-6 text-[var(--label-primary)]"
+          className="type-body text-[var(--label-primary)]"
         >
           <span className="font-medium">{summary.followersCount}</span>{" "}
           {getFollowersLabel(summary.followersCount)}
         </ProfileTextLink>
         <ProfileTextLink
           href={`${profilePath}?view=following`}
-          className="text-[16px] leading-6 text-[var(--label-primary)]"
+          className="type-body text-[var(--label-primary)]"
         >
           <span className="font-medium">{summary.followingCount}</span>{" "}
           {getFollowingLabel(summary.followingCount)}
@@ -148,10 +148,8 @@ export function ProfileFollowPanel({
             onClick={handleToggleFollow}
             className={buttonClassName({
               variant: summary.viewerFollowing ? "secondary" : "primary",
-              className: cn(
-                "h-9 px-4 text-[14px] font-medium",
-                summary.viewerFollowing ? "gap-2" : "",
-              ),
+              size: "sm",
+              className: cn(summary.viewerFollowing ? "gap-2" : ""),
             })}
           >
             {summary.viewerFollowing ? (

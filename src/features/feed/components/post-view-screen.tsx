@@ -242,7 +242,7 @@ export function PostViewScreen({
             throw new Error(payload?.error ?? "Не удалось подписаться на автора.");
           }
 
-          toast.success(`Теперь вы читаете ${currentPost.author.handle}`);
+          toast.success(`Теперь вы читаете ${currentPost.author.name}`);
         }).catch((error: unknown) => {
           const message = error instanceof Error
             ? error.message

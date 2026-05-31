@@ -1,15 +1,20 @@
+"use client";
+
 import Image from "next/image";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { AuthorInline } from "@/components/ui/author-inline";
 import { PostHeartIcon } from "@/components/ui/icons";
-import { buildPublicProfilePathFromHandle } from "@/features/auth/lib/profile";
+import { buildPublicProfilePath } from "@/features/auth/lib/profile";
 import { PostActions } from "@/features/feed/components/post-actions";
 import type {
   PostMenuActionId,
   PostMenuActionPayload,
 } from "@/features/feed/constants/post-menu";
 import { IntentBadge } from "@/features/feed/components/intent-badge";
+import { PostExpandToggle } from "@/features/feed/components/post-expand-toggle";
 import { PostMoreMenu } from "@/features/feed/components/post-more-menu";
+import { getPostFullBodyText } from "@/features/feed/lib/post-detail";
 import type { Post } from "@/features/feed/types";
 
 type CardPostItemProps = {
@@ -18,6 +23,7 @@ type CardPostItemProps = {
   menuSlot?: ReactNode;
   showReadOnlyLikeCounter?: boolean;
   showActions?: boolean;
+  showExpandControl?: boolean;
   showMenu?: boolean;
   onToggleBookmark: (postId: Post["id"]) => void;
   onToggleLike: (postId: Post["id"], liked: boolean) => void;
@@ -35,25 +41,42 @@ export function CardPostItem({
   menuSlot,
   showReadOnlyLikeCounter = false,
   showActions = true,
+  showExpandControl = false,
   showMenu = true,
   onToggleBookmark,
   onToggleLike,
   onPostMenuAction,
   postHref,
 }: CardPostItemProps) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const shouldShowIntentBadge = post.author.role !== "specialist";
+  const fullBodyText = useMemo(() => getPostFullBodyText(post), [post]);
+  const excerptText = post.content.excerpt;
+  const normalizedFullBodyText = fullBodyText.replace(/\s+/g, " ").trim();
+  const normalizedExcerptText = excerptText.replace(/\s+/g, " ").trim();
+  const canExpand =
+    showExpandControl &&
+    normalizedFullBodyText.length > normalizedExcerptText.length
+    && normalizedFullBodyText !== normalizedExcerptText;
+  const displayedBodyText = isExpanded && canExpand ? fullBodyText : excerptText;
+  const authorProfileHref = post.author.id
+    ? buildPublicProfilePath({
+        displayName: post.author.name,
+        id: post.author.id,
+      })
+    : null;
 
   return (
     <div className={`${blockPointerEvents ? "pointer-events-none" : ""} flex flex-col gap-3`.trim()}>
       <div className="flex items-center justify-between gap-2">
         <AuthorInline
           avatarUrl={post.author.avatarUrl}
-          handle={post.author.handle}
+          handle={post.author.name}
           id={post.author.id ?? null}
           name={post.author.name}
           meta={post.activity.publishedAtLabel}
           compactMeta={post.activity.compactPublishedAtLabel}
-          profileHref={buildPublicProfilePathFromHandle(post.author.handle)}
+          profileHref={authorProfileHref}
           role={post.author.role}
           specialistStatus={post.author.specialistStatus}
           className="min-w-0 flex-1"
@@ -68,13 +91,20 @@ export function CardPostItem({
       ) : null}
 
       <div className="flex flex-col gap-2 pl-0.5">
-        <h3 className="type-h3 font-semibold text-label-primary">
+        <h3 className="type-h3 pointer-events-auto cursor-text font-semibold text-label-primary">
           {post.content.title}
         </h3>
 
-        <p className="type-body-lg text-label-primary">
-          {post.content.excerpt}
+        <p className="type-body pointer-events-auto cursor-text text-label-primary">
+          {displayedBodyText}
         </p>
+
+        {canExpand ? (
+          <PostExpandToggle
+            isExpanded={isExpanded}
+            onToggle={() => setIsExpanded((current) => !current)}
+          />
+        ) : null}
       </div>
 
       {post.media?.type === "image" ? (
@@ -100,7 +130,7 @@ export function CardPostItem({
         />
       ) : showReadOnlyLikeCounter ? (
         <div
-          className="type-body-md inline-flex min-h-7 w-fit items-center gap-1 text-[var(--label-secondary)]"
+          className="type-caption inline-flex min-h-7 w-fit items-center gap-1 text-[var(--label-secondary)]"
           aria-label={`Нравится: ${post.stats.likes}`}
         >
           <span className="flex h-5 w-5 flex-none items-center justify-center">

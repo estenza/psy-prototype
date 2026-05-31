@@ -3,20 +3,25 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect, useState } from "react";
+import { PageHeader } from "@/components/layout/page-header";
 import { ThemePreferenceCard } from "@/components/theme/theme-preference-card";
+import { buttonClassName } from "@/components/ui/button-styles";
 import { IgnoreAuthorIcon } from "@/components/ui/icons";
 import { AuthField } from "@/features/auth/components/auth-field";
 import { IgnoredAuthorsSettingsCard } from "@/features/auth/components/ignored-authors-settings-card";
 import { SettingsDeleteAccountButton } from "@/features/auth/components/settings-delete-account-button";
 import { SettingsSignOutButton } from "@/features/auth/components/settings-sign-out-button";
+import { TopicBackIcon } from "@/features/topic-creation/components/topic-creation-icons";
 import { NotificationPreferencesCard } from "@/features/notifications/components/notification-preferences-card";
-import { BackNavigationButton } from "@/features/topic-creation/components/back-navigation-button";
 import {
+  ACCOUNT_SUBSECTIONS,
   DEFAULT_SETTINGS_SECTION,
   PRIVACY_AND_SAFETY_SUBSECTIONS,
   SETTINGS_SECTIONS,
 } from "@/features/auth/lib/settings-navigation";
+import { getSettingsReturnPath } from "@/features/auth/lib/settings-return-path";
 import type {
+  AccountSubsectionId,
   PrivacyAndSafetySubsectionId,
   SettingsSectionId,
 } from "@/features/auth/lib/settings-navigation";
@@ -27,6 +32,7 @@ import type {
 } from "@/features/auth/types";
 
 type SettingsPageContentProps = {
+  activeAccountSubsectionId?: AccountSubsectionId;
   activePrivacyAndSafetySubsectionId?: PrivacyAndSafetySubsectionId;
   activeSectionId: SettingsSectionId;
   currentUser: SessionUser;
@@ -35,9 +41,17 @@ type SettingsPageContentProps = {
 };
 
 type SettingsMenuContentProps = {
+  activeAccountSubsectionId?: AccountSubsectionId;
   activePrivacyAndSafetySubsectionId?: PrivacyAndSafetySubsectionId;
   activeSectionId?: SettingsSectionId | null;
+  embedded?: boolean;
+  showHeader?: boolean;
+  showNavigation?: boolean;
 };
+
+const settingsPrimaryCardHeightClassName =
+  "min-[720px]:min-h-[calc(100dvh-var(--app-header-height)-92px-40px)]";
+const settingsEmbeddedPanelClassName = "h-full min-h-0 overflow-hidden";
 
 export function SettingsDesktopRedirect() {
   const router = useRouter();
@@ -130,12 +144,93 @@ function PrivacyAndSafetySubsectionIcon({
   return <PrivacyContentIcon />;
 }
 
-function SettingsPlaceholderCard({ title }: { title: string }) {
+function AccountSubsectionIcon({
+  subsectionId,
+}: {
+  subsectionId: AccountSubsectionId;
+}) {
+  if (subsectionId === "deactivate_account") {
+    return <DeleteOutlineIcon />;
+  }
+
+  return <AccountInfoIcon />;
+}
+
+function AccountInfoIcon() {
   return (
-    <section className="surface-elevated rounded-[28px] p-6">
-      <h3 className="type-h3 font-semibold text-[var(--label-primary)]">
+    <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" aria-hidden="true">
+      <path
+        d="M2.75 5.75C2.75 4.36929 3.86929 3.25 5.25 3.25H14.75C16.1307 3.25 17.25 4.36929 17.25 5.75V14.25C17.25 15.6307 16.1307 16.75 14.75 16.75H5.25C3.86929 16.75 2.75 15.6307 2.75 14.25V5.75Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M5.5 7.25H14.5M5.5 10H11.5M5.5 12.75H9.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function DeleteOutlineIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" aria-hidden="true">
+      <path
+        d="M7.25 3.75H12.75M4.75 6.25H15.25M6 6.25L6.55 15.05C6.6326 16.3716 7.72889 17.4 9.05208 17.4H10.9479C12.2711 17.4 13.3674 16.3716 13.45 15.05L14 6.25M8.5 8.75V14.25M11.5 8.75V14.25"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function SettingsCardTitle({
+  backHref,
+  title,
+}: {
+  backHref?: string;
+  title: string;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      {backHref ? (
+        <Link
+          href={backHref}
+          aria-label="Назад"
+          className={buttonClassName({
+            isIconOnly: true,
+            size: "s",
+            variant: "quaternary",
+          })}
+        >
+          <span className="inline-flex items-center justify-center">
+            <TopicBackIcon />
+          </span>
+        </Link>
+      ) : null}
+      <h4 className="type-h4 min-w-0 font-semibold text-[var(--label-primary)]">
         {title}
-      </h3>
+      </h4>
+    </div>
+  );
+}
+
+function SettingsPlaceholderCard({
+  backHref,
+  embedded = false,
+  title,
+}: {
+  backHref?: string;
+  embedded?: boolean;
+  title: string;
+}) {
+  return (
+    <section className={embedded ? "p-6" : "surface-elevated rounded-[28px] p-6"}>
+      <SettingsCardTitle backHref={backHref} title={title} />
       <div className="mt-5 rounded-[20px] bg-[var(--fill-control-subtle)] px-4 py-4 text-[14px] text-[var(--label-secondary)]">
         Содержимое подраздела появится здесь.
       </div>
@@ -143,47 +238,82 @@ function SettingsPlaceholderCard({ title }: { title: string }) {
   );
 }
 
-function EmptySettingsSection({
-  description,
+function AccountSubsectionList({
+  embedded = false,
   title,
 }: {
-  description: string;
+  embedded?: boolean;
   title: string;
 }) {
   return (
-    <section className="surface-elevated rounded-[28px] p-6">
-      <h2 className="type-h2 font-semibold text-[var(--label-primary)]">
-        {title}
-      </h2>
-      <p className="mt-2 max-w-[620px] text-[14px] leading-6 text-[var(--label-secondary)]">
-        {description}
-      </p>
-      <div className="mt-5 rounded-[20px] bg-[var(--fill-control-subtle)] px-4 py-4 text-[14px] text-[var(--label-secondary)]">
-        Раздел уже добавлен в структуру настроек.
-      </div>
+    <section className={embedded ? `flex flex-col ${settingsEmbeddedPanelClassName}` : `surface-elevated flex flex-col overflow-hidden rounded-[28px] ${settingsPrimaryCardHeightClassName}`}>
+      <header className="px-6 pb-2 pt-6">
+        <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
+          {title}
+        </h4>
+      </header>
+
+      <nav aria-label="Подразделы настроек учетной записи" className="flex-1 px-2 pb-2">
+        {ACCOUNT_SUBSECTIONS.map((subsection) => (
+          <Link
+            key={subsection.id}
+            href={subsection.href}
+            className="flex w-full items-center justify-between gap-3 rounded-[18px] px-3 py-3.5 text-left text-[var(--label-primary)] transition-colors hover:bg-[var(--fill-quaternary)]"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 flex-none items-center justify-center text-[var(--label-tertiary)]">
+                <AccountSubsectionIcon subsectionId={subsection.id} />
+              </span>
+              <span className="flex min-w-0 flex-col justify-center">
+                <span className="type-body-medium block">
+                  {subsection.title}
+                </span>
+                <span className="mt-1 block type-caption text-[var(--label-secondary)]">
+                  {subsection.description}
+                </span>
+              </span>
+            </span>
+            <span className="flex-none text-[var(--label-tertiary)]">
+              <ChevronRightIcon />
+            </span>
+          </Link>
+        ))}
+      </nav>
     </section>
   );
 }
 
-function PrivacyAndSafetySubsectionList() {
+function PrivacyAndSafetySubsectionList({
+  embedded = false,
+  title,
+}: {
+  embedded?: boolean;
+  title: string;
+}) {
   return (
-    <section className="surface-elevated overflow-hidden rounded-[28px]">
-      <nav aria-label="Подразделы конфиденциальности и безопасности" className="p-2">
+    <section className={embedded ? `flex flex-col ${settingsEmbeddedPanelClassName}` : `surface-elevated flex flex-col overflow-hidden rounded-[28px] ${settingsPrimaryCardHeightClassName}`}>
+      <header className="px-6 pb-2 pt-6">
+        <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
+          {title}
+        </h4>
+      </header>
+
+      <nav aria-label="Подразделы конфиденциальности и безопасности" className="flex-1 px-2 pb-2">
         {PRIVACY_AND_SAFETY_SUBSECTIONS.map((subsection) => (
           <Link
             key={subsection.id}
             href={subsection.href}
-            className="flex min-h-[96px] w-full items-center justify-between gap-3 rounded-[18px] px-3 py-3.5 text-left text-[var(--label-primary)] transition-colors hover:bg-[var(--fill-quaternary)]"
+            className="flex w-full items-center justify-between gap-3 rounded-[18px] px-3 py-3.5 text-left text-[var(--label-primary)] transition-colors hover:bg-[var(--fill-quaternary)]"
           >
             <span className="flex min-w-0 items-center gap-3">
               <span className="flex h-10 w-10 flex-none items-center justify-center text-[var(--label-tertiary)]">
                 <PrivacyAndSafetySubsectionIcon subsectionId={subsection.id} />
               </span>
               <span className="flex min-w-0 flex-col justify-center">
-                <span className="block text-[16px] font-medium leading-6">
+                <span className="type-body-medium block">
                   {subsection.title}
                 </span>
-                <span className="mt-1 block text-[14px] leading-5 text-[var(--label-secondary)]">
+                <span className="mt-1 block type-caption text-[var(--label-secondary)]">
                   {subsection.description}
                 </span>
               </span>
@@ -199,36 +329,38 @@ function PrivacyAndSafetySubsectionList() {
 }
 
 export function SettingsMenuContent({
+  activeAccountSubsectionId,
   activePrivacyAndSafetySubsectionId,
   activeSectionId,
+  embedded = false,
+  showHeader = true,
+  showNavigation = true,
 }: SettingsMenuContentProps) {
   const router = useRouter();
-  const activeNavigationSectionId = activePrivacyAndSafetySubsectionId
-    ? "privacy_and_safety"
-    : activeSectionId;
+  const activeNavigationSectionId = activeAccountSubsectionId
+    ? "account"
+    : activePrivacyAndSafetySubsectionId
+      ? "privacy_and_safety"
+      : activeSectionId;
 
   function handleSettingsMenuBack() {
     startTransition(() => {
-      router.back();
+      router.push(getSettingsReturnPath());
     });
   }
 
   return (
-    <div className="w-full">
-      <header className="pb-5 pl-1">
-        <div className="flex items-center gap-3">
-          <BackNavigationButton
-            className="min-[720px]:hidden"
-            onClick={handleSettingsMenuBack}
-          />
-          <h1 className="type-h1 min-w-0 font-semibold text-[var(--label-primary)]">
-            Настройки
-          </h1>
-        </div>
-      </header>
+    <div className={embedded ? "h-full min-h-0 w-full" : "w-full"}>
+      {showHeader ? (
+        <PageHeader
+          onBack={handleSettingsMenuBack}
+          title="Настройки"
+        />
+      ) : null}
 
-      <div className="surface-elevated overflow-hidden rounded-[28px]">
-        <nav aria-label="Разделы настроек" className="p-2">
+      {showNavigation ? (
+      <div className={embedded ? `flex flex-col ${settingsEmbeddedPanelClassName}` : `surface-elevated flex flex-col overflow-hidden rounded-[28px] ${settingsPrimaryCardHeightClassName}`}>
+        <nav aria-label="Разделы настроек" className="flex-1 p-4">
           {SETTINGS_SECTIONS.map((section) => {
             const isActive = section.id === activeNavigationSectionId;
 
@@ -240,11 +372,11 @@ export function SettingsMenuContent({
                 className={`flex w-full items-center justify-between gap-3 rounded-[18px] px-3 py-3.5 text-left transition-colors ${
                   isActive
                     ? "bg-[var(--fill-selected-subtle)] text-[var(--label-primary)]"
-                    : "text-[var(--label-primary)] hover:bg-[var(--fill-quaternary)]"
+                    : "text-[var(--label-tertiary)] hover:bg-[var(--fill-quaternary)]"
                 }`.trim()}
               >
                 <span className="min-w-0">
-                  <span className="block text-[16px] font-medium leading-6">
+                  <span className="type-body-medium block">
                     {section.title}
                   </span>
                 </span>
@@ -258,139 +390,155 @@ export function SettingsMenuContent({
           })}
         </nav>
       </div>
+      ) : null}
     </div>
   );
 }
 
 export function SettingsPageContent({
+  activeAccountSubsectionId,
   activePrivacyAndSafetySubsectionId,
   activeSectionId,
   currentUser,
   ignoredAuthors,
   notificationPreferences,
 }: SettingsPageContentProps) {
-  const router = useRouter();
   const [email, setEmail] = useState(currentUser.email);
   const activeSection = SETTINGS_SECTIONS.find((section) => section.id === activeSectionId)
     ?? DEFAULT_SETTINGS_SECTION;
   const activePrivacyAndSafetySubsection = PRIVACY_AND_SAFETY_SUBSECTIONS.find(
     (subsection) => subsection.id === activePrivacyAndSafetySubsectionId,
   );
-
-  function handlePrivacyAndSafetyBack() {
-    startTransition(() => {
-      router.push("/settings/privacy_and_safety");
-    });
-  }
-
-  function handleSettingsBack() {
-    startTransition(() => {
-      router.push("/settings");
-    });
-  }
+  const activeAccountSubsection = ACCOUNT_SUBSECTIONS.find(
+    (subsection) => subsection.id === activeAccountSubsectionId,
+  );
 
   return (
-    <section className="w-full min-w-0 py-6 min-[480px]:py-8">
-      <div className="min-w-0 min-[720px]:grid min-[720px]:grid-cols-[minmax(220px,328fr)_minmax(0,640fr)] min-[720px]:gap-4 min-[1140px]:grid-cols-[328px_640px]">
-        <div className="hidden min-[720px]:mb-0 min-[720px]:block">
+    <section className="w-full min-w-0 min-[480px]:min-h-[calc(100dvh-var(--app-header-height))]">
+      <div className="min-w-0 min-[480px]:min-h-[calc(100dvh-var(--app-header-height))]">
+        <div className="hidden min-[720px]:mb-0 min-[720px]:block min-[720px]:w-[320px]">
           <SettingsMenuContent
+            activeAccountSubsectionId={activeAccountSubsectionId}
             activePrivacyAndSafetySubsectionId={activePrivacyAndSafetySubsectionId}
             activeSectionId={activeSectionId}
+            showNavigation={false}
           />
         </div>
 
-      <div className="min-w-0">
-        <header className="pb-5 pl-1">
-          {activePrivacyAndSafetySubsection ? (
-            <div className="flex items-center gap-3">
-              <BackNavigationButton onClick={handlePrivacyAndSafetyBack} />
-              <h2 className="type-h2 min-w-0 font-semibold text-[var(--label-primary)]">
-                {activePrivacyAndSafetySubsection.title}
-              </h2>
-            </div>
-          ) : (
-            <div className="flex items-center gap-3">
-              <BackNavigationButton
-                className="min-[720px]:hidden"
-                onClick={handleSettingsBack}
-              />
-              <h2 className="type-h2 min-w-0 font-semibold text-[var(--label-primary)]">
-                {activeSection.title}
-              </h2>
-            </div>
-          )}
-        </header>
-
-        <div className="flex flex-col gap-6">
-          {activeSectionId === "account" ? (
-            <section className="surface-elevated rounded-[28px] p-6">
-              <div>
-                <h3 className="type-h3 font-semibold text-[var(--label-primary)]">
-                  Учетная запись
-                </h3>
-                <div className="mt-5 max-w-[420px]">
-                  <AuthField
-                    name="settings-email"
-                    type="email"
-                    label="Email"
-                    placeholder="Email"
-                    value={email}
-                    onChange={setEmail}
-                    autoComplete="email"
-                  />
-                </div>
-                <div className="mt-5">
-                  <SettingsSignOutButton />
-                </div>
-              </div>
-
-              <div className="mt-8">
-                <h3 className="type-h3 font-semibold text-[var(--label-primary)]">
-                  Отключение аккаунта
-                </h3>
-                <p className="type-body-relaxed mt-2 max-w-[620px] text-[var(--label-tertiary)]">
-                  Отключение аккаунта скрывает ваш аккаунт, ваши посты и комментарии от других пользователей.
-                  Аккаунт и его данные можно будет восстановить в течение 30 дней после отключения.
-                </p>
-                <div className="mt-5">
-                  <SettingsDeleteAccountButton />
-                </div>
-              </div>
-            </section>
-          ) : null}
-
-          {activeSectionId === "security_and_account_access" ? (
-            <EmptySettingsSection
-              title="Доступ к аккаунту"
-              description="Здесь появятся устройства, активные сессии и дополнительные способы защиты входа."
+        <div className={`surface-elevated ${settingsPrimaryCardHeightClassName} overflow-hidden rounded-[28px] min-[720px]:grid min-[720px]:w-full min-[720px]:grid-cols-[320px_minmax(0,1fr)]`}>
+          <div className="hidden min-[720px]:block min-[720px]:min-h-0">
+            <SettingsMenuContent
+              activeAccountSubsectionId={activeAccountSubsectionId}
+              activePrivacyAndSafetySubsectionId={activePrivacyAndSafetySubsectionId}
+              activeSectionId={activeSectionId}
+              embedded
+              showHeader={false}
             />
-          ) : null}
+          </div>
 
-          {activeSectionId === "privacy_and_safety" && !activePrivacyAndSafetySubsection ? (
-            <PrivacyAndSafetySubsectionList />
-          ) : null}
+          <div className="min-w-0 min-[720px]:min-h-0 min-[720px]:p-4 min-[720px]:pl-0">
+            <div className="h-full min-h-0 overflow-hidden min-[720px]:rounded-[20px] min-[720px]:border min-[720px]:bg-transparent min-[720px]:[border-color:color-mix(in_oklab,var(--separator-primary)_56%,transparent)]">
+            {activeSectionId === "account" && !activeAccountSubsection ? (
+              <AccountSubsectionList embedded title={activeSection.title} />
+            ) : null}
 
-          {activePrivacyAndSafetySubsectionId === "ignored_and_blocked" ? (
-            <IgnoredAuthorsSettingsCard initialAuthors={ignoredAuthors} />
-          ) : null}
+            {activeAccountSubsectionId === "account_info" ? (
+              <section className={settingsEmbeddedPanelClassName}>
+                <header className="px-6 pt-6">
+                  <SettingsCardTitle
+                    backHref="/settings/account"
+                    title="Учетная запись"
+                  />
+                </header>
 
-          {activePrivacyAndSafetySubsectionId === "chat" ? (
-            <SettingsPlaceholderCard title="Чат" />
-          ) : null}
+                <div className="px-6 py-5">
+                  <div className="max-w-[420px]">
+                    <AuthField
+                      name="settings-email"
+                      type="email"
+                      label="Email"
+                      placeholder="Email"
+                      value={email}
+                      onChange={setEmail}
+                      autoComplete="email"
+                    />
+                  </div>
+                  <div className="mt-5">
+                    <SettingsSignOutButton />
+                  </div>
+                </div>
+              </section>
+            ) : null}
 
-          {activePrivacyAndSafetySubsectionId === "content_you_see" ? (
-            <SettingsPlaceholderCard title="Контент, который вы видите" />
-          ) : null}
+            {activeAccountSubsectionId === "deactivate_account" ? (
+              <section className={settingsEmbeddedPanelClassName}>
+                <header className="px-6 pt-6">
+                  <SettingsCardTitle
+                    backHref="/settings/account"
+                    title="Отключение аккаунта"
+                  />
+                </header>
 
-          {activeSectionId === "notifications" ? (
-            <NotificationPreferencesCard initialPreferences={notificationPreferences} />
-          ) : null}
+                <div className="px-6 py-5">
+                  <p className="max-w-[620px] type-caption text-[var(--label-tertiary)]">
+                    Отключение аккаунта скрывает ваш аккаунт, ваши посты и комментарии от других пользователей.
+                    Аккаунт и его данные можно будет восстановить в течение 30 дней после отключения.
+                  </p>
+                  <div className="mt-5">
+                    <SettingsDeleteAccountButton />
+                  </div>
+                </div>
+              </section>
+            ) : null}
 
-          {activeSectionId === "appearance" ? (
-            <ThemePreferenceCard />
-          ) : null}
+            {activeSectionId === "privacy_and_safety" && !activePrivacyAndSafetySubsection ? (
+              <PrivacyAndSafetySubsectionList embedded title={activeSection.title} />
+            ) : null}
+
+            {activePrivacyAndSafetySubsectionId === "ignored_and_blocked" ? (
+              <IgnoredAuthorsSettingsCard
+                backHref="/settings/privacy_and_safety"
+                className={settingsEmbeddedPanelClassName}
+                embedded
+                initialAuthors={ignoredAuthors}
+              />
+            ) : null}
+
+            {activePrivacyAndSafetySubsectionId === "chat" ? (
+              <SettingsPlaceholderCard
+                backHref="/settings/privacy_and_safety"
+                embedded
+                title="Чат"
+              />
+            ) : null}
+
+            {activePrivacyAndSafetySubsectionId === "content_you_see" ? (
+              <SettingsPlaceholderCard
+                backHref="/settings/privacy_and_safety"
+                embedded
+                title="Контент, который вы видите"
+              />
+            ) : null}
+
+            {activeSectionId === "notifications" ? (
+              <NotificationPreferencesCard
+                className={settingsEmbeddedPanelClassName}
+                embedded
+                initialPreferences={notificationPreferences}
+                title={activeSection.title}
+              />
+            ) : null}
+
+            {activeSectionId === "appearance" ? (
+              <ThemePreferenceCard
+                className={settingsEmbeddedPanelClassName}
+                embedded
+                title={activeSection.title}
+              />
+            ) : null}
+            </div>
+          </div>
         </div>
-      </div>
       </div>
     </section>
   );

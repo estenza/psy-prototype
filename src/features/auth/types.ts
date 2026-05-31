@@ -14,7 +14,8 @@ export type SpecialistApplicationStatus =
   | "pending_review"
   | "changes_requested"
   | "published"
-  | "pending_changes";
+  | "pending_changes"
+  | "rejected";
 
 export type SpecialistDocumentStatus =
   | "pending_review"

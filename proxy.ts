@@ -1,6 +1,10 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { isAdminConsoleHost, normalizeAdminNextPath } from "@/features/admin/lib/admin-console";
+import {
+  isAdminConsoleHost,
+  normalizeAdminNextPath,
+  normalizeHost,
+} from "@/features/admin/lib/admin-console";
 import { SESSION_COOKIE_NAME } from "@/features/auth/constants";
 
 const ADMIN_ALLOWED_PATH_PREFIXES = [
@@ -15,6 +19,8 @@ const ADMIN_ALLOWED_PATH_PREFIXES = [
 ];
 
 const ADMIN_ALLOWED_EXACT_PATHS = new Set(["/favicon.ico"]);
+const HIDDEN_PUBLIC_HOSTS = new Set(["vnutri.live", "www.vnutri.live"]);
+const HIDDEN_PUBLIC_ALLOWED_PATHS = new Set(["/api/health"]);
 
 function isAdminRoute(pathname: string) {
   return (
@@ -58,13 +64,26 @@ function buildSignInUrl(request: NextRequest) {
   return redirectUrl;
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const requestHost =
     request.headers.get("x-forwarded-host") ??
     request.headers.get("host") ??
     request.nextUrl.host;
+  const normalizedRequestHost = normalizeHost(requestHost);
 
   const adminConsoleRequest = isAdminConsoleHost(requestHost);
+
+  if (
+    normalizedRequestHost
+    && HIDDEN_PUBLIC_HOSTS.has(normalizedRequestHost)
+    && !HIDDEN_PUBLIC_ALLOWED_PATHS.has(request.nextUrl.pathname)
+  ) {
+    if (isApiPath(request.nextUrl.pathname)) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+
+    return new NextResponse("Not found", { status: 404 });
+  }
 
   function withNoIndex(response: NextResponse) {
     if (adminConsoleRequest) {

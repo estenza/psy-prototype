@@ -18,7 +18,7 @@ import {
   COMMENT_BRANCH_X,
   CommentThreadElbow,
 } from "@/features/comments/components/comment-thread-primitives";
-import { buildPublicProfilePathFromHandle } from "@/features/auth/lib/profile";
+import { buildPublicProfilePath } from "@/features/auth/lib/profile";
 import { formatReplyCount } from "@/features/comments/lib/comment-format";
 import type { CommentNode, CommentsViewer } from "@/features/comments/types";
 import type { ContentReportReason } from "@/features/reports/types";
@@ -203,10 +203,15 @@ export function CommentItem({
   const isDeleted = comment.status === "deleted";
   const isVerifiedSpecialist = comment.author.role === "specialist"
     && comment.author.specialistStatus === "verified";
-  const shouldShowAuthorHandle = comment.author.role !== "specialist";
   const canReplyToComment = canPostReply && comment.capabilities.canReply;
   const canStartReply = isViewerAuthenticated ? canReplyToComment : true;
-  const profileHref = buildPublicProfilePathFromHandle(comment.author.handle);
+  const profileHref = comment.author.id
+    ? buildPublicProfilePath({
+        displayName: comment.author.name,
+        id: comment.author.id,
+      })
+    : null;
+  const avatarSeed = comment.author.id ?? comment.author.name;
   const hasReplies = !flat && renderableReplies.length > 0;
   const visibleReplies = areExtraRepliesVisible ? renderableReplies : renderableReplies.slice(0, 3);
   const hiddenRepliesCount = Math.max(renderableReplies.length - visibleReplies.length, 0);
@@ -370,16 +375,16 @@ export function CommentItem({
           ) : (
             <UserAvatarAction
               avatarUrl={comment.author.avatarUrl}
-              avatarSeed={comment.author.handle}
+              avatarSeed={avatarSeed}
               fallbackText={comment.author.initials}
               name={comment.author.name}
               size="comment-md"
               href={profileHref ?? null}
               profileCard={{
-                avatarSeed: comment.author.handle,
+                avatarSeed,
                 avatarUrl: comment.author.avatarUrl,
                 fallbackText: comment.author.initials,
-                handle: comment.author.handle,
+                handle: comment.author.name,
                 id: comment.author.id,
                 name: comment.author.name,
                 profileHref,
@@ -421,7 +426,7 @@ export function CommentItem({
           <div className="min-w-0 pb-1 pl-1">
             <Link
               href={contextLink.href}
-              className="block max-w-full truncate rounded-none p-0 text-[14px] leading-5 font-normal text-[var(--accent-primary)] no-underline transition-[text-decoration-color] duration-100 ease-out hover:underline focus-visible:underline decoration-[color:var(--accent-primary)] decoration-[2px] underline-offset-4"
+              className="block max-w-full truncate rounded-none p-0 type-caption font-normal text-[var(--accent-primary)] no-underline transition-[text-decoration-color] duration-100 ease-out hover:underline focus-visible:underline decoration-[color:var(--accent-primary)] decoration-[2px] underline-offset-4"
             >
               {contextLink.label}
             </Link>
@@ -432,11 +437,11 @@ export function CommentItem({
           <div className="flex min-w-0 flex-1 items-center">
             {isDeleted ? (
               <div className="flex min-h-10 min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="text-[14px] leading-5 font-normal text-[var(--label-tertiary)]">
+                <span className="type-caption font-normal text-[var(--label-tertiary)]">
                   {comment.deletedByModerator ? "Комментарий удален модератором" : "Комментарий удален автором"}
                 </span>
-                <span aria-hidden="true" className="text-[14px] leading-5 text-[var(--label-tertiary)]">•</span>
-                <span className="flex items-center text-[14px] leading-5 text-[var(--label-tertiary)]">
+                <span aria-hidden="true" className="type-caption text-[var(--label-tertiary)]">•</span>
+                <span className="flex items-center type-caption text-[var(--label-tertiary)]">
                   <span className="min-[480px]:hidden">
                     {comment.deletedCompactRelativeDate ?? comment.compactRelativeDate}
                   </span>
@@ -450,24 +455,19 @@ export function CommentItem({
                 {profileHref ? (
                   <Link
                     href={profileHref}
-                    className="inline-flex min-w-0 items-center gap-1 rounded-none p-0 text-[14px] leading-5 font-medium text-[var(--label-primary)] no-underline transition-[text-decoration-color] duration-100 ease-out hover:underline focus-visible:underline decoration-[color:var(--underline-primary)] decoration-[2px] underline-offset-4"
+                    className="inline-flex min-w-0 items-center gap-1 rounded-none p-0 type-caption-medium text-[var(--label-primary)] no-underline transition-[text-decoration-color] duration-100 ease-out hover:underline focus-visible:underline decoration-[color:var(--underline-primary)] decoration-[2px] underline-offset-4"
                   >
                     <span className="min-w-0 truncate">{comment.author.name}</span>
                     {isVerifiedSpecialist ? <VerifiedSpecialistIcon size={16} /> : null}
                   </Link>
                 ) : (
-                  <span className="inline-flex min-w-0 items-center gap-1 text-[14px] leading-5 font-medium text-[var(--label-primary)]">
+                  <span className="inline-flex min-w-0 items-center gap-1 type-caption-medium text-[var(--label-primary)]">
                     <span className="min-w-0 truncate">{comment.author.name}</span>
                     {isVerifiedSpecialist ? <VerifiedSpecialistIcon size={16} /> : null}
                   </span>
                 )}
-                {shouldShowAuthorHandle ? (
-                  <span className="min-w-0 truncate text-[14px] leading-5 text-[var(--label-tertiary)]">
-                    {comment.author.handle}
-                  </span>
-                ) : null}
-                <span aria-hidden="true" className="text-[14px] leading-5 text-[var(--label-tertiary)]">•</span>
-                <span className="flex items-center text-[14px] leading-5 text-[var(--label-tertiary)]">
+                <span aria-hidden="true" className="type-caption text-[var(--label-tertiary)]">•</span>
+                <span className="flex items-center type-caption text-[var(--label-tertiary)]">
                   <span className="min-[480px]:hidden">{comment.compactRelativeDate}</span>
                   <span className="hidden min-[480px]:inline">{comment.relativeDate}</span>
                 </span>
@@ -594,7 +594,7 @@ export function CommentItem({
             <button
               ref={collapsedRepliesButtonRef}
               type="button"
-              className="w-fit rounded-full pl-1 text-[14px] leading-5 font-medium text-[var(--accent-primary)] transition-colors hover:text-[var(--accent-primary)]"
+              className="w-fit rounded-full pl-1 type-caption-medium text-[var(--accent-primary)] transition-colors hover:text-[var(--accent-primary)]"
               onClick={expandReplies}
             >
               {formatReplyCount(renderableReplies.length)}
@@ -640,7 +640,7 @@ export function CommentItem({
                 <button
                   ref={hiddenRepliesButtonRef}
                   type="button"
-                  className="w-fit rounded-full pl-1 text-[14px] leading-5 font-medium text-[var(--accent-primary)] transition-colors hover:text-[var(--accent-primary)]"
+                  className="w-fit rounded-full pl-1 type-caption-medium text-[var(--accent-primary)] transition-colors hover:text-[var(--accent-primary)]"
                   onClick={() => setAreExtraRepliesVisible(true)}
                 >
                   {`Еще ${formatReplyCount(hiddenRepliesCount)}`}

@@ -76,9 +76,11 @@ must exist at the registrar or external DNS provider.
 
 ## Staging Environment Variables
 
-Currently set on staging container revisions:
+The GitHub Actions workflow sets these values on new staging container
+revisions:
 
 - `APP_ENV=staging`
+- `GIT_COMMIT` from the GitHub Actions commit SHA
 - `AUTH_APP_URL=https://staging.vnutri.live`
 - `AUTH_DATABASE_URL` from the `staging` GitHub Environment
 
@@ -86,6 +88,7 @@ Variables that should be configured separately for staging vs production if you
 enable them:
 
 - `APP_ENV`
+- `GIT_COMMIT`
 - `AUTH_APP_URL`
 - `AUTH_DATABASE_URL`
 - `AUTH_EMAIL_FROM`
@@ -95,6 +98,9 @@ enable them:
 - `AUTH_SMTP_USERNAME`
 - `AUTH_SMTP_PASSWORD`
 - `AUTH_SMTP_HELO_HOST`
+- `DOMAIN_EVENTS_WORKER_SECRET`
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHAT_ID`
 - `AUTH_INITIAL_MODERATOR_EMAILS`
 - `HYVOR_TALK_WEBSITE_ID`
 - `HYVOR_TALK_DATA_API_KEY`
@@ -103,7 +109,7 @@ enable them:
 
 Notes:
 
-- In staging, branding is driven only by `APP_ENV=staging`. The blue logo is not tied to the branch name and is not inferred from the hostname.
+- Staging uses the same public brand as production. `APP_ENV=staging` must not add staging-only logo labels or brand markers.
 - Staging auth should use a shared PostgreSQL database via `AUTH_DATABASE_URL`, not per-container SQLite under `/tmp`.
 - If you want staging comments to be isolated from production comments, use a separate Hyvor website and separate Hyvor API keys.
 - SMTP settings should be separate if staging should send password reset emails without touching production mail flow.
@@ -127,6 +133,7 @@ Create a GitHub Environment named `staging` and add:
 
 Recommended runtime secrets for staging parity:
 
+- `DOMAIN_EVENTS_WORKER_SECRET`
 - `HYVOR_TALK_DATA_API_KEY`
 - `HYVOR_TALK_CONSOLE_API_KEY`
 - `AUTH_EMAIL_FROM`
@@ -136,6 +143,12 @@ Recommended runtime secrets for staging parity:
 - `AUTH_SMTP_USERNAME`
 - `AUTH_SMTP_PASSWORD`
 - `AUTH_SMTP_HELO_HOST`
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHAT_ID`
+
+Missing staging runtime feature secrets produce workflow warnings, not deploy
+failures. The workflow fails fast only for the Yandex auth key and
+`AUTH_DATABASE_URL`.
 
 Routine staging deploys should go through GitHub Actions. The local
 `scripts/deploy-staging.sh` flow is only an emergency fallback.

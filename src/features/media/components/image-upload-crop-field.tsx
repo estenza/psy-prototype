@@ -1,5 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -7,6 +5,7 @@ import { useDropzone } from "react-dropzone";
 import { HoverTooltip } from "@/components/ui/hover-tooltip";
 import { Button } from "@/components/ui/button";
 import { FileUploadDropzone } from "@/components/ui/file-upload-dropzone";
+import { ZoomableImage } from "@/components/ui/zoomable-image";
 import { ImageCropModal } from "@/features/media/components/image-crop-modal";
 import {
   buildCroppedImageDataUrl,
@@ -163,7 +162,7 @@ export function ImageUploadCropField({
             <div>
               <p className={labelClassName}>{label}</p>
               {helperText ? (
-                <p className="mt-1 text-[14px] leading-5 text-[var(--label-secondary)]">
+                <p className="mt-1 type-caption text-[var(--label-secondary)]">
                   {helperText}
                 </p>
               ) : null}
@@ -189,11 +188,11 @@ export function ImageUploadCropField({
                 style={{ aspectRatio: `${numericAspectRatio}` }}
               >
                 <div className="h-full w-full overflow-hidden rounded-full">
-                  <img
-                    src={previewUrl}
-                    alt={label}
-                    className="h-full w-full object-cover"
-                  />
+                <ZoomableImage
+                  src={previewUrl}
+                  alt={label}
+                  className="h-full w-full object-cover"
+                />
                   <div className="absolute inset-0 rounded-full bg-[var(--overlay-media-scrim)]" />
                 </div>
                 <div className="absolute inset-0 flex items-center justify-center">
@@ -222,11 +221,11 @@ export function ImageUploadCropField({
                 className="surface-secondary relative overflow-hidden rounded-[16px]"
                 style={{ aspectRatio: `${numericAspectRatio}` }}
               >
-                <img
-                  src={previewUrl}
-                  alt={label}
-                  className="h-full w-full object-cover"
-                />
+                  <ZoomableImage
+                    src={previewUrl}
+                    alt={label}
+                    className="h-full w-full object-cover"
+                  />
                 <div className="absolute inset-0 bg-[var(--overlay-media-scrim)]" />
                 <div className="absolute inset-0 flex items-center justify-center">
                   <input {...getInputProps()} />
@@ -250,7 +249,7 @@ export function ImageUploadCropField({
                 className="surface-secondary border-separator overflow-hidden rounded-[16px] border"
                 style={{ aspectRatio: `${numericAspectRatio}` }}
               >
-                <img
+                <ZoomableImage
                   src={previewUrl}
                   alt={label}
                   className="h-full w-full object-cover"

@@ -10,7 +10,6 @@ import {
   Modal,
   Separator,
   Select,
-  Tabs,
   TextArea,
   TextField,
   cn,
@@ -87,8 +86,6 @@ type AdminUserEditorModalProps = {
 type AdminUserEditorFormErrors = {
   [Key in AdminManagedUserFieldErrorName]?: string;
 };
-
-type SpecialistEditorTab = "general" | "professional";
 
 const EMPTY_ERROR = "";
 const REQUIRED_FIELD_ERROR = "Это поле обязательно";
@@ -256,7 +253,7 @@ function SpecialistBirthDateMonthPicker({
             key={monthLabel}
             aria-disabled={isDisabled || undefined}
             className={cn(
-              "relative inline-flex h-10 items-center justify-center rounded-full px-3 text-[14px] font-medium leading-5 text-[var(--label-primary)] transition-colors",
+              "relative inline-flex h-10 items-center justify-center rounded-full px-3 type-caption-medium text-[var(--label-primary)] transition-colors",
               !isDisabled
                 ? "hover:bg-[var(--color-accent-soft)]"
                 : "",
@@ -505,7 +502,7 @@ function SpecialistBirthDateYearPicker({
           <button
             key={year}
             aria-selected={isSelected}
-            className="relative inline-flex h-10 items-center justify-center rounded-full px-3 text-[14px] font-medium leading-5 text-[var(--label-primary)] transition-colors hover:bg-[var(--color-accent-soft)]"
+            className="relative inline-flex h-10 items-center justify-center rounded-full px-3 type-caption-medium text-[var(--label-primary)] transition-colors hover:bg-[var(--color-accent-soft)]"
             role="option"
             type="button"
             onClick={() => {
@@ -589,7 +586,6 @@ export function AdminUserEditorModal({
     DEFAULT_IMAGE_CROP_VALUE,
   );
   const [isSaving, setIsSaving] = useState(false);
-  const [specialistTab, setSpecialistTab] = useState<SpecialistEditorTab>("general");
   const [errorMessage, setErrorMessage] = useState(EMPTY_ERROR);
   const [submittedMessage, setSubmittedMessage] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<AdminUserEditorFormErrors>(
@@ -649,7 +645,6 @@ export function AdminUserEditorModal({
     setSubmittedMessage(null);
     setFormErrors(EMPTY_FORM_ERRORS);
     setIsSaving(false);
-    setSpecialistTab("general");
     setRequiredFieldWasFilled({});
   }, [defaultRole, initialUser, isOpen]);
 
@@ -871,20 +866,6 @@ export function AdminUserEditorModal({
     }
 
     setFormErrors(nextErrors);
-
-    if (role === "specialist" && Object.keys(nextErrors).length > 0) {
-      const hasGeneralErrors = Boolean(
-        nextErrors.email
-        || nextErrors.firstName
-        || nextErrors.lastName
-        || nextErrors.patronymic
-        || (!hideNickname && nextErrors.nickname)
-        || nextErrors.specialistGender
-        || nextErrors.specialistBirthDate,
-      );
-
-      setSpecialistTab(hasGeneralErrors ? "general" : "professional");
-    }
 
     return Object.keys(nextErrors).length === 0;
   }
@@ -1127,10 +1108,6 @@ export function AdminUserEditorModal({
   );
   const specialistBirthDateMaxValue = today(getLocalTimeZone());
   const isSpecialistEditor = role === "specialist";
-  const specialistTabsSelectedKey = hideProfessionalSection ? "general" : specialistTab;
-  const specialistGeneralPanelClassName = hideProfessionalSection
-    ? "grid gap-8 !px-0 !pb-0 pt-0"
-    : "grid gap-8 !px-0 !pb-0 pt-8";
 
   const innerContent = (
     <>
@@ -1177,7 +1154,7 @@ export function AdminUserEditorModal({
       )}
 
       {submittedMessage ? (
-        <div className="mt-6 rounded-[20px] bg-[var(--color-accent-soft)] px-4 py-3 text-[16px] leading-6 text-[var(--accent-primary)]">
+        <div className="mt-6 rounded-[20px] bg-[var(--color-accent-soft)] px-4 py-3 type-body text-[var(--accent-primary)]">
           {submittedMessage}
         </div>
       ) : null}
@@ -1329,33 +1306,12 @@ export function AdminUserEditorModal({
             </section>
           ) : (
             <section className="grid gap-8">
-              <Tabs
-                selectedKey={specialistTabsSelectedKey}
-                onSelectionChange={(key) => {
-                  if (!hideProfessionalSection) {
-                    setSpecialistTab(String(key) as SpecialistEditorTab);
-                  }
-                }}
-                className="w-full gap-0"
-              >
-                <Tabs.ListContainer className={hideProfessionalSection ? "sr-only" : undefined}>
-                  <Tabs.List aria-label="Разделы информации специалиста">
-                    <Tabs.Tab key="general" id="general" className="h-10 text-[16px] leading-6">
-                      Общее
-                      <Tabs.Indicator />
-                    </Tabs.Tab>
-                    {!hideProfessionalSection ? (
-                      <Tabs.Tab key="professional" id="professional" className="h-10 text-[16px] leading-6">
-                        <Tabs.Separator />
-                        Профессиональное
-                        <Tabs.Indicator />
-                      </Tabs.Tab>
-                    ) : null}
-                  </Tabs.List>
-                </Tabs.ListContainer>
+              <div className="grid gap-6">
+                <h3 className="type-h3 font-bold text-[var(--label-primary)]">
+                  Общее
+                </h3>
 
-                <Tabs.Panel key="general" id="general" className={specialistGeneralPanelClassName}>
-                  <div className="grid gap-4">
+                <div className="grid gap-4">
                     <div className="grid grid-cols-2 gap-4">
                       <TextInputField
                         error={formErrors.lastName}
@@ -1427,7 +1383,7 @@ export function AdminUserEditorModal({
                         data-invalid={formErrors.specialistGender ? "true" : undefined}
                         className={fieldControlSelectTriggerClassName}
                       >
-                        <Select.Value className="min-w-0 text-[16px] font-normal leading-6">
+                        <Select.Value className="min-w-0 type-body">
                           <span
                             className={specialistGender
                               ? "min-w-0 truncate text-[var(--label-primary)]"
@@ -1444,7 +1400,7 @@ export function AdminUserEditorModal({
                       <Select.Popover placement="bottom start">
                         <ListBox
                           aria-label="Пол психолога"
-                          className="dropdown-menu-default text-[16px] leading-6"
+                          className="dropdown-menu-default type-body"
                         >
                           <ListBox.Section>
                             {SPECIALIST_GENDER_OPTIONS.map((option) => (
@@ -1754,10 +1710,14 @@ export function AdminUserEditorModal({
                   </div>
                 ) : null}
               </div>
-              </Tabs.Panel>
+              </div>
 
               {!hideProfessionalSection ? (
-              <Tabs.Panel key="professional" id="professional" className="grid gap-8 !px-0 !pb-0 pt-8">
+              <div className="grid gap-8 border-t border-[var(--separator-primary)] pt-8">
+                <h3 className="type-h3 font-bold text-[var(--label-primary)]">
+                  Профессиональное
+                </h3>
+
                 <section className="grid gap-3">
                   <ImageUploadCropField
                     aspectRatio="1:1"
@@ -1807,7 +1767,7 @@ export function AdminUserEditorModal({
                       data-invalid={formErrors.specialties ? "true" : undefined}
                       className={fieldControlSelectTriggerClassName}
                     >
-                      <Select.Value className="min-w-0 text-[16px] font-normal leading-6">
+                      <Select.Value className="min-w-0 type-body">
                         <span
                           className={specialties.length > 0
                             ? "min-w-0 truncate text-[var(--label-primary)]"
@@ -1824,7 +1784,7 @@ export function AdminUserEditorModal({
                     <Select.Popover placement="bottom start">
                       <ListBox
                         aria-label="Психотерапевтические подходы"
-                        className="dropdown-menu-default max-h-[360px] overflow-y-auto text-[16px] leading-6"
+                        className="dropdown-menu-default max-h-[360px] overflow-y-auto type-body"
                       >
                         <ListBox.Section>
                           {ADMIN_SPECIALTY_OPTIONS.map((specialty) => (
@@ -1865,7 +1825,7 @@ export function AdminUserEditorModal({
                         variant="soft"
                         className="gap-1 rounded-full bg-[var(--color-accent-soft)] px-3 text-[var(--accent-primary)]"
                       >
-                        <Chip.Label className="text-[16px] leading-6">
+                        <Chip.Label className="type-body">
                           {specialty}
                         </Chip.Label>
                         <button
@@ -1910,7 +1870,7 @@ export function AdminUserEditorModal({
                       data-invalid={formErrors.workTopics ? "true" : undefined}
                       className={fieldControlSelectTriggerClassName}
                     >
-                      <Select.Value className="min-w-0 text-[16px] font-normal leading-6">
+                      <Select.Value className="min-w-0 type-body">
                         <span
                           className={workTopics.length > 0
                             ? "min-w-0 truncate text-[var(--label-primary)]"
@@ -1927,7 +1887,7 @@ export function AdminUserEditorModal({
                     <Select.Popover placement="bottom start">
                       <ListBox
                         aria-label="Работает с темами"
-                        className="max-h-[360px] overflow-y-auto text-[16px] leading-6"
+                        className="max-h-[360px] overflow-y-auto type-body"
                       >
                         {SPECIALIST_WORK_TOPIC_GROUPS.map((workTopicGroup, workTopicGroupIndex) => (
                           <Fragment key={workTopicGroup.label}>
@@ -1976,7 +1936,7 @@ export function AdminUserEditorModal({
                         variant="soft"
                         className="gap-1 rounded-full bg-[var(--color-accent-soft)] px-3 text-[var(--accent-primary)]"
                       >
-                        <Chip.Label className="text-[16px] leading-6">
+                        <Chip.Label className="type-body">
                           {workTopic}
                         </Chip.Label>
                         <button
@@ -2065,7 +2025,7 @@ export function AdminUserEditorModal({
                                 }
                                 className={fieldControlSelectTriggerClassName}
                               >
-                                <Select.Value className="min-w-0 text-[16px] font-normal leading-6">
+                                <Select.Value className="min-w-0 type-body">
                                   <span
                                     className={item.year
                                       ? "min-w-0 truncate text-[var(--label-primary)]"
@@ -2080,7 +2040,7 @@ export function AdminUserEditorModal({
                               <Select.Popover placement="bottom start">
                                 <ListBox
                                   aria-label={`Год записи ${index + 1}`}
-                                  className="dropdown-menu-default max-h-[320px] overflow-y-auto text-[16px] leading-6"
+                                  className="dropdown-menu-default max-h-[320px] overflow-y-auto type-body"
                                 >
                                   <ListBox.Section>
                                     {EDUCATION_YEAR_OPTIONS.map((yearOption) => (
@@ -2118,7 +2078,7 @@ export function AdminUserEditorModal({
                               maxLength={SPECIALIST_EDUCATION_INSTITUTION_MAX_LENGTH}
                               onChange={(event) => updateEducationItem(index, "institution", event.target.value)}
                               placeholder="Название учреждения, программа, квалификация"
-                              className="min-h-[72px] w-full min-w-0 resize-none rounded-[16px] py-3 text-[16px] leading-6"
+                              className="min-h-[72px] w-full min-w-0 resize-none rounded-[16px] py-3 type-body"
                             />
                           </TextField>
                         </div>
@@ -2126,7 +2086,7 @@ export function AdminUserEditorModal({
                     ))}
                   </div>
                 ) : (
-                  <p className="text-[14px] leading-5 text-[var(--label-tertiary)]">
+                  <p className="type-caption text-[var(--label-tertiary)]">
                     Добавьте учебные учреждения, которые будут показаны в профиле специалиста.
                   </p>
                 )}
@@ -2220,9 +2180,8 @@ export function AdminUserEditorModal({
                 placeholder="Краткое описание специалиста"
               />
 
-              </Tabs.Panel>
+              </div>
               ) : null}
-            </Tabs>
             </section>
           )}
         </div>

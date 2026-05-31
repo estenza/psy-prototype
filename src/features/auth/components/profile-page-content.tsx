@@ -14,7 +14,6 @@ import {
 import { UserAvatar } from "@/features/auth/components/user-avatar";
 import { VerifiedSpecialistIcon } from "@/components/ui/icons";
 import { formatUserLastSeenLabel } from "@/features/auth/lib/user-presence";
-import { getUserHandle } from "@/features/auth/lib/profile";
 import type {
   AuthUser,
   AuthorFollowListUser,
@@ -46,7 +45,6 @@ export function ProfilePrimaryColumn({
   user,
   viewerIsOwner,
 }: ProfilePrimaryColumnProps) {
-  const profileHandle = getUserHandle(user);
   const isSpecialist = user.role === "specialist";
   const isVerifiedSpecialist = user.role === "specialist"
     && user.specialistStatus === "verified";
@@ -75,7 +73,7 @@ export function ProfilePrimaryColumn({
         <div className="relative p-4 min-[480px]:p-6">
           <div className={`absolute right-4 z-20 min-[480px]:right-6 ${profileActionsTopClassName}`}>
             <ProfileHeaderActions
-              avatarSeed={user.nickname || user.id}
+              avatarSeed={user.id}
               avatarSourceUrl={user.avatarSourceUrl}
               avatarUrl={user.avatarUrl}
               displayName={user.displayName}
@@ -83,7 +81,7 @@ export function ProfilePrimaryColumn({
               profileDescription={user.profileDescription}
               profilePath={profilePath}
               showProfileCover={!isSpecialist}
-              userHandle={profileHandle}
+              userHandle={user.displayName}
               userId={user.id}
               viewerIsOwner={viewerIsOwner}
             />
@@ -93,7 +91,7 @@ export function ProfilePrimaryColumn({
             <div className={`relative z-10 ${isSpecialist ? "" : "-mt-[72px] min-[480px]:-mt-[92px]"}`.trim()}>
               <UserAvatar
                 avatarUrl={user.avatarUrl}
-                avatarSeed={user.nickname || user.id}
+                avatarSeed={user.id}
                 name={user.displayName}
                 outerBorderClassName="shadow-[0_0_0_4px_#fff]"
                 size="profile-xl"
@@ -107,12 +105,7 @@ export function ProfilePrimaryColumn({
                     <span className="min-w-0 truncate">{user.displayName}</span>
                     {isVerifiedSpecialist ? <VerifiedSpecialistIcon size={24} /> : null}
                   </h1>
-                  {!isSpecialist ? (
-                    <p className="truncate text-[16px] leading-6 text-[var(--label-tertiary)]">
-                      {profileHandle}
-                    </p>
-                  ) : null}
-                  <p className="truncate text-[14px] leading-5 text-[var(--label-tertiary)]">
+                  <p className="truncate type-caption text-[var(--label-tertiary)]">
                     {formatUserLastSeenLabel(user.updatedAt)}
                   </p>
                 </div>
@@ -124,11 +117,11 @@ export function ProfilePrimaryColumn({
                 initialSummary={followSummary}
                 actionTopClassName={profileActionsTopClassName}
                 profilePath={profilePath}
-                userHandle={profileHandle}
+                userHandle={user.displayName}
                 viewerIsOwner={viewerIsOwner}
               >
                 {profileDescription && user.role !== "specialist" ? (
-                  <p className="pt-4 whitespace-pre-wrap text-[16px] leading-6 text-[var(--label-primary)]">
+                  <p className="pt-4 whitespace-pre-wrap type-body text-[var(--label-primary)]">
                     {profileDescription}
                   </p>
                 ) : null}

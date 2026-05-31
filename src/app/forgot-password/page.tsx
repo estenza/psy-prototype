@@ -13,7 +13,7 @@ export default async function ForgotPasswordPage({
   const resolvedSearchParams = await searchParams;
 
   return (
-    <AuthPageShell homeHref={adminConsoleRequest ? "/sign-in" : "/"} showAdminLabel={adminConsoleRequest}>
+    <AuthPageShell homeHref={adminConsoleRequest ? "/sign-in" : "/"}>
       <PasswordResetRequestForm initialEmail={resolvedSearchParams.email?.trim() || ""} />
     </AuthPageShell>
   );

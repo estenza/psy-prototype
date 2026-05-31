@@ -299,7 +299,7 @@ function mapPost(row: PostRow, currentUser: SessionUser | null): Post {
   const author = {
     id: row.author_user_id,
     name: row.author_display_name,
-    handle: row.author_nickname ? `@${row.author_nickname}` : `@${row.author_display_name}`,
+    handle: row.author_display_name,
     avatarUrl: row.author_avatar_url,
     role: row.author_role,
     specialistStatus: row.author_specialist_status,

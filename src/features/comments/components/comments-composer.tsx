@@ -121,7 +121,7 @@ export function CommentsComposer({
       </div>
 
       {submitDisabled && disabledReason ? (
-        <p className="type-caption-tight text-label-tertiary">
+        <p className="type-caption-small text-label-tertiary">
           {disabledReason}
         </p>
       ) : null}

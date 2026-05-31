@@ -7,8 +7,7 @@ import { FeedSection } from "@/features/feed/components/feed-section";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 import { listFeedPosts } from "@/features/feed/lib/post-query-service";
 
-// The home route carries environment-specific branding, so we disable
-// prerender caching to avoid stale staging visuals after a fresh deploy.
+// The home route carries request-specific user state, so keep it dynamic.
 export const dynamic = "force-dynamic";
 
 export default async function Home() {

@@ -117,7 +117,7 @@ export function FeedPage({ initialPosts, leftNav, rightSidebar }: FeedPageProps)
                   <Link
                     href="/create-topic?returnTo=%2F"
                     className={buttonClassName({
-                      className: "type-body-md-medium h-11 px-6",
+                      className: "type-caption-medium h-11 px-6",
                       variant: "primary",
                     })}
                   >

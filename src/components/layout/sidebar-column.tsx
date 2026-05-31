@@ -39,7 +39,7 @@ export function SidebarColumn({
             {hasCustomContent ? (
               children
             ) : (
-              <LegalInfo className="w-full px-6 pt-8 xl:px-8" />
+              <LegalInfo className="w-full pl-6 pt-8" />
             )}
           </div>
         </div>

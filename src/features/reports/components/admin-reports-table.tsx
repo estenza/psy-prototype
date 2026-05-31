@@ -19,7 +19,7 @@ import {
   CloseIcon,
   MoreHorizontalIcon,
 } from "@/components/ui/icons";
-import { buildPublicProfilePathFromHandle } from "@/features/auth/lib/profile";
+import { buildPublicProfilePath } from "@/features/auth/lib/profile";
 import { CommentsSection } from "@/features/comments/components/comments-section";
 import { CardPostItem } from "@/features/feed/components/card-post-item";
 import { getPostBodyText } from "@/features/feed/lib/post-detail";
@@ -39,9 +39,11 @@ import type {
 
 const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
   dateStyle: "medium",
+  timeZone: "Europe/Moscow",
 });
 
 const timeFormatter = new Intl.DateTimeFormat("ru-RU", {
+  timeZone: "Europe/Moscow",
   timeStyle: "short",
 });
 
@@ -81,7 +83,7 @@ const REPORT_COLUMNS = [
 type ReportColumn = (typeof REPORT_COLUMNS)[number];
 
 function getUserLine(user: AdminReportItem["reporter"]) {
-  return `${user.name} ${user.handle}`;
+  return user.name;
 }
 
 function getDisplayReportStatus(status: AdminReportItem["status"]) {
@@ -154,7 +156,10 @@ function StatusPill({ status }: { status: AdminReportItem["status"] }) {
 }
 
 function UserCell({ user }: { user: AdminReportItem["reporter"] }) {
-  const profileHref = buildPublicProfilePathFromHandle(user.handle);
+  const profileHref = buildPublicProfilePath({
+    displayName: user.name,
+    id: user.id,
+  });
 
   return (
     <div className="min-w-0">
@@ -171,7 +176,6 @@ function UserCell({ user }: { user: AdminReportItem["reporter"] }) {
       ) : (
         <div className="truncate text-[var(--label-primary)]">{user.name}</div>
       )}
-      <div className="truncate text-[var(--label-tertiary)]">{user.handle}</div>
     </div>
   );
 }
@@ -353,7 +357,7 @@ function ReportContentPreviewDrawer({
                     Контекст жалобы
                   </Drawer.Heading>
                   {report ? (
-                    <p className="mt-1 text-[14px] leading-5 text-[var(--label-secondary)]">
+                    <p className="mt-1 type-caption text-[var(--label-secondary)]">
                       {REPORT_OBJECT_TYPE_LABELS[report.objectType]} · {REPORT_REASON_LABELS[report.reason]}
                     </p>
                   ) : null}
@@ -382,7 +386,7 @@ function ReportContentPreviewDrawer({
 
               {status === "error" ? (
                 <div className="px-5 py-6">
-                  <div className="feedback-critical-surface rounded-2xl px-4 py-3 text-[14px] leading-5">
+                  <div className="feedback-critical-surface rounded-2xl px-4 py-3 type-caption">
                     {errorMessage ?? "Не удалось загрузить контекст жалобы."}
                   </div>
                 </div>

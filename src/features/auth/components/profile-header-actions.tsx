@@ -42,7 +42,7 @@ export function ProfileHeaderActions({
             type="button"
             className={buttonClassName({
               variant: "secondary",
-              className: "h-9 px-4 text-[14px] font-medium",
+              size: "sm",
             })}
             onClick={() => setIsEditModalOpen(true)}
           >

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { AuthorInline } from "@/components/ui/author-inline";
-import { buildPublicProfilePathFromHandle } from "@/features/auth/lib/profile";
+import { buildPublicProfilePath } from "@/features/auth/lib/profile";
 import type {
   PostMenuActionId,
   PostMenuActionPayload,
@@ -29,6 +29,13 @@ export function CompactPostItem({
   onPostMenuAction,
   postHref,
 }: CompactPostItemProps) {
+  const authorProfileHref = post.author.id
+    ? buildPublicProfilePath({
+        displayName: post.author.name,
+        id: post.author.id,
+      })
+    : null;
+
   return (
     <div className="pointer-events-none flex gap-4">
       <div className="surface-secondary hidden h-[84px] w-[132px] flex-none overflow-hidden rounded-lg min-[480px]:block">
@@ -50,16 +57,16 @@ export function CompactPostItem({
         <div className="flex min-h-10 items-center justify-between gap-3">
           <AuthorInline
             avatarUrl={post.author.avatarUrl}
-            handle={post.author.handle}
+            handle={post.author.name}
             id={post.author.id ?? null}
             name={post.author.name}
             meta={post.activity.publishedAtLabel}
             compactMeta={post.activity.compactPublishedAtLabel}
-            profileHref={buildPublicProfilePathFromHandle(post.author.handle)}
+            profileHref={authorProfileHref}
             role={post.author.role}
             specialistStatus={post.author.specialistStatus}
             className="min-w-0 flex-1"
-            metaRowClassName="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0 text-[14px] leading-5"
+            metaRowClassName="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0 type-caption"
             handleClassName="text-label-tertiary inline-flex min-w-0 items-center self-center truncate"
             metaClassName="text-label-tertiary inline-flex shrink-0 items-center gap-1.5 self-center"
             afterMeta={(
@@ -76,7 +83,7 @@ export function CompactPostItem({
             {post.content.title}
           </h3>
 
-          <p className="type-body-lg text-label-primary">
+          <p className="type-body text-label-primary">
             {post.content.excerpt}
           </p>
         </div>

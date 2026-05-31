@@ -292,29 +292,21 @@ function normalizeReportReason(value: string | null | undefined) {
 
 function getCommentMentionLabel(params: {
   displayName: string;
-  firstName?: string | null;
   nickname: string | null;
   role?: "user" | "specialist" | null;
 }) {
-  if (params.role === "specialist") {
-    const specialistFirstName = params.firstName?.trim()
-      || params.displayName.trim().split(/\s+/)[0]
-      || params.displayName;
-
-    return specialistFirstName;
-  }
-
   return getUserHandle({
     displayName: params.displayName,
     nickname: params.nickname,
-  }).replace(/^@/, "");
+  });
 }
 
 function getCommentMentionProfileNickname(params: {
   nickname: string | null;
   role?: "user" | "specialist" | null;
 }) {
-  return params.role === "specialist" ? params.nickname : null;
+  void params;
+  return null;
 }
 
 function prependCommentMention(
@@ -665,7 +657,6 @@ function buildCommentsSection(params: {
         replyRow.body_html,
         getCommentMentionLabel({
           displayName: mentionTargetRow.author_display_name,
-          firstName: mentionTargetRow.author_first_name,
           nickname: mentionTargetRow.author_nickname,
           role: mentionTargetRow.author_role,
         }),
@@ -1233,7 +1224,6 @@ export async function createPostComment(input: CreatePostCommentInput) {
           bodyHtml,
           getCommentMentionLabel({
             displayName: mentionAuthor.display_name,
-            firstName: mentionAuthor.first_name,
             nickname: mentionAuthor.nickname,
             role: mentionAuthor.role,
           }),

@@ -135,7 +135,7 @@ export function AuthForm({
         <h1 className="type-h1 font-bold text-label-primary">
           {heading}
         </h1>
-        <p className="type-body-relaxed text-label-tertiary">
+        <p className="type-caption text-label-tertiary">
           {subheading}
         </p>
       </div>

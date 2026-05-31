@@ -44,7 +44,7 @@ export default async function AdminAccessPage({
   }
 
   return (
-    <AuthPageShell homeHref="/access" showAdminLabel>
+    <AuthPageShell homeHref="/access">
       <AdminAccessGateForm redirectPath={redirectPath} />
     </AuthPageShell>
   );

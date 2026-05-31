@@ -5,11 +5,9 @@ import { AppBrand } from "@/components/layout/app-brand";
 export function AuthPageShell({
   children,
   homeHref = "/",
-  showAdminLabel = false,
 }: {
   children: ReactNode;
   homeHref?: string;
-  showAdminLabel?: boolean;
 }) {
   return (
     <main className="surface-primary flex min-h-dvh flex-col items-center justify-center px-4 py-10">
@@ -19,7 +17,7 @@ export function AuthPageShell({
           aria-label="внутри"
           className="inline-flex max-w-full"
         >
-          <AppBrand showAdminLabel={showAdminLabel} />
+          <AppBrand />
         </Link>
       </div>
       {children}

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 import { findUserById } from "@/features/auth/lib/auth-repository";
 import {
-  buildProfilePathFromNickname,
+  buildPublicProfilePath,
   getUserHandle,
 } from "@/features/auth/lib/profile";
 import { getAuthorFollowSummary } from "@/features/social/lib/follows-repository";
@@ -49,7 +49,7 @@ export async function GET(
       id: profileUser.id,
       name: profileUser.displayName,
       profileDescription: profileUser.profileDescription,
-      profilePath: buildProfilePathFromNickname(profileUser.nickname),
+      profilePath: buildPublicProfilePath(profileUser),
       role: profileUser.role,
       specialistStatus: profileUser.specialistStatus,
       specialties: profileUser.specialties,

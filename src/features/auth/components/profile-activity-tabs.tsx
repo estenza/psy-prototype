@@ -188,7 +188,7 @@ function RepliesPanel({
           <div key={reply.id} className="flex min-w-0 flex-col gap-2">
             <Link
               href={replyHref}
-              className="mx-4 inline-flex max-w-full items-center gap-1 rounded-none p-0 text-[14px] leading-5 font-medium text-[var(--label-tertiary)] no-underline transition-[text-decoration-color] duration-100 ease-out hover:underline focus-visible:underline decoration-[color:var(--underline-primary)] decoration-[2px] underline-offset-4 min-[480px]:mx-5 min-[480px]:mx-6"
+              className="mx-4 inline-flex max-w-full items-center gap-1 rounded-none p-0 type-caption-medium text-[var(--label-tertiary)] no-underline transition-[text-decoration-color] duration-100 ease-out hover:underline focus-visible:underline decoration-[color:var(--underline-primary)] decoration-[2px] underline-offset-4 min-[480px]:mx-5 min-[480px]:mx-6"
             >
               <span className="flex-none">
                 <ArrowTurnRightIcon />
@@ -288,21 +288,21 @@ export function ProfileActivityTabs({
     >
       <Tabs.ListContainer className="relative px-4 pt-4 after:absolute after:bottom-0 after:left-4 after:right-4 after:border-b after:border-border">
         <Tabs.List aria-label="Разделы активности профиля" className="relative z-10 !w-fit !border-b-0 justify-start gap-0">
-          <Tabs.Tab key="posts" id="posts" className="h-12 !w-auto flex-none !px-5 text-[16px] leading-6">
+          <Tabs.Tab key="posts" id="posts" className="h-12 !w-auto flex-none !px-5 type-body">
             <span className="inline-flex items-center gap-1.5">
               <span>Посты</span>
               <span className={getCounterClassName("posts")}>{postsCount}</span>
             </span>
             <Tabs.Indicator />
           </Tabs.Tab>
-          <Tabs.Tab key="replies" id="replies" className="h-12 !w-auto flex-none !px-5 text-[16px] leading-6">
+          <Tabs.Tab key="replies" id="replies" className="h-12 !w-auto flex-none !px-5 type-body">
             <span className="inline-flex items-center gap-1.5">
               <span>Комментарии</span>
               <span className={getCounterClassName("replies")}>{repliesCount}</span>
             </span>
             <Tabs.Indicator />
           </Tabs.Tab>
-          <Tabs.Tab key="favorites" id="favorites" className="h-12 !w-auto flex-none !px-5 text-[16px] leading-6">
+          <Tabs.Tab key="favorites" id="favorites" className="h-12 !w-auto flex-none !px-5 type-body">
             <span className="inline-flex items-center gap-1.5">
               <span>Избранное</span>
               <span className={getCounterClassName("favorites")}>{favoritePostsCount}</span>
@@ -326,7 +326,7 @@ export function ProfileActivityTabs({
               <Link
                 href={createPostHref}
                 className={buttonClassName({
-                  className: "type-body-md-medium h-11 px-6",
+                  className: "type-caption-medium h-11 px-6",
                   variant: "primary",
                 })}
               >

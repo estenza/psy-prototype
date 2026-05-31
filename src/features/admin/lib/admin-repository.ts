@@ -129,7 +129,7 @@ function mapAdminUser(row: AdminUserRow): AdminListedUser {
     isAdmin: isBootstrapAdminEmail(row.email),
     isBanned: Boolean(row.is_banned),
     banReason: row.ban_reason,
-    isModerator: Boolean(row.is_moderator),
+    isModerator: row.role === "specialist" ? false : Boolean(row.is_moderator),
     onboardingStep: row.onboarding_step,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -142,7 +142,11 @@ export async function listAdminUsers(filters: AdminUsersFilters) {
 
   if (filters.role !== "all") {
     if (filters.role === "moderator") {
-      conditions.push(isPostgresAuthEnabled() ? "is_moderator = TRUE" : "is_moderator = 1");
+      conditions.push(
+        isPostgresAuthEnabled()
+          ? "role = 'user' AND is_moderator = TRUE"
+          : "role = 'user' AND is_moderator = 1",
+      );
     } else {
       conditions.push(isPostgresAuthEnabled() ? `role = $${params.length + 1}` : "role = ?");
       params.push(filters.role);

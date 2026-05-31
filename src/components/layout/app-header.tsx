@@ -24,6 +24,7 @@ import { UserAvatar } from "@/features/auth/components/user-avatar";
 import { AppBrand } from "@/components/layout/app-brand";
 import { LegalInfo } from "@/components/layout/legal-info";
 import { buildOwnProfilePath } from "@/features/auth/lib/profile";
+import { rememberSettingsReturnPath } from "@/features/auth/lib/settings-return-path";
 import { buildCreateTopicHref } from "@/features/topic-creation/lib/create-topic-navigation";
 import type { NavigationItem, NavigationItemKey } from "@/types/navigation";
 
@@ -178,7 +179,7 @@ function MobileTabBar({
                     <span className="relative flex h-8 w-8 flex-none items-center justify-center rounded-full">
                       <UserAvatar
                         avatarUrl={user.avatarUrl}
-                        avatarSeed={user.nickname || user.id}
+                        avatarSeed={user.id}
                         name={user.displayName || user.email}
                         size="menu"
                       />
@@ -373,6 +374,10 @@ export function AppHeader({
 
     setIsMobileMenuOpen(false);
 
+    if (item.key === "settings") {
+      rememberSettingsReturnPath(currentPathWithSearch);
+    }
+
     if (!isMobileMenuItemActive(item)) {
       return;
     }
@@ -428,9 +433,7 @@ export function AppHeader({
               className="inline-flex w-fit max-w-full cursor-pointer"
             >
               <AppBrand
-                showAdminLabel={isAdminHeader}
                 wordmarkClassName="h-7 w-auto shrink-0"
-                labelClassName="h-[18px] w-auto shrink-0"
               />
             </Link>
           </div>
@@ -483,7 +486,6 @@ export function AppHeader({
               >
                 <AppBrand
                   wordmarkClassName="h-7 w-auto shrink-0"
-                  labelClassName="h-[18px] w-auto shrink-0"
                 />
               </Link>
 
@@ -503,7 +505,6 @@ export function AppHeader({
                     >
                       <AppBrand
                         wordmarkClassName="h-8 w-auto shrink-0"
-                        labelClassName="h-5 w-auto shrink-0"
                       />
                     </Link>
                   </div>
@@ -622,7 +623,7 @@ export function AppHeader({
                           <>
                             <UserAvatar
                               avatarUrl={user.avatarUrl}
-                              avatarSeed={user.nickname || user.id}
+                              avatarSeed={user.id}
                               name={user.displayName || user.email}
                               size="menu"
                             />

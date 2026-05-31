@@ -170,7 +170,7 @@ export function TopicPicker({ onChange, value }: TopicPickerProps) {
         <Select.Trigger
           className={fieldControlSelectTriggerClassName}
         >
-          <Select.Value className="min-w-0 text-[16px] leading-6 font-normal">
+          <Select.Value className="min-w-0 type-body font-normal">
             <span className="flex min-w-0 items-center gap-2.5">
               <TopicIcon topic={value} className="h-5 w-5" />
               <span className="min-w-0 truncate">{selectedTopicLabel}</span>
@@ -180,7 +180,7 @@ export function TopicPicker({ onChange, value }: TopicPickerProps) {
         </Select.Trigger>
 
         <Select.Popover placement="top start">
-          <ListBox aria-label="Выберите тему" className="text-[16px] leading-6">
+          <ListBox aria-label="Выберите тему" className="type-body">
             <ListBox.Section>
               {POST_TOPIC_OPTIONS.map((topic) => (
                 <ListBox.Item

@@ -21,7 +21,7 @@ export function isBootstrapModeratorEmail(email: string) {
 }
 
 export async function syncBootstrapModeratorGrant(user: SessionUser) {
-  if (!isBootstrapModeratorEmail(user.email) || user.isModerator) {
+  if (user.role === "specialist" || !isBootstrapModeratorEmail(user.email) || user.isModerator) {
     return user;
   }
 

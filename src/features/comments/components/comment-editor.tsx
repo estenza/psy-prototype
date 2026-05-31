@@ -113,7 +113,7 @@ export function CommentEditor({
       immediatelyRender: false,
       editorProps: {
         attributes: {
-          class: `comment-editor-prosemirror min-h-0 pl-4 pr-3 pt-3 pb-2 text-[16px] leading-6 outline-none ${
+          class: `comment-editor-prosemirror min-h-0 pl-4 pr-3 pt-3 pb-2 type-body outline-none ${
             compact ? "min-h-[64px]" : "min-h-[72px]"
           }`.trim(),
         },
@@ -418,7 +418,7 @@ export function CommentEditor({
       ) : (
         <div
           aria-hidden="true"
-          className={`comment-editor-prosemirror min-h-0 pl-4 pr-3 pt-3 pb-2 text-[16px] leading-6 ${
+          className={`comment-editor-prosemirror min-h-0 pl-4 pr-3 pt-3 pb-2 type-body ${
             compact ? "min-h-[64px]" : "min-h-[72px]"
           }`.trim()}
           dangerouslySetInnerHTML={{ __html: value }}

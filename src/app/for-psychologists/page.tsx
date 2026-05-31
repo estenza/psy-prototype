@@ -3,7 +3,7 @@ import { AccountSectionShell } from "@/components/layout/account-section-shell";
 import { AppBrand } from "@/components/layout/app-brand";
 import { HistoryPageHeader } from "@/components/layout/history-page-header";
 import { CheckIndicatorIcon } from "@/components/ui/icons";
-import { SpecialistApplicationForm } from "@/features/specialists/components/specialist-application-form";
+import { SpecialistApplicationEntry } from "@/features/specialists/components/specialist-application-entry";
 import { SpecialistApplicationFlow } from "@/features/specialists/components/specialist-application-flow";
 
 const candidateRequirements = [
@@ -39,7 +39,7 @@ function PsychologistsRequirementsSidebar() {
   return (
     <div
       data-allow-native-wheel="true"
-      className="h-full overflow-y-auto px-6 pb-8 pt-10 xl:px-8"
+      className="h-full overflow-y-auto pl-4 pb-8 pt-10"
     >
       <section className="grid gap-[44px]">
         <h2 className="type-h4 font-semibold text-[var(--label-primary)]">
@@ -50,9 +50,9 @@ function PsychologistsRequirementsSidebar() {
           {candidateRequirements.map((requirement, index) => (
             <li
               key={index}
-              className="flex gap-3 text-[14px] leading-5 text-[var(--label-secondary)]"
+              className="flex gap-3 type-caption text-[var(--label-tertiary)]"
             >
-              <span className="mt-0.5 flex size-4 flex-none items-center justify-center text-[var(--accent-primary)]">
+              <span className="mt-0.5 flex size-4 flex-none items-center justify-center text-[var(--label-tertiary)]">
                 <CheckIndicatorIcon />
               </span>
               <span>{requirement}</span>
@@ -71,14 +71,14 @@ function SpecialistApplicationShell() {
         <div className="px-5 min-[720px]:px-10">
           <div className="mx-auto flex h-20 w-full max-w-[936px] items-center justify-between gap-4">
             <Link href="/" aria-label="внутри" className="text-[var(--accent-primary)]">
-              <AppBrand wordmarkClassName="h-8 w-auto" labelClassName="hidden" />
+              <AppBrand wordmarkClassName="h-8 w-auto" />
             </Link>
           </div>
         </div>
       </header>
 
       <div className="h-[calc(100dvh-80px)] overflow-hidden bg-[var(--background-secondary)] px-5 pb-8 pt-2 min-[720px]:px-10">
-        <SpecialistApplicationFlow mode="application" />
+        <SpecialistApplicationFlow />
       </div>
     </main>
   );
@@ -100,11 +100,11 @@ export default async function ForPsychologistsPage({
   return (
     <AccountSectionShell
       activeSection="for-psychologists"
-      header={<HistoryPageHeader title="Представьтесь" />}
+      header={<HistoryPageHeader title="Заполнение анкеты" />}
       contentClassName="flex w-full min-w-0 flex-col gap-0"
       sidebarContent={<PsychologistsRequirementsSidebar />}
     >
-      <SpecialistApplicationForm />
+      <SpecialistApplicationEntry />
     </AccountSectionShell>
   );
 }

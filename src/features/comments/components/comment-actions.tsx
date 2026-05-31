@@ -39,18 +39,18 @@ export function CommentActions({
   const likedActionClassName =
     "bg-[var(--color-danger-soft)] text-[var(--danger)] hover:bg-[var(--color-danger-soft-hover)] data-[hovered=true]:bg-[var(--color-danger-soft-hover)] active:bg-[var(--color-danger-soft-hover)] data-[pressed=true]:bg-[var(--color-danger-soft-hover)]";
   const actionClassName = buttonClassName({
-    className: "type-body-md inline-flex font-medium",
+    className: "type-caption inline-flex font-medium",
     size: "xs",
     variant: "tertiary",
   });
   const iconOnlyActionClassName = buttonClassName({
-    className: "type-body-md inline-flex font-medium",
+    className: "type-caption inline-flex font-medium",
     isIconOnly: true,
     size: "xs",
     variant: "tertiary",
   });
   const tertiaryAccentActionClassName = buttonClassName({
-    className: "type-body-md inline-flex gap-1 font-medium",
+    className: "type-caption inline-flex gap-1 font-medium",
     size: "xs",
     variant: "tertiary-accent",
   });
@@ -61,7 +61,7 @@ export function CommentActions({
       <div className="flex items-center gap-2">
         {readOnlyLike ? (
           <div
-            className="type-body-md inline-flex min-h-7 items-center gap-1 text-[var(--label-secondary)]"
+            className="type-caption inline-flex min-h-7 items-center gap-1 text-[var(--label-secondary)]"
             aria-label={`Нравится: ${likeCount}`}
           >
             <span className="flex h-5 w-5 flex-none items-center justify-center">
@@ -101,7 +101,7 @@ export function CommentActions({
             disabled={!canReply}
             aria-label="Ответить"
           >
-            <span className="type-body-md-medium flex items-center">Ответить</span>
+            <span className="type-caption-medium flex items-center">Ответить</span>
           </button>
         ) : null}
       </div>
@@ -113,7 +113,7 @@ export function CommentActions({
           onClick={onRepliesToggle}
           aria-label={repliesToggleOpen ? "Скрыть комментарии" : "Показать комментарии"}
         >
-          <span className="type-body-md-medium flex items-center">{repliesToggleLabel}</span>
+          <span className="type-caption-medium flex items-center">{repliesToggleLabel}</span>
           <span className="flex h-4 w-4 items-center justify-center">
             {repliesToggleOpen ? <ChevronUpSmallIcon /> : <ChevronDownSmallIcon />}
           </span>

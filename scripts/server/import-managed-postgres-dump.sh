@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Deprecated: VM production migration track is cancelled.
+# Do not import Managed PostgreSQL production data into a VM database unless the
+# VM strategy is explicitly revived and separately approved.
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/vnutri/app}"

@@ -6,10 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { CloseIcon, VerifiedSpecialistIcon } from "@/components/ui/icons";
 import { UserAvatar } from "@/features/auth/components/user-avatar";
-import {
-  buildProfilePathFromNickname,
-  getUserHandle,
-} from "@/features/auth/lib/profile";
+import { buildPublicProfilePath } from "@/features/auth/lib/profile";
 import type { AuthorFollowListUser } from "@/features/auth/types";
 
 type ProfileFollowsModalProps = {
@@ -24,15 +21,14 @@ function getModalView(value: string | null): FollowModalView | null {
 }
 
 function FollowListItem({ user }: { user: AuthorFollowListUser }) {
-  const profilePath = buildProfilePathFromNickname(user.nickname);
-  const handle = getUserHandle(user);
+  const profilePath = buildPublicProfilePath(user);
   const isVerifiedSpecialist =
     user.role === "specialist" && user.specialistStatus === "verified";
   const content = (
     <>
       <UserAvatar
         avatarUrl={user.avatarUrl}
-        avatarSeed={user.nickname || user.id}
+        avatarSeed={user.id}
         name={user.displayName}
         size="follow-list"
       />
@@ -42,9 +38,6 @@ function FollowListItem({ user }: { user: AuthorFollowListUser }) {
             {user.displayName}
           </span>
           {isVerifiedSpecialist ? <VerifiedSpecialistIcon size={16} /> : null}
-        </span>
-        <span className="block truncate text-[14px] leading-5 text-[var(--label-tertiary)]">
-          {handle}
         </span>
       </span>
     </>
@@ -139,7 +132,7 @@ export function ProfileFollowsModal({
                   <FollowListItem key={user.id} user={user} />
                 ))
               ) : (
-                <div className="px-5 py-10 text-center text-[16px] leading-6 text-[var(--label-tertiary)]">
+                <div className="px-5 py-10 text-center type-body text-[var(--label-tertiary)]">
                   {emptyText}
                 </div>
               )}

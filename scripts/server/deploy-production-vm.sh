@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Deprecated: VM production migration track is cancelled.
+# Do not use this script for active production deploys. The official flow is
+# GitHub Actions -> Yandex Serverless Container/API Gateway + Managed PostgreSQL.
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/opt/vnutri/app}"

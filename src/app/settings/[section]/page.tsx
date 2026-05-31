@@ -3,6 +3,7 @@ import { SettingsRouteScreen } from "@/features/auth/components/settings-route-s
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 import {
   DEFAULT_SETTINGS_SECTION,
+  findAccountSubsection,
   findPrivacyAndSafetySubsection,
   findSettingsSection,
 } from "@/features/auth/lib/settings-navigation";
@@ -24,16 +25,18 @@ export default async function SettingsSectionPage({
 
   const { section: sectionId } = await params;
   const section = findSettingsSection(sectionId);
+  const accountSubsection = findAccountSubsection(sectionId);
   const privacyAndSafetySubsection = findPrivacyAndSafetySubsection(sectionId);
 
-  if (!section && !privacyAndSafetySubsection) {
+  if (!section && !accountSubsection && !privacyAndSafetySubsection) {
     redirect(DEFAULT_SETTINGS_SECTION.href);
   }
 
   return (
     <SettingsRouteScreen
+      activeAccountSubsectionId={accountSubsection?.id}
       activePrivacyAndSafetySubsectionId={privacyAndSafetySubsection?.id}
-      activeSectionId={section?.id ?? "privacy_and_safety"}
+      activeSectionId={section?.id ?? (accountSubsection ? "account" : "privacy_and_safety")}
       currentUser={currentUser}
     />
   );

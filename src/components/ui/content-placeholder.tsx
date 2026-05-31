@@ -15,16 +15,16 @@ export function ContentPlaceholder({
   description,
   title,
   titleAs: TitleTag = "h2",
-  titleClassName = "type-h2 font-medium text-[var(--label-primary)]",
+  titleClassName = "type-h4 font-semibold text-[var(--label-primary)]",
 }: ContentPlaceholderProps) {
   return (
     <div
       className={`surface-elevated rounded-[28px] px-6 py-12 text-center ${className}`.trim()}
     >
-      <TitleTag className={titleClassName}>
+      <TitleTag className={`mx-auto max-w-[400px] ${titleClassName}`.trim()}>
         {title}
       </TitleTag>
-      <p className="mt-1 text-[16px] leading-6 text-[var(--label-tertiary)]">
+      <p className="mx-auto mt-3 max-w-[400px] type-caption text-[var(--label-tertiary)]">
         {description}
       </p>
       {action ? (

@@ -243,9 +243,13 @@ export function SearchIcon() {
   );
 }
 
-export function ChevronDownIcon() {
+export function ChevronDownIcon({
+  className = "h-3 w-3",
+}: {
+  className?: string;
+} = {}) {
   return (
-    <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 12 12" className={className} fill="none" aria-hidden="true">
       <path
         d="M9.46967 3.96967C9.76256 3.67678 10.2373 3.67678 10.5302 3.96967C10.8231 4.26256 10.8231 4.73732 10.5302 5.03022L6.53022 9.03022C6.23732 9.32311 5.76256 9.32311 5.46967 9.03022L1.46967 5.03022C1.17678 4.73732 1.17678 4.26256 1.46967 3.96967C1.76256 3.67678 2.23732 3.67678 2.53022 3.96967L5.99994 7.4394L9.46967 3.96967Z"
         fill="currentColor"

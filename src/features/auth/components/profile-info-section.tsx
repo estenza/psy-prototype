@@ -31,7 +31,7 @@ function ExpandToggle({
   return (
     <button
       type="button"
-      className="inline-flex w-fit items-center gap-2 text-[16px] font-medium leading-6 text-[var(--accent-primary)]"
+      className="type-body-medium inline-flex w-fit items-center gap-2 text-[var(--accent-primary)]"
       aria-expanded={expanded}
       onClick={onClick}
     >
@@ -51,7 +51,7 @@ export function ProfileAboutSection({ description }: { description: string }) {
         О психологе
       </h4>
       <p
-        className="mt-5 whitespace-pre-wrap text-[16px] leading-6 text-[var(--label-primary)]"
+        className="mt-5 whitespace-pre-wrap type-body text-[var(--label-primary)]"
         style={
           shouldClamp && !isExpanded
             ? {
@@ -141,10 +141,10 @@ function SpecialistDocumentPreviewModal({
                 <h3 className="type-h3 font-semibold text-[var(--label-primary)]">
                   {document.name}
                 </h3>
-                <p className="text-[14px] leading-5 text-[var(--label-secondary)]">
+                <p className="type-caption text-[var(--label-secondary)]">
                   Документ проверен модерацией
                 </p>
-                <p className="text-[14px] leading-5 text-[var(--label-tertiary)]">
+                <p className="type-caption text-[var(--label-tertiary)]">
                   {educationTitle}
                 </p>
               </div>
@@ -212,7 +212,7 @@ export function ProfileEducationSection({
         Образование
       </h4>
       {visibleEducation.length > 0 ? (
-        <div className="mt-5 grid gap-6 text-[16px] leading-6 text-[var(--label-primary)]">
+        <div className="mt-5 grid gap-6 type-body text-[var(--label-primary)]">
           {visibleEducation.map((item, index) => {
             const verifiedDocuments = (item.documents ?? []).filter(
               (document) => document.status === "verified",
@@ -237,7 +237,7 @@ export function ProfileEducationSection({
                 </div>
                 <div>{item.institution}</div>
                 {item.program || item.qualification || item.approach ? (
-                  <div className="text-[14px] leading-5 text-[var(--label-secondary)]">
+                  <div className="type-caption text-[var(--label-secondary)]">
                     {[item.program, item.qualification, item.approach]
                       .filter(Boolean)
                       .join(" · ")}
@@ -296,7 +296,7 @@ export function ProfileContactsSection({
             target="_blank"
             rel="noreferrer noopener nofollow"
             className={buttonClassName({
-              className: "h-10 px-4 text-[16px] leading-6",
+              className: "h-10 px-4 type-body",
               variant: "secondary",
             })}
           >
@@ -310,7 +310,7 @@ export function ProfileContactsSection({
 
 function TherapyMethodItem({ specialty }: { specialty: string }) {
   return (
-    <span className="inline-flex items-center gap-2 text-[16px] leading-6 text-[var(--label-primary)]">
+    <span className="inline-flex items-center gap-2 type-body text-[var(--label-primary)]">
       <span>{specialty}</span>
       <Popover.Root>
         <Popover.Trigger
@@ -320,7 +320,7 @@ function TherapyMethodItem({ specialty }: { specialty: string }) {
           <QuestionButtonIcon />
         </Popover.Trigger>
         <Popover.Content placement="top" className="max-w-[280px]">
-          <Popover.Dialog className="p-3 text-[14px] leading-5 text-[var(--label-primary)] outline-none">
+          <Popover.Dialog className="p-3 type-caption text-[var(--label-primary)] outline-none">
             {getTherapeuticApproachDescription(specialty)}
           </Popover.Dialog>
           <Popover.Arrow />
@@ -352,7 +352,7 @@ export function ProfileWorkTopicsSection({ workTopics }: { workTopics: string[] 
         Работает с темами
       </h4>
       {workTopics.length > 0 ? (
-        <div className="flex flex-wrap gap-x-4 gap-y-2 text-[16px] leading-6 text-[var(--label-primary)]">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 type-body text-[var(--label-primary)]">
           {workTopics.map((workTopic) => (
             <span key={workTopic}>{workTopic}</span>
           ))}

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { randomInt } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -182,6 +183,246 @@ function ensureUsersTableColumns(database: DatabaseSync) {
 
   if (!columns.has("ban_reason")) {
     database.exec("ALTER TABLE users ADD COLUMN ban_reason TEXT;");
+  }
+}
+
+function repairSpecialistModeratorFlags(database: DatabaseSync) {
+  database
+    .prepare(`
+      UPDATE users
+      SET
+        is_moderator = 0,
+        updated_at = ?
+      WHERE role = 'specialist' AND is_moderator = 1
+    `)
+    .run(new Date().toISOString());
+}
+
+function readJsonArrayValue(value: unknown) {
+  if (typeof value !== "string" || !value.trim()) {
+    return [];
+  }
+
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function createSpecialistApplicationsTable(database: DatabaseSync) {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS specialist_applications (
+      id TEXT PRIMARY KEY,
+      user_id TEXT,
+      email TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (
+        status IN ('draft', 'pending_review', 'changes_requested', 'published', 'pending_changes', 'rejected')
+      ),
+      payload_json TEXT NOT NULL,
+      review_json TEXT NOT NULL DEFAULT '{}',
+      submitted_at TEXT NOT NULL,
+      reviewed_at TEXT,
+      reviewed_by_user_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL,
+      FOREIGN KEY (reviewed_by_user_id) REFERENCES users (id) ON DELETE SET NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS specialist_applications_status_submitted_idx
+      ON specialist_applications (status, submitted_at DESC);
+
+    CREATE INDEX IF NOT EXISTS specialist_applications_user_submitted_idx
+      ON specialist_applications (user_id, submitted_at DESC);
+
+    CREATE INDEX IF NOT EXISTS specialist_applications_email_submitted_idx
+      ON specialist_applications (email, submitted_at DESC);
+  `);
+}
+
+function migrateSpecialistApplicationsRejectedStatus(database: DatabaseSync) {
+  const row = database
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'specialist_applications' LIMIT 1")
+    .get() as { sql?: string } | undefined;
+
+  if (!row?.sql || row.sql.includes("'rejected'")) {
+    return;
+  }
+
+  database.exec(`
+    PRAGMA foreign_keys = OFF;
+    ALTER TABLE specialist_applications RENAME TO specialist_applications_legacy_status;
+  `);
+
+  createSpecialistApplicationsTable(database);
+
+  database.exec(`
+    INSERT INTO specialist_applications (
+      id,
+      user_id,
+      email,
+      status,
+      payload_json,
+      review_json,
+      submitted_at,
+      reviewed_at,
+      reviewed_by_user_id,
+      created_at,
+      updated_at
+    )
+    SELECT
+      id,
+      user_id,
+      email,
+      status,
+      payload_json,
+      review_json,
+      submitted_at,
+      reviewed_at,
+      reviewed_by_user_id,
+      created_at,
+      updated_at
+    FROM specialist_applications_legacy_status;
+
+    DROP TABLE specialist_applications_legacy_status;
+    PRAGMA foreign_keys = ON;
+  `);
+
+  createSpecialistApplicationsTable(database);
+}
+
+const SPECIALIST_APPLICATION_ID_MIN = 10_000_000;
+const SPECIALIST_APPLICATION_ID_MAX = 100_000_000;
+
+function createSpecialistApplicationId(database: DatabaseSync) {
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const id = String(randomInt(SPECIALIST_APPLICATION_ID_MIN, SPECIALIST_APPLICATION_ID_MAX));
+    const row = database
+      .prepare("SELECT 1 AS exists FROM specialist_applications WHERE id = ? LIMIT 1")
+      .get(id);
+
+    if (!row) {
+      return id;
+    }
+  }
+
+  throw new Error("Failed to generate unique specialist application id.");
+}
+
+function repairPendingSpecialistApplicationRecords(database: DatabaseSync) {
+  const pendingUsersWithoutApplication = database
+    .prepare(`
+      SELECT
+        id,
+        email,
+        display_name,
+        first_name,
+        last_name,
+        patronymic,
+        avatar_url,
+        avatar_source_url,
+        avatar_card_url,
+        profile_description,
+        education_json,
+        specialties_json,
+        work_topics_json,
+        specialist_gender,
+        specialist_birth_date,
+        specialist_phone_country,
+        specialist_phone_number,
+        specialist_telegram_url,
+        specialist_max_url,
+        specialist_whatsapp_url,
+        updated_at
+      FROM users
+      WHERE role = 'specialist'
+        AND specialist_status = 'pending'
+        AND NOT EXISTS (
+          SELECT 1
+          FROM specialist_applications
+          WHERE specialist_applications.user_id = users.id
+            AND specialist_applications.status IN ('pending_review', 'pending_changes')
+        )
+    `)
+    .all() as Array<{
+      id: string;
+      email: string;
+      display_name: string;
+      first_name: string | null;
+      last_name: string | null;
+      patronymic: string | null;
+      avatar_url: string | null;
+      avatar_source_url: string | null;
+      avatar_card_url: string | null;
+      profile_description: string | null;
+      education_json: string;
+      specialties_json: string;
+      work_topics_json: string;
+      specialist_gender: string | null;
+      specialist_birth_date: string | null;
+      specialist_phone_country: string | null;
+      specialist_phone_number: string | null;
+      specialist_telegram_url: string | null;
+      specialist_max_url: string | null;
+      specialist_whatsapp_url: string | null;
+      updated_at: string;
+    }>;
+
+  if (pendingUsersWithoutApplication.length === 0) {
+    return;
+  }
+
+  const insertApplication = database.prepare(`
+    INSERT INTO specialist_applications (
+      id,
+      user_id,
+      email,
+      status,
+      payload_json,
+      review_json,
+      submitted_at,
+      created_at,
+      updated_at
+    ) VALUES (?, ?, ?, 'pending_review', ?, '{}', ?, ?, ?)
+  `);
+
+  for (const user of pendingUsersWithoutApplication) {
+    const submittedAt = user.updated_at || new Date().toISOString();
+    const payload = {
+      avatarCardUrl: user.avatar_card_url,
+      avatarSourceUrl: user.avatar_source_url,
+      avatarUrl: user.avatar_url,
+      displayName: user.display_name,
+      education: readJsonArrayValue(user.education_json),
+      email: user.email,
+      firstName: user.first_name,
+      lastName: user.last_name,
+      patronymic: user.patronymic,
+      profileDescription: user.profile_description,
+      role: "specialist",
+      specialties: readJsonArrayValue(user.specialties_json),
+      specialistApplication: null,
+      specialistBirthDate: user.specialist_birth_date,
+      specialistGender: user.specialist_gender,
+      specialistMaxUrl: user.specialist_max_url,
+      specialistPhoneCountry: user.specialist_phone_country,
+      specialistPhoneNumber: user.specialist_phone_number,
+      specialistTelegramUrl: user.specialist_telegram_url,
+      specialistWhatsappUrl: user.specialist_whatsapp_url,
+      workTopics: readJsonArrayValue(user.work_topics_json),
+    };
+
+    insertApplication.run(
+      createSpecialistApplicationId(database),
+      user.id,
+      user.email,
+      JSON.stringify(payload),
+      submittedAt,
+      submittedAt,
+      submittedAt,
+    );
   }
 }
 
@@ -865,6 +1106,10 @@ function initializeDatabase(database: DatabaseSync) {
   migrateLegacyUsersTable(database);
   createUsersTable(database);
   ensureUsersTableColumns(database);
+  repairSpecialistModeratorFlags(database);
+  createSpecialistApplicationsTable(database);
+  migrateSpecialistApplicationsRejectedStatus(database);
+  repairPendingSpecialistApplicationRecords(database);
   migrateLegacyPostTables(database);
   createPostsTable(database);
   ensurePostsTableColumns(database);

@@ -1,5 +1,25 @@
 # Production Deployment Note
 
+## Active Strategy
+
+Production remains on the managed Yandex Cloud setup. The cancelled VM migration
+track must not be used for production cutover, DNS changes, database migration,
+or routine deploys.
+
+Active production decisions:
+
+- runtime: Yandex Cloud Serverless Container behind API Gateway;
+- public hosts: `vnutri.live` and `www.vnutri.live`;
+- storage: Managed PostgreSQL via `AUTH_DATABASE_URL`;
+- deploy: GitHub Actions on every push/merge to `main`;
+- image source: Yandex Container Registry;
+- rollback: previous Git commit through `main` or previous Serverless Container
+  revision/image in Yandex Cloud;
+- no manual VM deployment flow in the official production path.
+
+The archived VM plan is kept only for reference in
+[vm-production-runbook.md](./vm-production-runbook.md).
+
 ## Current Infrastructure
 
 - Container name: `psy-container`
@@ -21,31 +41,15 @@
 
 `www.vnutri.live` is redirected permanently to `https://vnutri.live` in `next.config.ts` using a host-based Next.js redirect. This keeps the existing Yandex Cloud API Gateway and certificate setup intact while enforcing a single canonical host.
 
-## Exact Deploy Commands Used
+## Historical Manual Deploy Commands
 
-```bash
-yc container registry configure-docker
+These commands describe the underlying Yandex Cloud operations. They are not
+the normal production deploy path. Routine production deploys must use GitHub
+Actions.
 
-docker buildx build \
-  --platform linux/amd64 \
-  -t cr.yandex/crphtumcsi9us93u61ir/psy:latest \
-  --push .
-
-yc serverless container revision deploy \
-  --container-name psy-container \
-  --image cr.yandex/crphtumcsi9us93u61ir/psy:latest \
-  --cores 1 \
-  --memory 512MB \
-  --concurrency 8 \
-  --execution-timeout 30s \
-  --service-account-id ajeh4qnls5se5raj12ua
-```
-
-## Repeatable Redeploy
-
-Use `./scripts/deploy-production.sh`.
-
-It rebuilds the Linux AMD64 image, pushes it to the current Yandex Container Registry, deploys a new Serverless Container revision, and runs quick HTTPS smoke checks against both production hostnames.
+`./scripts/deploy-production.sh` is kept as an emergency fallback for operators
+who already have local Yandex Cloud access configured. It must not replace the
+GitHub Actions flow.
 
 ## GitHub Actions Auto-Deploy
 
@@ -67,29 +71,113 @@ Behavior:
 - Deploy: a new revision is deployed to `psy-container`
 - Runtime env:
   - `APP_ENV=production`
+  - `GIT_COMMIT=${{ github.sha }}`
   - `AUTH_APP_URL=https://vnutri.live`
   - `AUTH_DATABASE_URL` from GitHub Environment secret
   - `AUTH_DATABASE_SSL=false`
-  - Hyvor runtime keys from GitHub Environment secrets
-  - optional SMTP runtime keys from GitHub Environment secrets
+  - admin access, Hyvor, SMTP, Telegram, and domain-event runtime values from
+    GitHub Environment secrets when configured
 - Network: the container revision is attached to `enpgiiep4cceg1u2j18d`
-- Verify: the workflow runs HTTP smoke checks against
-  `https://vnutri.live` and `https://www.vnutri.live`
+- Verify: the workflow runs HTTP smoke check against
+  `https://vnutri.live/api/health`
 
-### Required GitHub Secrets
+The deploy workflow validates required secrets before build. Optional runtime
+feature secrets are checked with warnings only, so a missing optional secret
+does not block deploy.
+
+Because the workflow passes an explicit `revision-env`, GitHub Environment
+secrets are the source of truth for production runtime configuration. A value
+that exists only on the current Yandex revision but not in GitHub can disappear
+on the next deploy.
+
+## Managed PostgreSQL
+
+Production data must stay in Managed PostgreSQL. Do not import production data
+into a VM database and do not point production runtime at local VM PostgreSQL.
+
+Operational expectations:
+
+- `AUTH_DATABASE_URL` is stored as a GitHub Environment secret for
+  `production`;
+- production must fail fast if `AUTH_DATABASE_URL` is missing;
+- migrations are tracked in `database/migrations`;
+- before schema-changing deploys, verify that the deploy path applies or checks
+  the latest migration consistently;
+- backups and restore checks should be configured for the Managed PostgreSQL
+  cluster, not for the deprecated VM-local PostgreSQL plan.
+
+Minimum backup/restore requirement:
+
+- confirm Managed PostgreSQL automated backups/retention are enabled;
+- document the retention period, earliest restore point, and exact restore
+  target procedure;
+- keep at least one documented manual `pg_dump -Fc` fallback procedure;
+- run a periodic restore-check into a non-production database or temporary
+  cluster.
+
+Current migration-safety note:
+
+- the application currently calls `ensureAuthPostgresSchema()` from PostgreSQL
+  query paths, and that path can apply migrations at runtime;
+- `/api/health` checks database reachability and latest migration presence, but
+  because it uses the same query helper it can also trigger runtime migration
+  application today;
+- the safer target model is deploy-time migration apply followed by runtime
+  schema verification only. Do not make that change directly in production
+  without a separate migration plan and rollback window.
+
+## Rollback
+
+Normal rollback:
+
+1. Revert the bad commit on `main`.
+2. Let GitHub Actions build and deploy the reverted revision.
+3. Merge the rollback back into `develop`.
+
+Emergency rollback:
+
+1. Redeploy the previous known-good Serverless Container revision/image in
+   Yandex Cloud.
+2. Then still repair Git history with a revert on `main`.
+
+Database rollback is separate and should not be attempted automatically after
+user writes. For schema changes, prefer forward fixes or a documented
+data-migration rollback plan.
+
+### GitHub Environment Secrets
 
 Create a GitHub Environment named `production` and add:
+
+Required for deploy:
 
 - `YC_SA_JSON_CREDENTIALS`
   Yandex Cloud authorized key JSON for service account `ajeh4qnls5se5raj12ua`
 - `AUTH_DATABASE_URL`
   PostgreSQL connection string for the production auth database
+
+Conditionally required for admin access:
+
+- `ADMIN_APP_HOST` or `ADMIN_APP_URL`
+  admin host/url used by the admin hardening checks
+- `ADMIN_ALLOWED_EMAILS`
+  required when admin access should be possible
+- `ADMIN_ACCESS_KEY`
+  optional extra gate; if set, the workflow requires admin host/url and
+  `ADMIN_ALLOWED_EMAILS`
+
+Recommended runtime feature secrets:
+
 - `HYVOR_TALK_DATA_API_KEY`
   runtime Hyvor Data API key
 - `HYVOR_TALK_CONSOLE_API_KEY`
   runtime Hyvor Console API key
+- `DOMAIN_EVENTS_WORKER_SECRET`
+  shared secret for the notification/domain-events worker endpoint
 
-Optional but needed for live password reset emails:
+At least one OTP delivery channel should be configured for production auth
+codes. The workflow warns but does not fail if neither channel is present.
+
+SMTP channel:
 
 - `AUTH_EMAIL_FROM`
 - `AUTH_SMTP_HOST`
@@ -98,6 +186,11 @@ Optional but needed for live password reset emails:
 - `AUTH_SMTP_USERNAME`
 - `AUTH_SMTP_PASSWORD`
 - `AUTH_SMTP_HELO_HOST`
+
+Telegram channel:
+
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHAT_ID`
 
 Routine production deploys should go through GitHub Actions. The local
 `scripts/deploy-production.sh` flow is only an emergency fallback.

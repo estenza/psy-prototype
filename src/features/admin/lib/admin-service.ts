@@ -23,6 +23,13 @@ import {
 } from "@/features/auth/lib/education";
 import { normalizeSpecialistWorkTopics } from "@/features/specialists/lib/specialist-work-topics";
 import {
+  createSpecialistApplicationRecord,
+  deleteSpecialistApplicationById,
+  getSpecialistApplicationById,
+  updateSpecialistApplicationFieldReview,
+  updateSpecialistApplicationReviewState,
+} from "@/features/specialists/lib/specialist-applications-repository";
+import {
   normalizeSpecialistPhoneCountry,
   normalizeSpecialistPhoneNumber,
 } from "@/features/specialists/lib/specialist-phone";
@@ -60,6 +67,7 @@ import {
 } from "@/features/auth/lib/profile";
 import type {
   SessionUser,
+  SpecialistApplicationStatus,
   SpecialistGender,
   SpecialistStatus,
   UserRole,
@@ -94,8 +102,11 @@ const SPECIALIST_STATUS_MUTATION_VALUES = new Set<SpecialistStatus>([
 
 const USER_ROLE_VALUES = new Set<UserRole>(["user", "specialist"]);
 const SPECIALIST_GENDER_VALUES = new Set<SpecialistGender>(["female", "male"]);
+const SPECIALIST_APPLICATION_FIELD_REVIEW_STATUS_VALUES = new Set(["approved", "rejected"]);
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const SPECIALIST_BIRTH_DATE_MIN_ISO = "1955-01-01";
+const SPECIALIST_APPLICATION_FIELD_KEY_MAX_LENGTH = 160;
+const SPECIALIST_APPLICATION_REJECTION_COMMENT_MAX_LENGTH = 500;
 
 export class AdminServiceError extends Error {
   fieldErrors?: Partial<Record<AdminManagedUserFieldErrorName, string>>;
@@ -751,6 +762,12 @@ export async function createSpecialistApplication(
     },
   );
   const existingUser = await findUserByEmail(email);
+  const sourcePayload = payload as Record<string, unknown>;
+  const applicationPayload = {
+    ...normalizedPayload,
+    email,
+    specialistApplication: sourcePayload.specialistApplication ?? null,
+  };
 
   if (existingUser) {
     const updatedUser = await updateUserAdminManagedFields({
@@ -759,6 +776,7 @@ export async function createSpecialistApplication(
       avatarUrl: normalizedPayload.avatarUrl,
       displayName: normalizedPayload.displayName,
       firstName: normalizedPayload.firstName,
+      isModerator: false,
       lastName: normalizedPayload.lastName,
       patronymic: normalizedPayload.patronymic,
       onboardingStep: "complete",
@@ -781,6 +799,13 @@ export async function createSpecialistApplication(
     if (!updatedUser) {
       throw new AdminServiceError("Не удалось отправить заявку.", 500);
     }
+
+    await createSpecialistApplicationRecord({
+      email,
+      payload: applicationPayload,
+      status: "pending_review",
+      userId: updatedUser.id,
+    });
 
     return updatedUser;
   }
@@ -817,6 +842,13 @@ export async function createSpecialistApplication(
   if (!user) {
     throw new AdminServiceError("Не удалось отправить заявку.", 500);
   }
+
+  await createSpecialistApplicationRecord({
+    email,
+    payload: applicationPayload,
+    status: "pending_review",
+    userId: user.id,
+  });
 
   return user;
 }
@@ -924,6 +956,145 @@ export async function updateAdminSpecialistStatus(
   }
 
   return updatedUser;
+}
+
+export async function updateAdminSpecialistApplicationStatus(
+  actor: SessionUser,
+  applicationId: string,
+  payload: {
+    action?: string | null;
+  },
+) {
+  assertAdminActor(actor);
+
+  const application = await getSpecialistApplicationById(applicationId);
+
+  if (!application) {
+    throw new AdminServiceError("Заявка не найдена.", 404);
+  }
+
+  const nextApplicationStatusByAction = {
+    approve: "published",
+    reject: "rejected",
+  } as const satisfies Record<string, SpecialistApplicationStatus>;
+  const action = payload.action;
+  const nextApplicationStatus = action
+    ? nextApplicationStatusByAction[action as keyof typeof nextApplicationStatusByAction]
+    : null;
+
+  if (!nextApplicationStatus) {
+    throw new AdminServiceError("Выберите корректное действие с заявкой.", 400);
+  }
+
+  if (nextApplicationStatus === "published" && !application.userId) {
+    throw new AdminServiceError("Нельзя одобрить заявку без связанного пользователя.", 409);
+  }
+
+  if (application.userId) {
+    const updatedUser = await updateUserAdminManagedFields({
+      isModerator: false,
+      role: "specialist",
+      specialistStatus: nextApplicationStatus === "published" ? "verified" : "rejected",
+      userId: application.userId,
+    });
+
+    if (!updatedUser) {
+      throw new AdminServiceError("Связанный пользователь не найден.", 404);
+    }
+
+    if (nextApplicationStatus !== "published") {
+      await deleteSessionsByUserId(application.userId);
+    }
+  }
+
+  const updatedApplication = await updateSpecialistApplicationReviewState({
+    id: application.id,
+    reviewedByUserId: actor.id,
+    status: nextApplicationStatus,
+  });
+
+  if (!updatedApplication) {
+    throw new AdminServiceError("Заявка не найдена.", 404);
+  }
+
+  return updatedApplication;
+}
+
+export async function deleteAdminSpecialistApplication(
+  actor: SessionUser,
+  applicationId: string,
+) {
+  assertAdminActor(actor);
+
+  const wasDeleted = await deleteSpecialistApplicationById(applicationId);
+
+  if (!wasDeleted) {
+    throw new AdminServiceError("Заявка не найдена.", 404);
+  }
+
+  return true;
+}
+
+export async function updateAdminSpecialistApplicationFieldReview(
+  actor: SessionUser,
+  applicationId: string,
+  payload: {
+    comment?: string | null;
+    fieldKey?: string | null;
+    status?: string | null;
+  },
+) {
+  assertAdminActor(actor);
+
+  const fieldKey = sanitizeProfileText(payload.fieldKey);
+
+  if (!fieldKey || fieldKey.length > SPECIALIST_APPLICATION_FIELD_KEY_MAX_LENGTH) {
+    throw new AdminServiceError("Выберите корректное поле заявки.", 400);
+  }
+
+  const status = payload.status;
+
+  if (
+    !status
+    || !SPECIALIST_APPLICATION_FIELD_REVIEW_STATUS_VALUES.has(status)
+  ) {
+    throw new AdminServiceError("Выберите корректный статус проверки поля.", 400);
+  }
+
+  const application = await getSpecialistApplicationById(applicationId);
+
+  if (!application) {
+    throw new AdminServiceError("Заявка не найдена.", 404);
+  }
+
+  const comment = status === "rejected"
+    ? sanitizeProfileText(payload.comment)
+    : null;
+
+  if (status === "rejected" && !comment) {
+    throw new AdminServiceError("Добавьте комментарий к отклонению поля.", 400);
+  }
+
+  if (comment && comment.length > SPECIALIST_APPLICATION_REJECTION_COMMENT_MAX_LENGTH) {
+    throw new AdminServiceError(
+      `Комментарий должен быть не длиннее ${SPECIALIST_APPLICATION_REJECTION_COMMENT_MAX_LENGTH} символов.`,
+      400,
+    );
+  }
+
+  const result = await updateSpecialistApplicationFieldReview({
+    comment,
+    fieldKey,
+    id: application.id,
+    reviewedByUserId: actor.id,
+    status: status as "approved" | "rejected",
+  });
+
+  if (!result) {
+    throw new AdminServiceError("Заявка не найдена.", 404);
+  }
+
+  return result;
 }
 
 export async function banAdminManagedUser(

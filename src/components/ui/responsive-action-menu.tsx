@@ -77,7 +77,7 @@ export function ResponsiveActionMenu<TId extends string>({
                     </Drawer.Heading>
                   </Drawer.Header>
                 ) : null}
-                <Drawer.Body className="m-0 max-h-[55vh] p-0 text-[16px] leading-6 text-[var(--label-primary)]">
+                <Drawer.Body className="m-0 max-h-[55vh] p-0 type-body text-[var(--label-primary)]">
                   <div role="menu" aria-label={ariaLabel} className="flex flex-col gap-1">
                     {items.map((item) => (
                       <button

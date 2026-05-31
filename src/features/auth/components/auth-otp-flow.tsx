@@ -251,7 +251,7 @@ export function AuthOtpFlow({
               ? "Посту нужен автор"
               : "Войти по почте"}
           </TitleTag>
-          <p className="type-body-relaxed mt-1 text-[var(--label-tertiary)]">
+          <p className="type-caption mt-1 text-[var(--label-tertiary)]">
             {isPublishingFlow
               ? "Войдите по почте, чтобы опубликовать ваш первый пост. Можно использовать псевдоним и изменить его позже."
               : "Отправим код подтверждения на ваш email"}
@@ -306,7 +306,7 @@ export function AuthOtpFlow({
           <TitleTag className="type-h1 font-bold text-[var(--label-primary)]">
             Введите код
           </TitleTag>
-          <p className="type-body-relaxed mt-1 text-[var(--label-tertiary)]">
+          <p className="type-caption mt-1 text-[var(--label-tertiary)]">
             Отправили на <span className="font-medium text-[var(--label-secondary)]">{email}</span>
           </p>
 
@@ -351,15 +351,15 @@ export function AuthOtpFlow({
           </div>
 
           <div className="mt-5 flex items-center gap-1.5">
-            <span className="type-body-relaxed text-[var(--label-secondary)]">Не получили код?</span>
+            <span className="type-caption text-[var(--label-secondary)]">Не получили код?</span>
             {resendCooldown > 0 ? (
-              <span className="type-body-relaxed text-[var(--label-tertiary)]">
+              <span className="type-caption text-[var(--label-tertiary)]">
                 Повторить через {resendCooldown} с
               </span>
             ) : (
               <button
                 type="button"
-                className="type-body-relaxed font-semibold text-[var(--label-primary)] underline decoration-[var(--underline-primary)] underline-offset-4 disabled:opacity-50"
+                className="type-caption font-semibold text-[var(--label-primary)] underline decoration-[var(--underline-primary)] underline-offset-4 disabled:opacity-50"
                 onClick={handleResend}
                 disabled={isSubmitting}
               >

@@ -44,7 +44,7 @@ export function FileUploadDropzone({
       <p className="text-sm font-semibold text-[var(--label-primary)]">
         {isDragActive ? activeTitle : idleTitle}
       </p>
-      <p className="mt-2 max-w-[320px] text-[14px] leading-5 text-[var(--label-tertiary)]">
+      <p className="mt-2 max-w-[320px] type-caption text-[var(--label-tertiary)]">
         {helperText}
       </p>
       <Button

@@ -32,11 +32,9 @@ function readIgnoredAuthorRow(result: Record<string, unknown> | undefined | null
 }
 
 function mapIgnoredAuthor(row: IgnoredAuthorRow): IgnoredAuthorSummary {
-  const handle = row.nickname ? `@${row.nickname}` : `@${row.display_name}`;
-
   return {
     avatarUrl: row.avatar_url,
-    handle,
+    handle: row.display_name,
     id: row.id,
     ignoredAt: row.ignored_at,
     name: row.display_name,

@@ -16,7 +16,7 @@ export default async function ResetPasswordPage({
   const tokenValid = await isPasswordResetTokenValid(token);
 
   return (
-    <AuthPageShell homeHref={adminConsoleRequest ? "/sign-in" : "/"} showAdminLabel={adminConsoleRequest}>
+    <AuthPageShell homeHref={adminConsoleRequest ? "/sign-in" : "/"}>
       <PasswordResetConfirmForm
         token={token}
         tokenValid={tokenValid}

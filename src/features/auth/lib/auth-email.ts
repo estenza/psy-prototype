@@ -14,6 +14,18 @@ function isTelegramConfigured() {
   return Boolean(botToken && chatId);
 }
 
+function buildOtpTelegramText({
+  action,
+  code,
+  toEmail,
+}: {
+  action: string;
+  code: string;
+  toEmail: string;
+}) {
+  return `Код: <b><code>${code}</code></b>\n\nEmail: <code>${toEmail}</code>\nДействие: ${action}\n\n⏱ Действителен 15 минут`;
+}
+
 async function sendViaTelegram(text: string) {
   const { botToken, chatId } = getTelegramConfig();
 
@@ -112,16 +124,14 @@ export async function sendOTPEmail({
     });
 
     if (shouldAlsoSendToTelegram) {
-      const tgText = `🔐 <b>Код подтверждения внутри</b>\n\nEmail: <code>${toEmail}</code>\nДействие: ${action}\nКод: <b><code>${code}</code></b>\n\n⏱ Действителен 15 минут`;
-      await sendViaTelegram(tgText);
+      await sendViaTelegram(buildOtpTelegramText({ action, code, toEmail }));
     }
 
     return {};
   }
 
   if (isTelegramConfigured()) {
-    const tgText = `🔐 <b>Код подтверждения внутри</b>\n\nEmail: <code>${toEmail}</code>\nДействие: ${action}\nКод: <b><code>${code}</code></b>\n\n⏱ Действителен 15 минут`;
-    await sendViaTelegram(tgText);
+    await sendViaTelegram(buildOtpTelegramText({ action, code, toEmail }));
     return {};
   }
 

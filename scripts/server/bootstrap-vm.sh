@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Deprecated: VM production migration track is cancelled.
+# Keep this script only as archived setup material, not as the active production
+# infrastructure path.
 set -euo pipefail
 
 SSH_ALLOW_CIDR=""

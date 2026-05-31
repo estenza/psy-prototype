@@ -45,7 +45,7 @@ export function ConfirmDialog({
               {title}
             </h3>
             {description ? (
-              <p className="mt-2 text-[14px] leading-5 font-normal text-[var(--label-primary)]">
+              <p className="mt-2 type-caption font-normal text-[var(--label-primary)]">
                 {description}
               </p>
             ) : null}

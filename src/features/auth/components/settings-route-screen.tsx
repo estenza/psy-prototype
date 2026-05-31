@@ -8,23 +8,27 @@ import {
 import { listIgnoredAuthors } from "@/features/auth/lib/ignored-authors-repository";
 import { getViewerNotificationPreferences } from "@/features/notifications/lib/notifications-service";
 import type {
+  AccountSubsectionId,
   PrivacyAndSafetySubsectionId,
   SettingsSectionId,
 } from "@/features/auth/lib/settings-navigation";
 import type { SessionUser } from "@/features/auth/types";
 
 type SettingsRouteScreenProps = {
+  activeAccountSubsectionId?: AccountSubsectionId;
   activePrivacyAndSafetySubsectionId?: PrivacyAndSafetySubsectionId;
   activeSectionId: SettingsSectionId;
   currentUser: SessionUser;
 };
 
 type SettingsMenuRouteScreenProps = {
+  activeAccountSubsectionId?: AccountSubsectionId;
   activePrivacyAndSafetySubsectionId?: PrivacyAndSafetySubsectionId;
   activeSectionId?: SettingsSectionId | null;
 };
 
 export function SettingsMenuRouteScreen({
+  activeAccountSubsectionId,
   activePrivacyAndSafetySubsectionId,
   activeSectionId = null,
 }: SettingsMenuRouteScreenProps) {
@@ -41,6 +45,7 @@ export function SettingsMenuRouteScreen({
           showRightSidebar={false}
         >
           <SettingsMenuContent
+            activeAccountSubsectionId={activeAccountSubsectionId}
             activePrivacyAndSafetySubsectionId={activePrivacyAndSafetySubsectionId}
             activeSectionId={activeSectionId}
           />
@@ -51,6 +56,7 @@ export function SettingsMenuRouteScreen({
 }
 
 export async function SettingsRouteScreen({
+  activeAccountSubsectionId,
   activePrivacyAndSafetySubsectionId,
   activeSectionId,
   currentUser,
@@ -67,12 +73,11 @@ export async function SettingsRouteScreen({
       <div className="min-[480px]:pt-[var(--app-header-height)]">
         <DesktopAppShell
           activeSection="settings"
-          centerClassName="settings-primary-column w-full"
-          compactMenuWidth="narrow"
-          fitCenterToContent
+          centerClassName="w-full max-w-[var(--app-shell-main-width)] min-[1140px]:w-[var(--app-shell-main-width)]"
           showRightSidebar={false}
         >
           <SettingsPageContent
+            activeAccountSubsectionId={activeAccountSubsectionId}
             activePrivacyAndSafetySubsectionId={activePrivacyAndSafetySubsectionId}
             activeSectionId={activeSectionId}
             currentUser={currentUser}

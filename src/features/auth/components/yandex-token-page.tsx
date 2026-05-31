@@ -97,7 +97,7 @@ export function YandexTokenPage() {
           }}
         />
       ) : null}
-      <p className="type-body-relaxed text-center text-[var(--label-secondary)]">
+      <p className="type-caption text-center text-[var(--label-secondary)]">
         {error || "Завершаем вход..."}
       </p>
     </main>

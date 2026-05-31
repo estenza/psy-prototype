@@ -398,7 +398,7 @@ export function useFeed({
             throw new Error(payload?.error ?? "Не удалось подписаться на автора.");
           }
 
-          toast.success(`Теперь вы читаете ${postToFollow.author.handle}`);
+          toast.success(`Теперь вы читаете ${postToFollow.author.name}`);
         }).catch((error: unknown) => {
           const message = error instanceof Error
             ? error.message

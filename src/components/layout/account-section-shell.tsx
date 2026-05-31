@@ -6,7 +6,7 @@ export function AccountSectionShell({
   activeSection = "forum",
   children,
   description,
-  descriptionClassName = "type-body-base mt-3 max-w-[620px] text-[var(--label-secondary)]",
+  descriptionClassName = "type-body mt-3 max-w-[620px] text-[var(--label-secondary)]",
   contentClassName = "flex w-full min-w-0 flex-col gap-6",
   header,
   sectionClassName = "w-full min-w-0 pb-6 min-[480px]:pb-8",

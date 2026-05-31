@@ -1,0 +1,443 @@
+import "server-only";
+
+import { randomInt } from "node:crypto";
+import { execAuthPostgres, isPostgresAuthEnabled, queryAuthPostgres } from "@/lib/auth-postgres";
+import { getDatabase } from "@/lib/db";
+import type { SpecialistApplicationStatus } from "@/features/auth/types";
+import type {
+  SpecialistApplicationDetails,
+  SpecialistApplicationFieldReview,
+  SpecialistApplicationFieldReviewStatus,
+  SpecialistApplicationListItem,
+} from "@/features/specialists/types";
+
+type SpecialistApplicationRow = {
+  id: string;
+  user_id: string | null;
+  email: string;
+  status: SpecialistApplicationStatus;
+  payload_json: string | Record<string, unknown>;
+  review_json: string | Record<string, unknown>;
+  submitted_at: string;
+  reviewed_at: string | null;
+  reviewed_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+const PG_SPECIALIST_APPLICATION_COLUMNS = `
+  id,
+  user_id,
+  email,
+  status,
+  payload_json,
+  review_json,
+  submitted_at::text AS submitted_at,
+  reviewed_at::text AS reviewed_at,
+  reviewed_by_user_id,
+  created_at::text AS created_at,
+  updated_at::text AS updated_at
+`;
+
+const APPLICATION_ID_MIN = 10_000_000;
+const APPLICATION_ID_MAX = 100_000_000;
+
+function readJsonRecord(value: SpecialistApplicationRow["payload_json"]) {
+  if (typeof value !== "string") {
+    return value && typeof value === "object" ? value : {};
+  }
+
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function readString(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function readStringArray(value: unknown) {
+  return Array.isArray(value)
+    ? value.map(readString).filter(Boolean)
+    : [];
+}
+
+function readRecord(value: unknown) {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function buildApplicantName(payload: Record<string, unknown>, email: string) {
+  const firstName = readString(payload.firstName);
+  const lastName = readString(payload.lastName);
+  const patronymic = readString(payload.patronymic);
+  const displayName = readString(payload.displayName);
+
+  return [lastName, firstName, patronymic].filter(Boolean).join(" ")
+    || displayName
+    || email;
+}
+
+function buildNumericDisplayId(id: string) {
+  if (/^\d+$/.test(id)) {
+    return id;
+  }
+
+  let hash = 0;
+
+  for (let index = 0; index < id.length; index += 1) {
+    hash = Math.imul(hash, 31) + id.charCodeAt(index);
+    hash >>>= 0;
+  }
+
+  return String(APPLICATION_ID_MIN + (hash % (APPLICATION_ID_MAX - APPLICATION_ID_MIN)));
+}
+
+function createSpecialistApplicationIdCandidate() {
+  return String(randomInt(APPLICATION_ID_MIN, APPLICATION_ID_MAX));
+}
+
+async function createSpecialistApplicationId() {
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const id = createSpecialistApplicationIdCandidate();
+
+    if (isPostgresAuthEnabled()) {
+      const result = await queryAuthPostgres<{ exists: number }>(
+        "SELECT 1 AS exists FROM specialist_applications WHERE id = $1 LIMIT 1",
+        [id],
+      );
+
+      if (!result.rows[0]) {
+        return id;
+      }
+    } else {
+      const row = getDatabase()
+        .prepare("SELECT 1 AS exists FROM specialist_applications WHERE id = ? LIMIT 1")
+        .get(id);
+
+      if (!row) {
+        return id;
+      }
+    }
+  }
+
+  throw new Error("Failed to generate unique specialist application id.");
+}
+
+function mapSpecialistApplication(row: SpecialistApplicationRow): SpecialistApplicationListItem {
+  const payload = readJsonRecord(row.payload_json);
+  const specialties = readStringArray(payload.specialties);
+
+  return {
+    id: row.id,
+    displayId: buildNumericDisplayId(row.id),
+    userId: row.user_id,
+    email: row.email,
+    status: row.status,
+    applicantName: buildApplicantName(payload, row.email),
+    primarySpecialty: specialties[0] ?? null,
+    submittedAt: row.submitted_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapSpecialistApplicationDetails(row: SpecialistApplicationRow): SpecialistApplicationDetails {
+  return {
+    ...mapSpecialistApplication(row),
+    payload: readJsonRecord(row.payload_json),
+    review: readJsonRecord(row.review_json),
+    reviewedAt: row.reviewed_at,
+    reviewedByUserId: row.reviewed_by_user_id,
+  };
+}
+
+export async function createSpecialistApplicationRecord({
+  email,
+  payload,
+  status = "pending_review",
+  userId,
+}: {
+  email: string;
+  payload: Record<string, unknown>;
+  status?: SpecialistApplicationStatus;
+  userId: string | null;
+}) {
+  const id = await createSpecialistApplicationId();
+  const now = new Date().toISOString();
+
+  if (isPostgresAuthEnabled()) {
+    await execAuthPostgres(
+      `
+        INSERT INTO specialist_applications (
+          id,
+          user_id,
+          email,
+          status,
+          payload_json,
+          review_json,
+          submitted_at,
+          created_at,
+          updated_at
+        ) VALUES ($1, $2, $3, $4, $5::jsonb, '{}'::jsonb, $6, $7, $8)
+      `,
+      [
+        id,
+        userId,
+        email,
+        status,
+        JSON.stringify(payload),
+        now,
+        now,
+        now,
+      ],
+    );
+
+    return id;
+  }
+
+  getDatabase()
+    .prepare(`
+      INSERT INTO specialist_applications (
+        id,
+        user_id,
+        email,
+        status,
+        payload_json,
+        review_json,
+        submitted_at,
+        created_at,
+        updated_at
+      ) VALUES (?, ?, ?, ?, ?, '{}', ?, ?, ?)
+    `)
+    .run(
+      id,
+      userId,
+      email,
+      status,
+      JSON.stringify(payload),
+      now,
+      now,
+      now,
+    );
+
+  return id;
+}
+
+export async function listSpecialistApplications() {
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<SpecialistApplicationRow>(
+      `
+        SELECT ${PG_SPECIALIST_APPLICATION_COLUMNS}
+        FROM specialist_applications
+        ORDER BY submitted_at DESC
+      `,
+    );
+
+    return result.rows.map(mapSpecialistApplication);
+  }
+
+  const rows = getDatabase()
+    .prepare(`
+      SELECT *
+      FROM specialist_applications
+      ORDER BY submitted_at DESC
+    `)
+    .all() as SpecialistApplicationRow[];
+
+  return rows.map(mapSpecialistApplication);
+}
+
+export async function getSpecialistApplicationById(id: string) {
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<SpecialistApplicationRow>(
+      `
+        SELECT ${PG_SPECIALIST_APPLICATION_COLUMNS}
+        FROM specialist_applications
+        WHERE id = $1
+        LIMIT 1
+      `,
+      [id],
+    );
+
+    const row = result.rows[0];
+
+    return row ? mapSpecialistApplicationDetails(row) : null;
+  }
+
+  const row = getDatabase()
+    .prepare(`
+      SELECT *
+      FROM specialist_applications
+      WHERE id = ?
+      LIMIT 1
+    `)
+    .get(id) as SpecialistApplicationRow | undefined;
+
+  return row ? mapSpecialistApplicationDetails(row) : null;
+}
+
+export async function updateSpecialistApplicationReviewState({
+  id,
+  reviewedByUserId,
+  status,
+}: {
+  id: string;
+  reviewedByUserId: string;
+  status: Extract<SpecialistApplicationStatus, "published" | "rejected">;
+}) {
+  const application = await getSpecialistApplicationById(id);
+
+  if (!application) {
+    return null;
+  }
+
+  const now = new Date().toISOString();
+  const reviewJson = JSON.stringify({
+    ...application.review,
+    status,
+    reviewedAt: now,
+    reviewedByUserId,
+  });
+
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<SpecialistApplicationRow>(
+      `
+        UPDATE specialist_applications
+        SET
+          status = $2,
+          review_json = $3::jsonb,
+          reviewed_at = $4,
+          reviewed_by_user_id = $5,
+          updated_at = $6
+        WHERE id = $1
+        RETURNING ${PG_SPECIALIST_APPLICATION_COLUMNS}
+      `,
+      [id, status, reviewJson, now, reviewedByUserId, now],
+    );
+
+    const row = result.rows[0];
+
+    return row ? mapSpecialistApplicationDetails(row) : null;
+  }
+
+  getDatabase()
+    .prepare(`
+      UPDATE specialist_applications
+      SET
+        status = ?,
+        review_json = ?,
+        reviewed_at = ?,
+        reviewed_by_user_id = ?,
+        updated_at = ?
+      WHERE id = ?
+    `)
+    .run(status, reviewJson, now, reviewedByUserId, now, id);
+
+  return getSpecialistApplicationById(id);
+}
+
+export async function deleteSpecialistApplicationById(id: string) {
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<{ id: string }>(
+      `
+        DELETE FROM specialist_applications
+        WHERE id = $1
+        RETURNING id
+      `,
+      [id],
+    );
+
+    return Boolean(result.rows[0]);
+  }
+
+  const result = getDatabase()
+    .prepare("DELETE FROM specialist_applications WHERE id = ?")
+    .run(id);
+
+  return result.changes > 0;
+}
+
+export async function updateSpecialistApplicationFieldReview({
+  comment,
+  fieldKey,
+  id,
+  reviewedByUserId,
+  status,
+}: {
+  comment: string | null;
+  fieldKey: string;
+  id: string;
+  reviewedByUserId: string;
+  status: SpecialistApplicationFieldReviewStatus;
+}) {
+  const application = await getSpecialistApplicationById(id);
+
+  if (!application) {
+    return null;
+  }
+
+  const now = new Date().toISOString();
+  const fieldReview: SpecialistApplicationFieldReview = {
+    comment,
+    reviewedAt: now,
+    reviewedByUserId,
+    status,
+  };
+  const fieldReviews = readRecord(application.review.fieldReviews);
+  const nextReview = {
+    ...application.review,
+    fieldReviews: {
+      ...fieldReviews,
+      [fieldKey]: fieldReview,
+    },
+  };
+  const reviewJson = JSON.stringify(nextReview);
+
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<SpecialistApplicationRow>(
+      `
+        UPDATE specialist_applications
+        SET
+          review_json = $2::jsonb,
+          updated_at = $3
+        WHERE id = $1
+        RETURNING ${PG_SPECIALIST_APPLICATION_COLUMNS}
+      `,
+      [id, reviewJson, now],
+    );
+
+    const row = result.rows[0];
+
+    return row
+      ? {
+        application: mapSpecialistApplicationDetails(row),
+        fieldReview,
+      }
+      : null;
+  }
+
+  getDatabase()
+    .prepare(`
+      UPDATE specialist_applications
+      SET
+        review_json = ?,
+        updated_at = ?
+      WHERE id = ?
+    `)
+    .run(reviewJson, now, id);
+
+  const updatedApplication = await getSpecialistApplicationById(id);
+
+  return updatedApplication
+    ? {
+      application: updatedApplication,
+      fieldReview,
+    }
+    : null;
+}

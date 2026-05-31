@@ -13,6 +13,8 @@ import { HoverTooltip } from "@/components/ui/hover-tooltip";
 import { isNavigationItemCurrent } from "@/constants/navigation";
 import { useAuthClient } from "@/features/auth/components/auth-required-provider";
 import { UserAvatar } from "@/features/auth/components/user-avatar";
+import { buildOwnProfilePath } from "@/features/auth/lib/profile";
+import { rememberSettingsReturnPath } from "@/features/auth/lib/settings-return-path";
 import { buildCreateTopicHref } from "@/features/topic-creation/lib/create-topic-navigation";
 import type { NavigationItem, NavigationItemKey } from "@/types/navigation";
 
@@ -58,6 +60,7 @@ export function MenuColumn({
   const profileItem = visibleItems.find((item) => item.key === "profile") ?? null;
   const settingsItem = visibleItems.find((item) => item.key === "settings") ?? null;
   const psychologistsEntryItem = visibleItems.find((item) => item.key === "for-psychologists") ?? null;
+  const profileHref = user ? (buildOwnProfilePath(user) ?? "/profile") : "/profile";
   const customInnerWidthClassName = customContent
     ? "w-[248px]"
     : "w-[calc(var(--app-shell-nav-compact-width)+16px)] min-[1296px]:w-[calc(var(--app-shell-nav-width)+24px)]";
@@ -75,13 +78,19 @@ export function MenuColumn({
     event: MouseEvent<HTMLAnchorElement>,
     item: NavigationItem,
   ) {
+    const href = item.key === "profile" ? profileHref : item.href;
+
     if (item.requiresAuth && !user) {
       event.preventDefault();
-      openAuthModal({ nextHref: item.href });
+      openAuthModal({ nextHref: href });
       return;
     }
 
-    if (!isNavigationItemCurrent(pathname, item)) {
+    if (item.key === "settings") {
+      rememberSettingsReturnPath(currentPathWithSearch);
+    }
+
+    if (!isNavigationItemCurrent(pathname, { href })) {
       return;
     }
 
@@ -132,6 +141,8 @@ export function MenuColumn({
   }, [isNotificationsActive, loadUnreadNotificationCount, user]);
 
   function renderNavigationItem(item: NavigationItem) {
+    const href = item.key === "profile" ? profileHref : item.href;
+
     return (
       <HoverTooltip
         key={item.name}
@@ -141,7 +152,7 @@ export function MenuColumn({
         triggerClassName="flex w-full justify-center min-[1296px]:block"
       >
         <Link
-          href={item.href}
+          href={href}
           onClick={(event) => handleItemClick(event, item)}
           aria-label={item.name}
           className={buttonClassName({
@@ -159,7 +170,7 @@ export function MenuColumn({
               <>
                 <UserAvatar
                   avatarUrl={user.avatarUrl}
-                  avatarSeed={user.nickname || user.id}
+                  avatarSeed={user.id}
                   name={user.displayName || user.email}
                   size="menu"
                 />
@@ -287,7 +298,7 @@ export function MenuColumn({
               <Link
                 href="/"
                 aria-label="внутри"
-                className="mb-8 inline-flex max-w-none cursor-pointer justify-center min-[1296px]:justify-start min-[1296px]:px-4"
+                className="mb-8 inline-flex max-w-none cursor-pointer justify-center min-[1296px]:justify-start min-[1296px]:pl-5 min-[1296px]:pr-4"
               >
                 <AppBrandCompact
                   className="menu-column-logo-compact"
@@ -296,7 +307,6 @@ export function MenuColumn({
                 <AppBrand
                   className="menu-column-logo-full"
                   wordmarkClassName="h-8 w-auto shrink-0"
-                  labelClassName="h-5 w-auto shrink-0"
                 />
               </Link>
 

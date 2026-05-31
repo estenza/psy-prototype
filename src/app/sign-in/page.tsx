@@ -46,7 +46,7 @@ export default async function SignInPage({
   if (currentUser) {
     if (adminConsoleRequest && !canAccessAdminConsole(currentUser)) {
       return (
-        <AuthPageShell homeHref="/sign-in" showAdminLabel>
+        <AuthPageShell homeHref="/sign-in">
           <AdminOtpSignIn redirectPath={nextPath} />
         </AuthPageShell>
       );
@@ -61,7 +61,7 @@ export default async function SignInPage({
 
   if (adminConsoleRequest) {
     return (
-      <AuthPageShell homeHref="/sign-in" showAdminLabel>
+      <AuthPageShell homeHref="/sign-in">
         <AdminOtpSignIn redirectPath={nextPath} />
       </AuthPageShell>
     );

@@ -1,6 +1,39 @@
-# VM Production Runbook для vnutri.live
+# Deprecated VM Production Runbook для vnutri.live
 
-Этот runbook описывает дешевый production v1 на одной Ubuntu VM `111.88.144.52`: Nginx, Next.js через PM2, локальный PostgreSQL, Certbot и PostgreSQL backup в Yandex Object Storage. Production не переключается на VM до явного cutover.
+> Status: deprecated / archived.
+>
+> VM migration track is cancelled. Do not use this document for production
+> deployment, DNS cutover, database migration, or live operations unless the
+> VM strategy is explicitly revived in a future decision.
+
+Этот runbook оставлен только как архив подготовленного VM-плана. Он описывал
+дешевый production v1 на одной Ubuntu VM `111.88.144.52`: Nginx, Next.js через
+PM2, локальный PostgreSQL, Certbot и PostgreSQL backup в Yandex Object Storage.
+
+Актуальная production-стратегия:
+
+- production остается на Yandex Cloud Serverless Container + API Gateway;
+- production storage остается на Managed PostgreSQL;
+- production deploy идет через GitHub Actions из ветки `main`;
+- DNS `vnutri.live` и `www.vnutri.live` не переключаются на VM;
+- production database не переносится на VM.
+
+Официальный production flow описан в
+[production-deployment.md](./production-deployment.md). Этот документ и файлы
+в `infra/vm/` и `scripts/server/*vm*` не являются активным deploy/runbook flow.
+
+Если VM уже была создана частично, ее нельзя удалять вслепую. Сначала нужно
+подтвердить:
+
+- DNS не указывает на VM IP;
+- production traffic не идет на VM;
+- в локальной VM PostgreSQL нет уникальных пользовательских данных;
+- на VM нет единственных копий нужных secrets/config;
+- свежий backup Managed PostgreSQL существует и restore-check успешен.
+
+После подтверждения безопасный cleanup-порядок: остановить VM, подержать паузу
+для наблюдения, затем удалить VM и связанные диски/security groups только
+отдельным подтвержденным действием.
 
 ## Где что лежит
 

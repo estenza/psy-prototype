@@ -41,7 +41,7 @@ export function DraftsOverviewCard() {
             <div className="text-[16px] font-semibold text-[var(--label-primary)]">
               {draftTitle}
             </div>
-            <div className="mt-1 text-[14px] leading-5 text-[var(--label-secondary)]">
+            <div className="mt-1 type-caption text-[var(--label-secondary)]">
               {formatDraftTimeLabel(draft?.updatedAt ?? null)}
             </div>
           </>
@@ -50,7 +50,7 @@ export function DraftsOverviewCard() {
             <div className="text-[16px] font-semibold text-[var(--label-primary)]">
               Сохранённых черновиков пока нет
             </div>
-            <div className="mt-1 text-[14px] leading-5 text-[var(--label-secondary)]">
+            <div className="mt-1 type-caption text-[var(--label-secondary)]">
               Как только вы начнёте писать пост и закроете редактор, здесь появится быстрый доступ к восстановлению.
             </div>
           </>

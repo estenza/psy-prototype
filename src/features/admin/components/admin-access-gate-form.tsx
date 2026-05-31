@@ -68,7 +68,7 @@ export function AdminAccessGateForm({
         />
 
         {formError ? (
-          <div className="feedback-critical-surface rounded-2xl px-4 py-3 text-[14px] leading-5">
+          <div className="feedback-critical-surface rounded-2xl px-4 py-3 type-caption">
             {formError}
           </div>
         ) : null}

@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { execAuthPostgres, isPostgresAuthEnabled, queryAuthPostgres } from "@/lib/auth-postgres";
 import { getDatabase } from "@/lib/db";
-import { buildPublicProfilePathFromHandle, getUserHandle } from "@/features/auth/lib/profile";
+import { buildPublicProfilePath, getUserHandle } from "@/features/auth/lib/profile";
 import type {
   NotificationKind,
   NotificationPreferences,
@@ -454,7 +454,7 @@ export async function createAuthorFollowedNotification(params: {
     actorUserId: params.actor.id,
     body: null,
     dedupeKey: `author-followed:${params.actor.id}`,
-    href: buildPublicProfilePathFromHandle(actorHandle) ?? "/profile",
+    href: buildPublicProfilePath(params.actor) ?? "/profile",
     recipientUserId: params.followedUserId,
     title: `${actorHandle} подписался на вас`,
     type: "system",

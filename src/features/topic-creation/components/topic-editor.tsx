@@ -124,7 +124,7 @@ export function TopicEditor({
       immediatelyRender: false,
       editorProps: {
         attributes: {
-          class: "min-h-[112px] px-4 pb-5 pt-2 text-[16px] leading-6",
+          class: "min-h-[112px] px-4 pb-5 pt-2 type-body",
         },
         handleDOMEvents: {
           paste: () => {
@@ -644,7 +644,7 @@ export function TopicEditor({
           {isEditorEmpty ? (
             <p
               aria-hidden="true"
-              className="pointer-events-none absolute left-4 top-2 select-none text-[16px] leading-6 text-[var(--field-placeholder)]"
+              className="pointer-events-none absolute left-4 top-2 select-none type-body text-[var(--field-placeholder)]"
             >
               {placeholder}
             </p>
@@ -654,7 +654,7 @@ export function TopicEditor({
           ) : (
             <div
               aria-hidden="true"
-              className="ProseMirror min-h-[112px] px-4 pb-5 pt-2 text-[16px] leading-6"
+              className="ProseMirror min-h-[112px] px-4 pb-5 pt-2 type-body"
             >
               {content ? (
                 <div dangerouslySetInnerHTML={{ __html: content }} />

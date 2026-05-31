@@ -168,11 +168,27 @@ function mapUser(row: UserRow): AuthUser {
     isAdmin: isBootstrapAdminEmail(row.email),
     isBanned: Boolean(row.is_banned),
     banReason: row.ban_reason,
-    isModerator: Boolean(row.is_moderator),
+    isModerator: row.role === "specialist" ? false : Boolean(row.is_moderator),
     onboardingStep: row.onboarding_step,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+function resolveModeratorFlag({
+  currentIsModerator = false,
+  isModerator,
+  role,
+}: {
+  currentIsModerator?: boolean;
+  isModerator?: boolean;
+  role: UserRole;
+}) {
+  if (role === "specialist") {
+    return false;
+  }
+
+  return isModerator ?? currentIsModerator;
 }
 
 function mapSession(row: SessionRow): AuthSession {
@@ -324,6 +340,32 @@ export async function findUserByNickname(nickname: string) {
   return row ? mapUser(row) : null;
 }
 
+export async function findUserByIdPrefix(idPrefix: string) {
+  const normalizedPrefix = idPrefix.trim();
+
+  if (!normalizedPrefix) {
+    return null;
+  }
+
+  if (isPostgresAuthEnabled()) {
+    const row = readUserRow(
+      await queryPgOne<UserRow>(
+        `SELECT ${PG_USER_COLUMNS} FROM users WHERE id LIKE $1 ORDER BY created_at ASC LIMIT 1`,
+        [`${normalizedPrefix}%`],
+      ),
+    );
+
+    return row ? mapUser(row) : null;
+  }
+
+  const result = getDatabase()
+    .prepare("SELECT * FROM users WHERE id LIKE ? ORDER BY created_at ASC LIMIT 1")
+    .get(`${normalizedPrefix}%`);
+
+  const row = readUserRow(result);
+  return row ? mapUser(row) : null;
+}
+
 export async function findUserByDisplayName(displayName: string) {
   if (isPostgresAuthEnabled()) {
     const row = readUserRow(
@@ -386,14 +428,14 @@ export async function countUsersWithRole(role: UserRole) {
 export async function countModerators() {
   if (isPostgresAuthEnabled()) {
     const result = await queryPgOne<{ count: string }>(
-      "SELECT COUNT(*)::text AS count FROM users WHERE is_moderator = TRUE",
+      "SELECT COUNT(*)::text AS count FROM users WHERE role = 'user' AND is_moderator = TRUE",
     );
 
     return Number(result?.count ?? 0);
   }
 
   const result = getDatabase()
-    .prepare("SELECT COUNT(*) AS count FROM users WHERE is_moderator = 1")
+    .prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'user' AND is_moderator = 1")
     .get() as {
     count: number | bigint;
   };
@@ -458,6 +500,7 @@ export async function createUser({
 }) {
   const now = new Date().toISOString();
   const id = randomUUID();
+  const nextIsModerator = resolveModeratorFlag({ isModerator, role });
 
   if (isPostgresAuthEnabled()) {
     await execPg(
@@ -523,7 +566,7 @@ export async function createUser({
         specialistWhatsappUrl,
         role,
         specialistStatus,
-        isModerator,
+        nextIsModerator,
         isBanned,
         onboardingStep,
         now,
@@ -597,7 +640,7 @@ export async function createUser({
       specialistWhatsappUrl,
       role,
       specialistStatus,
-      isModerator ? 1 : 0,
+      nextIsModerator ? 1 : 0,
       isBanned ? 1 : 0,
       onboardingStep,
       now,
@@ -1001,6 +1044,11 @@ export async function updateUserProfileFields({
   }
 
   const nextUpdatedAt = new Date().toISOString();
+  const nextRole = role ?? currentUser.role;
+  const nextIsModerator = resolveModeratorFlag({
+    currentIsModerator: currentUser.isModerator,
+    role: nextRole,
+  });
 
   if (isPostgresAuthEnabled()) {
     await execPg(
@@ -1019,9 +1067,10 @@ export async function updateUserProfileFields({
           specialist_phone_country = $10,
           specialist_phone_number = $11,
           role = $12,
-          onboarding_step = $13,
-          updated_at = $14
-        WHERE id = $15
+          is_moderator = $13,
+          onboarding_step = $14,
+          updated_at = $15
+        WHERE id = $16
       `,
       [
         displayName ?? currentUser.displayName,
@@ -1035,7 +1084,8 @@ export async function updateUserProfileFields({
         profileDescription === undefined ? currentUser.profileDescription : profileDescription,
         specialistPhoneCountry === undefined ? currentUser.specialistPhoneCountry : specialistPhoneCountry,
         specialistPhoneNumber === undefined ? currentUser.specialistPhoneNumber : specialistPhoneNumber,
-        role ?? currentUser.role,
+        nextRole,
+        nextIsModerator,
         onboardingStep ?? currentUser.onboardingStep,
         nextUpdatedAt,
         userId,
@@ -1061,6 +1111,7 @@ export async function updateUserProfileFields({
         specialist_phone_country = ?,
         specialist_phone_number = ?,
         role = ?,
+        is_moderator = ?,
         onboarding_step = ?,
         updated_at = ?
       WHERE id = ?
@@ -1077,7 +1128,8 @@ export async function updateUserProfileFields({
       profileDescription === undefined ? currentUser.profileDescription : profileDescription,
       specialistPhoneCountry === undefined ? currentUser.specialistPhoneCountry : specialistPhoneCountry,
       specialistPhoneNumber === undefined ? currentUser.specialistPhoneNumber : specialistPhoneNumber,
-      role ?? currentUser.role,
+      nextRole,
+      nextIsModerator ? 1 : 0,
       onboardingStep ?? currentUser.onboardingStep,
       nextUpdatedAt,
       userId,
@@ -1104,6 +1156,12 @@ export async function updateUserAdminFields({
   }
 
   const nextUpdatedAt = new Date().toISOString();
+  const nextRole = role ?? currentUser.role;
+  const nextIsModerator = resolveModeratorFlag({
+    currentIsModerator: currentUser.isModerator,
+    isModerator,
+    role: nextRole,
+  });
 
   if (isPostgresAuthEnabled()) {
     await execPg(
@@ -1117,9 +1175,9 @@ export async function updateUserAdminFields({
         WHERE id = $5
       `,
       [
-        role ?? currentUser.role,
+        nextRole,
         specialistStatus ?? currentUser.specialistStatus,
-        isModerator === undefined ? currentUser.isModerator : isModerator,
+        nextIsModerator,
         nextUpdatedAt,
         userId,
       ],
@@ -1139,9 +1197,9 @@ export async function updateUserAdminFields({
       WHERE id = ?
     `)
     .run(
-      role ?? currentUser.role,
+      nextRole,
       specialistStatus ?? currentUser.specialistStatus,
-      isModerator === undefined ? (currentUser.isModerator ? 1 : 0) : isModerator ? 1 : 0,
+      nextIsModerator ? 1 : 0,
       nextUpdatedAt,
       userId,
     );
@@ -1157,6 +1215,7 @@ export async function updateUserAdminManagedFields({
   displayName,
   firstName,
   isBanned,
+  isModerator,
   lastName,
   nickname,
   onboardingStep,
@@ -1183,6 +1242,7 @@ export async function updateUserAdminManagedFields({
   displayName?: string;
   firstName?: string | null;
   isBanned?: boolean;
+  isModerator?: boolean;
   lastName?: string | null;
   nickname?: string | null;
   onboardingStep?: OnboardingStep;
@@ -1212,6 +1272,12 @@ export async function updateUserAdminManagedFields({
   const nextEducation = education ?? currentUser.education;
   const nextSpecialties = specialties ?? currentUser.specialties;
   const nextWorkTopics = workTopics ?? currentUser.workTopics;
+  const nextRole = role ?? currentUser.role;
+  const nextIsModerator = resolveModeratorFlag({
+    currentIsModerator: currentUser.isModerator,
+    isModerator,
+    role: nextRole,
+  });
 
   if (isPostgresAuthEnabled()) {
     await execPg(
@@ -1239,11 +1305,12 @@ export async function updateUserAdminManagedFields({
           specialist_whatsapp_url = $19,
           role = $20,
           specialist_status = $21,
-          is_banned = $22,
-          ban_reason = $23,
-          onboarding_step = $24,
-          updated_at = $25
-        WHERE id = $26
+          is_moderator = $22,
+          is_banned = $23,
+          ban_reason = $24,
+          onboarding_step = $25,
+          updated_at = $26
+        WHERE id = $27
       `,
       [
         displayName ?? currentUser.displayName,
@@ -1265,8 +1332,9 @@ export async function updateUserAdminManagedFields({
         specialistTelegramUrl === undefined ? currentUser.specialistTelegramUrl : specialistTelegramUrl,
         specialistMaxUrl === undefined ? currentUser.specialistMaxUrl : specialistMaxUrl,
         specialistWhatsappUrl === undefined ? currentUser.specialistWhatsappUrl : specialistWhatsappUrl,
-        role ?? currentUser.role,
+        nextRole,
         specialistStatus ?? currentUser.specialistStatus,
+        nextIsModerator,
         isBanned === undefined ? currentUser.isBanned : isBanned,
         banReason === undefined ? currentUser.banReason : banReason,
         onboardingStep ?? currentUser.onboardingStep,
@@ -1303,6 +1371,7 @@ export async function updateUserAdminManagedFields({
         specialist_whatsapp_url = ?,
         role = ?,
         specialist_status = ?,
+        is_moderator = ?,
         is_banned = ?,
         ban_reason = ?,
         onboarding_step = ?,
@@ -1329,8 +1398,9 @@ export async function updateUserAdminManagedFields({
       specialistTelegramUrl === undefined ? currentUser.specialistTelegramUrl : specialistTelegramUrl,
       specialistMaxUrl === undefined ? currentUser.specialistMaxUrl : specialistMaxUrl,
       specialistWhatsappUrl === undefined ? currentUser.specialistWhatsappUrl : specialistWhatsappUrl,
-      role ?? currentUser.role,
+      nextRole,
       specialistStatus ?? currentUser.specialistStatus,
+      nextIsModerator ? 1 : 0,
       isBanned === undefined ? (currentUser.isBanned ? 1 : 0) : isBanned ? 1 : 0,
       banReason === undefined ? currentUser.banReason : banReason,
       onboardingStep ?? currentUser.onboardingStep,

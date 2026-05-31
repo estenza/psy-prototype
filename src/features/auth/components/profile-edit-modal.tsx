@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { TextareaField, TextInputField } from "@/components/ui/field-control";
-import { buildGeneratedAvatarUrl } from "@/lib/dicebear-avatar";
 import {
   buildCroppedImageDataUrl,
   DEFAULT_IMAGE_CROP_VALUE,
@@ -61,10 +60,10 @@ export function ProfileEditModal({
   showProfileCover,
 }: ProfileEditModalProps) {
   const router = useRouter();
-  const generatedAvatarUrl = buildGeneratedAvatarUrl(avatarSeed);
+  void avatarSeed;
   const [avatarCrop, setAvatarCrop] = useState<ImageCropValue>(DEFAULT_IMAGE_CROP_VALUE);
   const [avatarSourceImage, setAvatarSourceImage] = useState<string | null>(
-    avatarSourceUrl ?? avatarUrl ?? generatedAvatarUrl,
+    avatarSourceUrl ?? avatarUrl,
   );
   const [avatarWasChanged, setAvatarWasChanged] = useState(false);
   const [coverCrop, setCoverCrop] = useState<ImageCropValue>(DEFAULT_IMAGE_CROP_VALUE);
@@ -83,7 +82,7 @@ export function ProfileEditModal({
     setCoverCrop(DEFAULT_IMAGE_CROP_VALUE);
     setCoverSourceImage(profileCoverUrl);
     setAvatarCrop(DEFAULT_IMAGE_CROP_VALUE);
-    setAvatarSourceImage(avatarSourceUrl ?? avatarUrl ?? generatedAvatarUrl);
+    setAvatarSourceImage(avatarSourceUrl ?? avatarUrl);
     setAvatarWasChanged(false);
     setDescription(profileDescription ?? "");
     setFieldErrors({});
@@ -93,7 +92,6 @@ export function ProfileEditModal({
     avatarSourceUrl,
     avatarUrl,
     displayName,
-    generatedAvatarUrl,
     isOpen,
     profileCoverUrl,
     profileDescription,
@@ -303,7 +301,7 @@ export function ProfileEditModal({
               />
 
               {formError ? (
-                <p className="text-[14px] leading-5 text-[var(--danger)]">{formError}</p>
+                <p className="type-caption text-[var(--danger)]">{formError}</p>
               ) : null}
             </div>
 

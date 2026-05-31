@@ -99,9 +99,7 @@ export function getInitials(value: string) {
 }
 
 export function normalizeCommentHandle(username: string | null | undefined, name: string) {
-  if (username && username.trim()) {
-    return username.startsWith("@") ? username : `@${username}`;
-  }
+  void username;
 
   return name;
 }

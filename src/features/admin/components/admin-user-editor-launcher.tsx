@@ -17,6 +17,7 @@ export function AdminUserEditorLauncher({
     <>
       <Button
         variant="primary"
+        size="sm"
         className="!min-w-[132px] !cursor-pointer !justify-center"
         onClick={() => setIsOpen(true)}
       >

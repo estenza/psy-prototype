@@ -16,6 +16,7 @@ const ADMIN_MENU_COLUMN_MIN_WIDTH = 200;
 const ADMIN_MENU_COLUMN_STORAGE_KEY = "vnutri:admin-menu-column-width";
 
 const ADMIN_SECTION_TITLES: Record<string, string> = {
+  "/admin/applications": "Заявки",
   "/admin/comments": "Комментарии",
   "/admin/posts": "Посты",
   "/admin/reports": "Репорты",
@@ -51,9 +52,7 @@ export function AdminConsoleShell({
     initialPointerX: number;
     initialWidth: number;
   } | null>(null);
-  const profileNickname = currentUser.nickname
-    ? `@${currentUser.nickname}`
-    : currentUser.email;
+  const profileName = currentUser.displayName || currentUser.email;
   const sectionTitle = ADMIN_SECTION_TITLES[selectedHref] ?? "";
 
   useEffect(() => {
@@ -107,7 +106,7 @@ export function AdminConsoleShell({
   return (
     <div
       ref={shellRef}
-      className="surface-primary text-label-primary grid min-h-dvh overflow-x-auto"
+      className="surface-primary text-label-primary grid min-h-dvh overflow-x-hidden"
       style={{
         "--admin-menu-column-width": `${ADMIN_MENU_COLUMN_DEFAULT_WIDTH}px`,
         gridTemplateColumns: "var(--admin-menu-column-width) minmax(0, 1fr)",
@@ -131,12 +130,12 @@ export function AdminConsoleShell({
         <div className="mt-auto flex min-w-0 items-center gap-3 pt-6">
           <UserAvatar
             avatarUrl={currentUser.avatarUrl}
-            avatarSeed={currentUser.nickname || currentUser.email}
+            avatarSeed={currentUser.id}
             name={currentUser.displayName}
             size="menu"
           />
           <div className="min-w-0 flex-1 truncate text-[14px] font-medium text-[var(--label-primary)]">
-            {profileNickname}
+            {profileName}
           </div>
           <AdminSignOutButton />
         </div>
@@ -151,15 +150,10 @@ export function AdminConsoleShell({
         />
       </aside>
 
-      <div
-        className="surface-elevated min-w-0"
-        style={{
-          minWidth: "max(calc(100vw - var(--admin-menu-column-width)), 1400px)",
-        }}
-      >
+      <div className="surface-elevated min-w-0">
         <main
           className={cn(
-            "mx-auto max-w-[1400px] px-6 pb-10 pt-10",
+            "w-full max-w-full px-6 pb-10 pt-10",
             contentClassName,
           )}
         >

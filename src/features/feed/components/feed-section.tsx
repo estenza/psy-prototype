@@ -107,7 +107,7 @@ export function FeedSection({ initialPageInfo, initialPosts }: FeedSectionProps)
                 <Link
                   href="/create-topic?returnTo=%2F"
                   className={buttonClassName({
-                    className: "type-body-md-medium h-11 px-6",
+                    className: "type-caption-medium h-11 px-6",
                     variant: "primary",
                   })}
                 >
@@ -126,7 +126,7 @@ export function FeedSection({ initialPageInfo, initialPosts }: FeedSectionProps)
                 disabled={isLoadingMore}
                 isLoading={isLoadingMore}
                 onClick={loadMorePosts}
-                className="type-body-md-medium px-6 disabled:cursor-wait disabled:opacity-70"
+                className="type-caption-medium px-6 disabled:cursor-wait disabled:opacity-70"
               >
                 Показать еще
               </Button>

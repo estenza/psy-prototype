@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { MouseEvent } from "react";
 import { useState } from "react";
-import { buttonClassName } from "@/components/ui/button-styles";
 import { ChevronDownIcon } from "@/components/ui/icons";
 import type { AdminReportsUncheckedCounts } from "@/features/reports/types";
 
@@ -16,6 +15,10 @@ const ADMIN_MENU_ITEMS = [
   {
     href: "/admin/specialists",
     label: "Специалисты",
+  },
+  {
+    href: "/admin/applications",
+    label: "Заявки",
   },
   {
     href: "/admin/posts",
@@ -43,6 +46,27 @@ type AdminConsoleNavProps = {
   selectedHref: string;
   uncheckedReportsCounts?: AdminReportsUncheckedCounts;
 };
+
+function adminMenuItemClassName({
+  className = "",
+  isActive,
+  size = "primary",
+}: {
+  className?: string;
+  isActive: boolean;
+  size?: "primary" | "secondary";
+}) {
+  return [
+    "button button--quaternary app-menu-item flex w-full appearance-none items-center border-0 bg-transparent no-underline outline-none",
+    size === "primary"
+      ? "h-[52px] min-h-[52px] rounded-[16px] px-4 type-body"
+      : "h-9 min-h-9 rounded-[14px] px-4 type-caption",
+    isActive
+      ? "app-menu-item--active font-semibold"
+      : "app-menu-item--inactive font-normal",
+    className,
+  ].filter(Boolean).join(" ");
+}
 
 export function AdminConsoleNav({
   selectedHref,
@@ -91,7 +115,7 @@ export function AdminConsoleNav({
   }
 
   return (
-    <nav aria-label="Админская навигация" className="flex flex-col items-stretch gap-1">
+    <nav aria-label="Админская навигация" className="flex flex-col items-stretch">
       {ADMIN_MENU_ITEMS.map((item) => {
         const isActive = isItemActive(item.href);
 
@@ -101,14 +125,9 @@ export function AdminConsoleNav({
             href={item.href}
             aria-current={isActive ? "page" : undefined}
             onClick={(event) => handleItemClick(event, item.href)}
-            className={buttonClassName({
-              className: `app-menu-item w-full justify-start rounded-[16px] ${
-                isActive
-                  ? "app-menu-item--active font-semibold"
-                  : "app-menu-item--inactive font-normal"
-              }`,
-              size: "lg",
-              variant: "quaternary",
+            className={adminMenuItemClassName({
+              className: "justify-start",
+              isActive,
             })}
           >
             <span className="min-w-0 truncate">{item.label}</span>
@@ -127,14 +146,9 @@ export function AdminConsoleNav({
               : "Репорты"
           }
           onClick={() => setIsReportsMenuOpen((currentValue) => !currentValue)}
-          className={buttonClassName({
-            className: `app-menu-item w-full justify-start gap-2 rounded-[16px] ${
-              isReportsActive
-                ? "app-menu-item--active font-semibold"
-                : "app-menu-item--inactive font-normal"
-            }`,
-            size: "lg",
-            variant: "quaternary",
+          className={adminMenuItemClassName({
+            className: "justify-start gap-2",
+            isActive: isReportsActive,
           })}
         >
           <span className="min-w-0 truncate">Репорты</span>
@@ -158,7 +172,7 @@ export function AdminConsoleNav({
         {isReportsMenuOpen ? (
           <div
             id="admin-reports-submenu"
-            className="mt-1 flex flex-col gap-1 pl-3"
+            className="flex flex-col pl-3"
           >
             {REPORTS_SUBMENU_ITEMS.map((item) => {
               const isSubmenuItemActive =
@@ -175,14 +189,10 @@ export function AdminConsoleNav({
                       ? `${item.label}, ${uncheckedCount} непроверенных`
                       : undefined
                   }
-                  className={buttonClassName({
-                    className: `app-menu-item w-full justify-start rounded-[14px] ${
-                      isSubmenuItemActive
-                        ? "app-menu-item--active font-semibold"
-                        : "app-menu-item--inactive font-normal"
-                    }`,
-                    size: "sm",
-                    variant: "quaternary",
+                  className={adminMenuItemClassName({
+                    className: "justify-start",
+                    isActive: isSubmenuItemActive,
+                    size: "secondary",
                   })}
                 >
                   <span className="min-w-0 truncate">{item.label}</span>

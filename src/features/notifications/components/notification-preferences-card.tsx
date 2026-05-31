@@ -9,7 +9,10 @@ import type {
 } from "@/features/auth/types";
 
 type NotificationPreferencesCardProps = {
+  className?: string;
+  embedded?: boolean;
   initialPreferences: NotificationPreferences;
+  title?: string;
 };
 
 const NOTIFICATION_PREFERENCE_ITEMS: Array<{
@@ -66,7 +69,10 @@ async function updatePreference(nextPreferences: Partial<NotificationPreferences
 }
 
 export function NotificationPreferencesCard({
+  className = "",
+  embedded = false,
   initialPreferences,
+  title,
 }: NotificationPreferencesCardProps) {
   const [preferences, setPreferences] = useState(initialPreferences);
   const [pendingKey, setPendingKey] = useState<NotificationPreferenceKey | null>(null);
@@ -100,7 +106,15 @@ export function NotificationPreferencesCard({
   }
 
   return (
-    <section className="surface-elevated overflow-hidden rounded-[28px]">
+    <section className={`${embedded ? "overflow-hidden" : "surface-elevated overflow-hidden rounded-[28px]"} ${className}`.trim()}>
+      {title ? (
+        <header className="px-6 pt-6">
+          <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
+            {title}
+          </h4>
+        </header>
+      ) : null}
+
       <div className="divide-y divide-[var(--separator)]">
         {NOTIFICATION_PREFERENCE_ITEMS.map((item) => (
           <div
@@ -108,10 +122,10 @@ export function NotificationPreferencesCard({
             className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left"
           >
             <span className="min-w-0">
-              <span className="block text-[16px] font-medium text-[var(--label-primary)]">
+              <span className="type-body-medium block text-[var(--label-primary)]">
                 {item.title}
               </span>
-              <span className="mt-1 block text-[14px] leading-5 text-[var(--label-tertiary)]">
+              <span className="mt-1 block type-caption text-[var(--label-tertiary)]">
                 {item.description}
               </span>
             </span>

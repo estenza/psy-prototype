@@ -2,8 +2,8 @@
 
 import { Avatar } from "@heroui/react";
 import { useState } from "react";
-import { buildGeneratedAvatarUrl } from "@/lib/dicebear-avatar";
 import { getUserAvatarTone } from "@/lib/avatar-tone";
+import { GeneratedUserAvatar } from "@/features/auth/components/generated-user-avatar";
 
 type UserAvatarProps = {
   avatarUrl: string | null;
@@ -17,16 +17,16 @@ type UserAvatarProps = {
 };
 
 const avatarSizeClasses = {
-  header: "type-avatar-header h-9 w-9 shrink-0 rounded-full",
+  header: "type-caption-small h-9 w-9 shrink-0 rounded-full font-semibold",
   "follow-list": "h-12 w-12 shrink-0 rounded-full text-[16px]",
-  lg: "type-avatar-lg h-20 w-20 shrink-0 rounded-full",
-  md: "type-avatar-md h-11 w-11 shrink-0 rounded-full",
-  menu: "type-avatar-header h-8 w-8 shrink-0 rounded-full",
+  lg: "type-h1 h-20 w-20 shrink-0 rounded-full font-bold leading-none",
+  md: "type-caption h-11 w-11 shrink-0 rounded-full font-semibold",
+  menu: "type-caption-small h-8 w-8 shrink-0 rounded-full font-semibold",
   popover: "h-14 w-14 shrink-0 rounded-full text-[16px]",
   "profile-xl": "h-28 w-28 shrink-0 rounded-full text-[28px] min-[480px]:h-[136px] min-[480px]:w-[136px] min-[480px]:text-[34px]",
-  sm: "type-avatar-sm h-10 w-10 shrink-0 rounded-full lg:h-11 lg:w-11 lg:text-sm",
-  "comment-md": "type-avatar-comment-md h-9 w-9 shrink-0 rounded-full",
-  "comment-sm": "type-avatar-comment-sm h-6 w-6 shrink-0 rounded-full",
+  sm: "type-caption h-10 w-10 shrink-0 rounded-full font-semibold lg:h-11 lg:w-11 lg:text-sm",
+  "comment-md": "type-caption-small h-9 w-9 shrink-0 rounded-full font-bold",
+  "comment-sm": "type-caption-small h-6 w-6 shrink-0 rounded-full font-semibold",
 };
 
 const statusDotClasses = {
@@ -52,6 +52,10 @@ export function getUserInitials(name: string) {
   return parts.map((part) => part[0]?.toUpperCase() ?? "").join("");
 }
 
+function isLegacyGeneratedAvatarUrl(url: string) {
+  return url.includes("api.dicebear.com");
+}
+
 export function UserAvatar({
   avatarUrl,
   avatarSeed,
@@ -66,17 +70,19 @@ export function UserAvatar({
   const avatarClassName = avatarSizeClasses[size];
   const statusDotClassName = statusDotClasses[size];
   const initials = fallbackText?.trim() || getUserInitials(name);
-  const uploadedAvatarUrl = avatarUrl?.trim() || null;
-  const generatedAvatarUrl = useGeneratedFallback
-    ? buildGeneratedAvatarUrl(avatarSeed?.trim() || name)
+  const normalizedAvatarUrl = avatarUrl?.trim() || null;
+  const uploadedAvatarUrl = normalizedAvatarUrl && !isLegacyGeneratedAvatarUrl(normalizedAvatarUrl)
+    ? normalizedAvatarUrl
     : null;
-  const resolvedAvatarUrl =
-    uploadedAvatarUrl && uploadedAvatarUrl !== failedAvatarUrl
-      ? uploadedAvatarUrl
-      : (generatedAvatarUrl !== failedAvatarUrl ? generatedAvatarUrl : null);
-  const shouldShowImage = Boolean(resolvedAvatarUrl);
-  const fallbackClassName = shouldShowImage
-    ? "bg-[var(--surface-secondary)] text-transparent"
+  const resolvedAvatarUrl = uploadedAvatarUrl && uploadedAvatarUrl !== failedAvatarUrl
+    ? uploadedAvatarUrl
+    : null;
+  const shouldShowUploadedImage = Boolean(resolvedAvatarUrl);
+  const shouldShowGeneratedAvatar = useGeneratedFallback && !shouldShowUploadedImage;
+  const fallbackClassName = shouldShowUploadedImage || shouldShowGeneratedAvatar
+    ? shouldShowGeneratedAvatar
+      ? "relative h-full w-full overflow-hidden bg-transparent text-transparent"
+      : "bg-[var(--surface-secondary)] text-transparent"
     : `${getUserAvatarTone(name)} inline-flex items-center justify-center`;
 
   return (
@@ -84,7 +90,7 @@ export function UserAvatar({
       <Avatar.Root
         className={`${avatarClassName} relative overflow-hidden ${outerBorderClassName ?? ""}`.trim()}
       >
-        {shouldShowImage ? (
+        {shouldShowUploadedImage ? (
           <Avatar.Image
             src={resolvedAvatarUrl ?? undefined}
             alt={name}
@@ -95,12 +101,10 @@ export function UserAvatar({
           />
         ) : null}
         <Avatar.Fallback className={fallbackClassName}>
-          {shouldShowImage ? null : initials}
+          {shouldShowGeneratedAvatar ? (
+            <GeneratedUserAvatar name={name} seed={avatarSeed?.trim() || name} />
+          ) : shouldShowUploadedImage ? null : initials}
         </Avatar.Fallback>
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--separator-primary)_72%,transparent)]"
-        />
       </Avatar.Root>
 
       {showStatusDot ? (

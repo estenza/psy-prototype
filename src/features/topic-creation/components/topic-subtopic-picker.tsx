@@ -17,7 +17,7 @@ const useIsomorphicLayoutEffect =
   typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function getChipClassName(isSelected: boolean) {
-  return `inline-flex min-h-8 max-w-full min-w-0 items-center rounded-full px-3.5 py-1.5 text-left text-[14px] leading-5 font-normal whitespace-nowrap transition-[color,background-color] duration-200 ease-out ${
+  return `inline-flex min-h-8 max-w-full min-w-0 items-center rounded-full px-3.5 py-1.5 text-left type-caption font-normal whitespace-nowrap transition-[color,background-color] duration-200 ease-out ${
     isSelected
       ? "bg-[color-mix(in_oklab,var(--accent-primary)_12%,transparent)] !text-[var(--accent-primary)] opacity-100 hover:bg-[color-mix(in_oklab,var(--accent-primary)_16%,transparent)] hover:!text-[var(--accent-primary)]"
       : "bg-[color-mix(in_oklab,var(--foreground)_5%,transparent)] text-[var(--label-secondary)] hover:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)]"

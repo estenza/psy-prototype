@@ -35,6 +35,15 @@ workflows.
 Production also expects runtime values to come from GitHub Environment secrets
 instead of `.env.local` inside the Docker image.
 
+Optional runtime feature secrets do not fail the workflows when absent. The
+workflows print warnings for missing OTP delivery, Hyvor API, and domain-event
+worker secrets, then continue deploy.
+
+The workflows pass an explicit `revision-env` on each deploy. Treat GitHub
+Environments as the source of truth: if a runtime value exists only on the
+current Yandex revision and is missing from GitHub, the next deploy can clear
+that value.
+
 The secret name is the same in both environments on purpose. GitHub keeps them
 separate because they are stored per environment, not at repo level.
 
@@ -56,6 +65,7 @@ GitHub path:
 6. Add a secret named `YC_SA_JSON_CREDENTIALS`
 7. Add a secret named `AUTH_DATABASE_URL`
 8. Add optional staging runtime secrets as needed:
+   - `DOMAIN_EVENTS_WORKER_SECRET`
    - `HYVOR_TALK_DATA_API_KEY`
    - `HYVOR_TALK_CONSOLE_API_KEY`
    - `AUTH_EMAIL_FROM`
@@ -65,6 +75,8 @@ GitHub path:
    - `AUTH_SMTP_USERNAME`
    - `AUTH_SMTP_PASSWORD`
    - `AUTH_SMTP_HELO_HOST`
+   - `TELEGRAM_BOT_TOKEN`
+   - `TELEGRAM_CHAT_ID`
    - `ADMIN_APP_HOST` (or `ADMIN_APP_URL`)
    - `ADMIN_ALLOWED_EMAILS`
    - `ADMIN_ACCESS_KEY` (only when you are ready to enforce key)
@@ -72,7 +84,8 @@ GitHub path:
 10. Open `Secrets and variables` -> `Actions`
 11. Add a secret named `YC_SA_JSON_CREDENTIALS`
 12. Add a secret named `AUTH_DATABASE_URL`
-13. Add runtime secrets needed by production:
+13. Add production runtime secrets as needed:
+    - `DOMAIN_EVENTS_WORKER_SECRET`
     - `HYVOR_TALK_DATA_API_KEY`
     - `HYVOR_TALK_CONSOLE_API_KEY`
     - `AUTH_EMAIL_FROM`
@@ -82,9 +95,14 @@ GitHub path:
     - `AUTH_SMTP_USERNAME`
     - `AUTH_SMTP_PASSWORD`
     - `AUTH_SMTP_HELO_HOST`
+    - `TELEGRAM_BOT_TOKEN`
+    - `TELEGRAM_CHAT_ID`
     - `ADMIN_APP_HOST` (or `ADMIN_APP_URL`)
     - `ADMIN_ALLOWED_EMAILS`
     - `ADMIN_ACCESS_KEY` (enable only after staging verification)
+
+The VM migration track is cancelled. Do not add VM-only deploy keys, VM-local
+database secrets, or DNS cutover steps to the active GitHub Actions flow.
 
 ## Safe `ADMIN_ACCESS_KEY` Rollout Order
 
@@ -119,6 +137,8 @@ For production auth storage:
 - `AUTH_DATABASE_URL` should be the full PostgreSQL connection string
 - the workflow passes `AUTH_DATABASE_SSL=false` for the first private-network rollout
 - the container revision is attached to network `enpgiiep4cceg1u2j18d`
+- the workflow passes `GIT_COMMIT=${{ github.sha }}` so `/api/health` can
+  report the deployed revision
 
 Yandex Cloud documentation says private PostgreSQL hosts can be reached from a
 Serverless Container in the same cloud network without SSL:
@@ -130,13 +150,16 @@ Serverless Container in the same cloud network without SSL:
 2. Add environment secrets `YC_SA_JSON_CREDENTIALS` and `AUTH_DATABASE_URL` to `staging`
 3. Create GitHub Environment `production`
 4. Add environment secrets `YC_SA_JSON_CREDENTIALS` and `AUTH_DATABASE_URL` to `production`
-5. Add Hyvor runtime secrets to `production`
-6. Add SMTP runtime secrets to `production` if password reset emails must work on live
-7. Optionally restrict deployment branches in GitHub Environments:
+5. Add at least one OTP delivery channel to `production` if auth codes must work:
+   SMTP (`AUTH_EMAIL_FROM` + `AUTH_SMTP_HOST`) or Telegram
+   (`TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`)
+6. Add Hyvor runtime secrets to `production` if Hyvor-backed comment operations are enabled
+7. Add `DOMAIN_EVENTS_WORKER_SECRET` if notification/domain-event processing is enabled
+8. Optionally restrict deployment branches in GitHub Environments:
    - `staging` environment -> `develop`
    - `production` environment -> `main`
-8. Protect `main` from direct pushes
-9. Optionally protect `develop` as well
+9. Protect `main` from direct pushes
+10. Optionally protect `develop` as well
 
 ## Expected Result After Setup
 
@@ -145,7 +168,8 @@ Serverless Container in the same cloud network without SSL:
 
 If the secret is missing, the workflows fail fast at:
 
-- `Validate deploy configuration`
+- `Validate Yandex auth secret`
+- `Validate auth database secret`
 
 That is the current expected failure mode until the environment secrets are
 added.
@@ -159,25 +183,32 @@ For staging:
 3. Push a commit to `develop`
 4. Open the `Deploy Staging` run in GitHub Actions
 5. Confirm these steps pass:
-   - `Validate deploy configuration`
+   - `Validate Yandex auth secret`
+   - `Validate auth database secret`
+   - `Validate admin rollout secrets`
+   - `Check optional runtime feature secrets`
    - `Authenticate Docker to Yandex Container Registry`
    - `Build and push linux/amd64 staging image`
    - `Deploy new staging Serverless Container revision`
-   - `Smoke check staging URL`
+   - `Smoke check staging health`
 
 For production:
 
 1. Add `YC_SA_JSON_CREDENTIALS` to GitHub `Settings -> Environments -> production -> Secrets and variables -> Actions`
 2. Add `AUTH_DATABASE_URL` to the same Environment
-3. Add Hyvor runtime secrets there too before the first image without `.env.local`
+3. Add required runtime feature secrets for production behavior: OTP delivery,
+   Hyvor, and domain-event worker where enabled
 4. Push or merge a commit to `main`
 5. Open the `Deploy Production` run in GitHub Actions
 6. Confirm these steps pass:
-   - `Validate deploy configuration`
+   - `Validate Yandex auth secret`
+   - `Validate auth database secret`
+   - `Validate admin rollout secrets`
+   - `Check optional runtime feature secrets`
    - `Authenticate Docker to Yandex Container Registry`
    - `Build and push linux/amd64 image`
    - `Deploy new Serverless Container revision`
-   - `Smoke check production URLs`
+   - `Smoke check production health`
 
 ## Legacy `staging` Branch
 

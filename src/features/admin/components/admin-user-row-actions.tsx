@@ -24,9 +24,9 @@ export function AdminUserRowActions({ user }: AdminUserRowActionsProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
   const pendingActionTimeoutsRef = useRef<Map<string, number>>(new Map());
-  const accountName = user.nickname
-    ? `@${user.nickname}`
-    : [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.displayName || user.email;
+  const accountName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim()
+    || user.displayName
+    || user.email;
 
   useEffect(() => {
     const pendingActionTimeouts = pendingActionTimeoutsRef.current;

@@ -63,12 +63,49 @@ function formatBirthDateDisplayValue(value: string | null) {
 }
 
 function formatBirthDateInputValue(value: string) {
-  const digits = value.replace(/\D/g, "").slice(0, 8);
-  const day = digits.slice(0, 2);
-  const month = digits.slice(2, 4);
-  const year = digits.slice(4, 8);
+  let digitCount = 0;
+  let hasDaySeparator = false;
+  let hasMonthSeparator = false;
+  let nextValue = "";
 
-  return [day, month, year].filter(Boolean).join(".");
+  for (const character of value) {
+    if (/\d/.test(character)) {
+      if (digitCount >= 8) {
+        continue;
+      }
+
+      if (digitCount === 2 && !hasDaySeparator) {
+        nextValue += ".";
+        hasDaySeparator = true;
+      }
+
+      if (digitCount === 4 && !hasMonthSeparator) {
+        nextValue += ".";
+        hasMonthSeparator = true;
+      }
+
+      nextValue += character;
+      digitCount += 1;
+      continue;
+    }
+
+    if (character !== ".") {
+      continue;
+    }
+
+    if (digitCount === 2 && !hasDaySeparator) {
+      nextValue += ".";
+      hasDaySeparator = true;
+      continue;
+    }
+
+    if (digitCount === 4 && hasDaySeparator && !hasMonthSeparator) {
+      nextValue += ".";
+      hasMonthSeparator = true;
+    }
+  }
+
+  return nextValue;
 }
 
 function parseBirthDateInputValue(value: string) {
@@ -242,12 +279,9 @@ export function SpecialistApplicationForm() {
     nextDraft.specialistBirthDate = validationResult.birthDate ?? "";
     nextDraft.specialistGender = specialistGender ?? "";
     nextDraft.specialistPhoneNumber = "";
-    nextDraft.contacts.email.value = nextEmail;
     nextDraft.contactVerified = canReuseStoredDraft && storedDraft
       ? storedDraft.contactVerified
       : false;
-
-    persistSpecialistApplicationDraft(nextDraft, "general");
 
     persistSpecialistApplicationDraft(
       nextDraft,
@@ -330,7 +364,7 @@ export function SpecialistApplicationForm() {
             autoCorrect="off"
             disablePasswordManagerHints
             error={fieldErrors.specialistBirthDate}
-            inputMode="numeric"
+            inputMode="decimal"
             label="Дата рождения"
             maxLength={10}
             onBlur={() => {
@@ -371,13 +405,13 @@ export function SpecialistApplicationForm() {
         </div>
 
         {formError ? (
-          <p className="text-[14px] leading-5 text-[var(--danger)]">
+          <p className="type-caption text-[var(--danger)]">
             {formError}
           </p>
         ) : null}
 
         {submittedMessage ? (
-          <p className="rounded-[16px] bg-[var(--fill-secondary)] px-4 py-3 text-[14px] leading-5 text-[var(--label-secondary)]">
+          <p className="rounded-[16px] bg-[var(--fill-secondary)] px-4 py-3 type-caption text-[var(--label-secondary)]">
             {submittedMessage}
           </p>
         ) : null}
@@ -395,7 +429,7 @@ export function SpecialistApplicationForm() {
           </Button>
         </div>
 
-        <p className="w-full text-[14px] leading-5 text-[var(--label-quaternary)]">
+        <p className="w-full type-caption text-[var(--label-quaternary)]">
           Нажимая «Далее», вы принимаете{" "}
           <a
             href="#"

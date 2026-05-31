@@ -5,7 +5,7 @@ import { buttonClassName } from "@/components/ui/button-styles";
 import { BookmarkIcon, ChatIcon, VerifiedSpecialistIcon } from "@/components/ui/icons";
 import { HoverTooltip } from "@/components/ui/hover-tooltip";
 import { UserAvatarAction } from "@/components/ui/user-avatar-action";
-import { buildPublicProfilePathFromHandle } from "@/features/auth/lib/profile";
+import { buildPublicProfilePath } from "@/features/auth/lib/profile";
 import { PostContextBadges } from "@/features/feed/components/post-context-badges";
 import type { Post } from "@/features/feed/types";
 
@@ -20,6 +20,13 @@ export function ForumPostItem({
 }: ForumPostItemProps) {
   const isVerifiedSpecialist = post.author.role === "specialist"
     && post.author.specialistStatus === "verified";
+  const authorProfileHref = post.author.id
+    ? buildPublicProfilePath({
+        displayName: post.author.name,
+        id: post.author.id,
+      })
+    : null;
+  const avatarSeed = post.author.id ?? post.author.name;
 
   return (
     <div className="pointer-events-none flex items-center gap-4">
@@ -33,23 +40,23 @@ export function ForumPostItem({
         <h3 className="type-h3 overflow-hidden text-ellipsis whitespace-nowrap font-semibold text-label-primary">
           {post.content.title}
         </h3>
-        <div className="type-body-md text-label-secondary mt-1.5 flex items-center gap-2">
+        <div className="type-caption text-label-secondary mt-1.5 flex items-center gap-2">
           <span>Автор:</span>
           <span className="inline-flex items-center gap-2">
             <UserAvatarAction
               avatarUrl={post.author.avatarUrl ?? null}
-              avatarSeed={post.author.handle}
+              avatarSeed={avatarSeed}
               fallbackText={post.author.name.charAt(0).toUpperCase()}
-              href={buildPublicProfilePathFromHandle(post.author.handle)}
+              href={authorProfileHref}
               name={post.author.name}
               profileCard={{
-                avatarSeed: post.author.handle,
+                avatarSeed,
                 avatarUrl: post.author.avatarUrl ?? null,
                 fallbackText: post.author.name.charAt(0).toUpperCase(),
-                handle: post.author.handle,
+                handle: post.author.name,
                 id: post.author.id ?? null,
                 name: post.author.name,
-                profileHref: buildPublicProfilePathFromHandle(post.author.handle),
+                profileHref: authorProfileHref,
                 role: post.author.role,
                 specialistStatus: post.author.specialistStatus,
               }}
@@ -64,7 +71,7 @@ export function ForumPostItem({
       </div>
 
       <div className="w-[96px] shrink-0 text-right min-[480px]:w-[112px]">
-        <div className="type-subtitle text-label-secondary">
+        <div className="type-body-medium text-label-secondary">
           {post.activity.lastCommentAtLabel}
         </div>
         <div className="text-label-secondary mt-0.5 hidden text-sm leading-4 min-[480px]:block">
@@ -72,7 +79,7 @@ export function ForumPostItem({
         </div>
       </div>
 
-      <div className="type-subtitle text-label-secondary inline-flex shrink-0 items-center gap-2">
+      <div className="type-body-medium text-label-secondary inline-flex shrink-0 items-center gap-2">
         <ChatIcon />
         <span>{post.stats.comments}</span>
       </div>

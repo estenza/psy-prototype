@@ -64,7 +64,7 @@ export function PasswordResetRequestForm({
         <h1 className="type-h1 font-bold text-label-primary">
           Восстановление пароля
         </h1>
-        <p className="type-body-relaxed text-[var(--label-secondary)]">
+        <p className="type-caption text-[var(--label-secondary)]">
           Введите email, который использовали для входа. Если такой аккаунт
           существует, мы отправим письмо со ссылкой для сброса пароля.
         </p>
@@ -124,7 +124,7 @@ export function PasswordResetRequestForm({
         </Button>
       </form>
 
-      <div className="type-body-relaxed mt-5 text-[var(--label-secondary)]">
+      <div className="type-caption mt-5 text-[var(--label-secondary)]">
         Вспомнили пароль?{" "}
         <Link
           href="/sign-in"

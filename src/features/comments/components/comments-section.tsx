@@ -211,7 +211,7 @@ export function CommentsSection({
         {feedback ? (
           <button
             type="button"
-            className={`type-caption-tight w-fit rounded-full px-3 py-1 ${
+            className={`type-caption-small w-fit rounded-full px-3 py-1 ${
               feedback.kind === "error"
                 ? "bg-[var(--color-danger-soft)] text-[var(--accent-like)]"
                 : "bg-[var(--fill-quaternary)] text-[var(--label-secondary)]"
@@ -272,7 +272,7 @@ export function CommentsSection({
 
         {error && status === "error" ? (
           <div className="border-separator rounded-[20px] border px-4 py-4">
-            <p className="type-body-md-medium text-label-primary">
+            <p className="type-caption-medium text-label-primary">
               Не удалось загрузить комментарии.
             </p>
             <p className="type-caption text-label-secondary mt-1">

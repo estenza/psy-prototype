@@ -41,12 +41,12 @@ export function PostActions({
   const likedActionClassName =
     "bg-[var(--color-danger-soft)] text-[var(--danger)] hover:bg-[var(--color-danger-soft-hover)] data-[hovered=true]:bg-[var(--color-danger-soft-hover)] active:bg-[var(--color-danger-soft-hover)] data-[pressed=true]:bg-[var(--color-danger-soft-hover)] active:text-[var(--danger)] data-[pressed=true]:text-[var(--danger)]";
   const tertiaryAccentActionClassName = buttonClassName({
-    className: "post-action-button type-body-md inline-flex font-medium",
+    className: "post-action-button type-caption inline-flex font-medium",
     size: "s",
     variant: "tertiary-accent",
   });
   const tertiaryAccentIconOnlyActionClassName = buttonClassName({
-    className: "post-action-button type-body-md inline-flex font-medium",
+    className: "post-action-button type-caption inline-flex font-medium",
     isIconOnly: true,
     size: "s",
     variant: "tertiary-accent",
@@ -201,7 +201,7 @@ export function PostActions({
         <span className="flex h-5 w-5 flex-none items-center justify-center">
           <EyeIcon />
         </span>
-        <span className="type-body-md flex items-center leading-5">
+        <span className="type-caption flex items-center leading-5">
           {post.stats.views}
         </span>
       </div>

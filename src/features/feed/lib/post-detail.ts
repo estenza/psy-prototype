@@ -27,3 +27,11 @@ export function getPostBodyText(post: Post) {
 
   return clampPostBody(storedBody || post.content.excerpt);
 }
+
+export function getPostFullBodyText(post: Post) {
+  const storedBody = post.editorState?.content
+    ? normalizeRichTextContent(post.editorState.content)
+    : "";
+
+  return storedBody || post.content.excerpt;
+}

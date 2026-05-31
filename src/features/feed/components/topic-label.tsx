@@ -7,7 +7,7 @@ type TopicLabelProps = {
 
 export function TopicLabel({ topic }: TopicLabelProps) {
   return (
-    <span className="type-body-md text-label-tertiary inline-flex items-center">
+    <span className="type-caption text-label-tertiary inline-flex items-center">
       {POST_TOPIC_META[topic].label}
     </span>
   );

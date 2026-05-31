@@ -133,7 +133,7 @@ export function AdminOtpSignIn({ redirectPath }: { redirectPath: string }) {
   }
 
   return (
-    <div className="w-full max-w-[400px]">
+    <div className="modal-surface surface-elevated w-full max-w-[400px] p-6">
       {accessError && (
         <div className="mb-4 rounded-xl bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--danger)]">
           {accessError}
@@ -142,8 +142,8 @@ export function AdminOtpSignIn({ redirectPath }: { redirectPath: string }) {
 
       {step === "email" && (
         <div>
-          <h1 className="type-h1 font-bold text-[var(--label-primary)]">Вход в Admin</h1>
-          <p className="type-body-relaxed mt-1 text-[var(--label-tertiary)]">
+          <h1 className="type-h1 font-bold text-[var(--label-primary)]">Вход в админку</h1>
+          <p className="type-caption mt-1 text-[var(--label-tertiary)]">
             Отправим код подтверждения на ваш email
           </p>
           <form className="mt-5 flex flex-col gap-4" onSubmit={handleEmailSubmit}>
@@ -192,7 +192,7 @@ export function AdminOtpSignIn({ redirectPath }: { redirectPath: string }) {
           </button>
 
           <h1 className="type-h1 font-bold text-[var(--label-primary)]">Введите код</h1>
-          <p className="type-body-relaxed mt-1 text-[var(--label-tertiary)]">
+          <p className="type-caption mt-1 text-[var(--label-tertiary)]">
             Отправили на{" "}
             <span className="font-medium text-[var(--label-secondary)]">{email}</span>
           </p>
@@ -238,15 +238,15 @@ export function AdminOtpSignIn({ redirectPath }: { redirectPath: string }) {
           </div>
 
           <div className="mt-5 flex items-center gap-1.5">
-            <span className="type-body-relaxed text-[var(--label-secondary)]">Не получили код?</span>
+            <span className="type-caption text-[var(--label-secondary)]">Не получили код?</span>
             {resendCooldown > 0 ? (
-              <span className="type-body-relaxed text-[var(--label-tertiary)]">
+              <span className="type-caption text-[var(--label-tertiary)]">
                 Повторить через {resendCooldown} с
               </span>
             ) : (
               <button
                 type="button"
-                className="type-body-relaxed font-semibold text-[var(--label-primary)] underline decoration-[var(--underline-primary)] underline-offset-4 disabled:opacity-50"
+                className="type-caption font-semibold text-[var(--label-primary)] underline decoration-[var(--underline-primary)] underline-offset-4 disabled:opacity-50"
                 onClick={handleResend}
                 disabled={isSubmitting}
               >

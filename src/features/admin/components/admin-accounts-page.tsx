@@ -19,14 +19,14 @@ type AdminAccountsPageProps = {
 
 function filterUsersSection(users: AdminListedUser[], role: string) {
   if (role === "moderator") {
-    return users.filter((user) => user.isModerator);
+    return users.filter((user) => user.role === "user" && user.isModerator);
   }
 
   if (role === "user") {
     return users.filter((user) => user.role === "user" && !user.isModerator);
   }
 
-  return users.filter((user) => user.role === "user" || user.isModerator);
+  return users.filter((user) => user.role === "user");
 }
 
 export async function AdminAccountsPage({
@@ -51,7 +51,9 @@ export async function AdminAccountsPage({
   const normalizedFilters = normalizeAdminUsersFilters({
     role: section === "users" ? resolvedSearchParams.role : "specialist",
     specialistStatus:
-      section === "specialists" ? resolvedSearchParams.specialistStatus : "all",
+      section === "specialists"
+        ? resolvedSearchParams.specialistStatus ?? "verified"
+        : "all",
   });
   const [loadedUsers, uncheckedReportsCounts] = await Promise.all([
     getAdminUsers(normalizedFilters),
@@ -65,7 +67,6 @@ export async function AdminAccountsPage({
 
   return (
     <AdminConsoleShell
-      contentClassName="min-w-[1280px]"
       currentUser={currentUser}
       selectedHref={selectedTabHref}
       uncheckedReportsCounts={uncheckedReportsCounts}

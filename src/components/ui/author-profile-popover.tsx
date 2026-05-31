@@ -151,11 +151,10 @@ export function AuthorProfilePopover({
   const viewerIsOwner = Boolean(payload?.viewerIsOwner);
   const profileHref = profileUser?.profilePath ?? user.profileHref ?? null;
   const resolvedAvatarUrl = profileUser?.avatarUrl ?? user.avatarUrl ?? null;
-  const resolvedHandle = profileUser?.handle ?? user.handle;
   const resolvedName = profileUser?.name ?? user.name;
   const resolvedRole = profileUser?.role ?? user.role ?? null;
   const resolvedSpecialistStatus = profileUser?.specialistStatus ?? user.specialistStatus ?? null;
-  const shouldShowHandle = resolvedRole !== "specialist";
+  const avatarSeed = user.avatarSeed ?? user.id ?? resolvedName;
   const resolvedUpdatedAt = profileUser?.updatedAt ?? user.updatedAt ?? null;
   const isVerifiedSpecialist = resolvedRole === "specialist"
     && resolvedSpecialistStatus === "verified";
@@ -406,8 +405,8 @@ export function AuthorProfilePopover({
 
         toast.success(
           nextFollowing
-            ? `Вы подписаны на ${shouldShowHandle ? resolvedHandle : resolvedName}`
-            : `Вы отписались от ${shouldShowHandle ? resolvedHandle : resolvedName}`,
+            ? `Вы подписаны на ${resolvedName}`
+            : `Вы отписались от ${resolvedName}`,
         );
       });
     } catch (error) {
@@ -437,7 +436,7 @@ export function AuthorProfilePopover({
             >
               <UserAvatar
                 avatarUrl={resolvedAvatarUrl}
-                avatarSeed={user.avatarSeed ?? resolvedHandle}
+                avatarSeed={avatarSeed}
                 fallbackText={user.fallbackText}
                 name={resolvedName}
                 size="popover"
@@ -446,7 +445,7 @@ export function AuthorProfilePopover({
           ) : (
             <UserAvatar
               avatarUrl={resolvedAvatarUrl}
-              avatarSeed={user.avatarSeed ?? resolvedHandle}
+              avatarSeed={avatarSeed}
               fallbackText={user.fallbackText}
               name={resolvedName}
               size="popover"
@@ -456,7 +455,7 @@ export function AuthorProfilePopover({
             {profileHref ? (
               <ProfileTextLink
                 href={profileHref}
-                className="author-profile-name-link group text-label-primary inline-flex max-w-full items-center gap-1 text-[16px] leading-5 font-medium"
+                className="author-profile-name-link group type-body-medium text-label-primary inline-flex max-w-full items-center gap-1"
                 onClick={handleProfileLinkClick}
               >
                 <span className="author-profile-name-text min-w-0 truncate pb-px transition-shadow duration-100 ease-out">
@@ -465,18 +464,13 @@ export function AuthorProfilePopover({
                 {isVerifiedSpecialist ? <VerifiedSpecialistIcon /> : null}
               </ProfileTextLink>
             ) : (
-              <div className="text-label-primary inline-flex max-w-full items-center gap-1 text-[16px] leading-5 font-medium">
+              <div className="type-body-medium text-label-primary inline-flex max-w-full items-center gap-1">
                 <span className="min-w-0 truncate">{resolvedName}</span>
                 {isVerifiedSpecialist ? <VerifiedSpecialistIcon /> : null}
               </div>
             )}
-            {shouldShowHandle ? (
-              <div className="text-label-tertiary mt-0.5 truncate text-[14px] leading-5">
-                {resolvedHandle}
-              </div>
-            ) : null}
             {lastSeenLabel ? (
-              <div className="text-label-tertiary mt-0.5 truncate text-[14px] leading-5">
+              <div className="text-label-tertiary mt-0.5 truncate type-caption">
                 {lastSeenLabel}
               </div>
             ) : null}
@@ -485,7 +479,7 @@ export function AuthorProfilePopover({
       </div>
 
       {visibleDescription ? (
-        <p className="text-label-secondary whitespace-pre-wrap text-[16px] leading-6">
+        <p className="text-label-secondary whitespace-pre-wrap type-body">
           {visibleDescription}
         </p>
       ) : null}
