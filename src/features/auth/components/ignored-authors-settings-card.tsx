@@ -109,9 +109,6 @@ export function IgnoredAuthorsSettingsCard({
   const [blockedAuthors, setBlockedAuthors] = useState(initialBlockedAuthors);
   const isIgnoredMode = mode === "ignored";
   const title = isIgnoredMode ? "Игнорируемые" : "Черный список";
-  const description = isIgnoredMode
-    ? "Управляйте авторами, чьи посты вы не хотите видеть в ленте."
-    : "Управляйте авторами, взаимодействие с которыми вы хотите ограничить.";
 
   function handleUnignore(author: IgnoredAuthorSummary) {
     setIgnoredAuthors((current) => current.filter((item) => item.id !== author.id));
@@ -180,9 +177,6 @@ export function IgnoredAuthorsSettingsCard({
                 {title}
               </h4>
             </div>
-            <p className="mt-2 type-caption text-[var(--label-secondary)]">
-              {description}
-            </p>
           </div>
         </div>
       </div>
