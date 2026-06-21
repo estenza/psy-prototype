@@ -69,7 +69,7 @@ function addToast(message: ReactNode, options?: HeroToastOptions) {
     {
       title: message,
       description: nextOptions?.description,
-      indicator: nextOptions?.indicator,
+      indicator: nextOptions?.indicator ?? null,
       variant: nextOptions?.variant ?? "default",
       actionProps: nextOptions?.actionProps,
       isLoading: nextOptions?.isLoading,
