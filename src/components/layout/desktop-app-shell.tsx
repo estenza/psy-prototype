@@ -1,7 +1,7 @@
 "use client";
 
 import PullToRefresh from "react-simple-pull-to-refresh";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { AppMobileTabBar } from "@/components/layout/app-header";
@@ -197,6 +197,8 @@ export function DesktopAppShell({
   fitCenterToContent = false,
 }: DesktopAppShellProps) {
   const mainRef = useRef<HTMLElement | null>(null);
+  const pathname = usePathname();
+  const shouldShowBackToTop = pathname?.startsWith("/posts/") ?? false;
   const primaryColumnClassName = `w-full ${centerClassName}`.trim();
   const shouldShowRightSidebar = Boolean(sidebarContent) && showRightSidebar !== false;
   const mainRailClassName = `min-w-0 ${
@@ -296,7 +298,7 @@ export function DesktopAppShell({
       >
         {/* X-like layout: main itself grows to the right edge, and a narrower rail lives inside it. */}
         <MobilePullToRefreshShell>{shellContent}</MobilePullToRefreshShell>
-        <BackToTopButton scrollContainerRef={mainRef} />
+        {shouldShowBackToTop ? <BackToTopButton scrollContainerRef={mainRef} /> : null}
         <AppMobileTabBar />
       </main>
     </div>
