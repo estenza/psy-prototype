@@ -35,6 +35,7 @@ type CardPostItemProps = {
   showExpandControl?: boolean;
   showFullBody?: boolean;
   showMenu?: boolean;
+  showTitleUnderline?: boolean;
   tableOfContentsItems?: PostTableOfContentsItem[];
   useExcerptAsBody?: boolean;
   onToggleBookmark: (postId: Post["id"]) => void;
@@ -77,6 +78,7 @@ export function CardPostItem({
   showExpandControl = false,
   showFullBody = true,
   showMenu = true,
+  showTitleUnderline = true,
   tableOfContentsItems = [],
   useExcerptAsBody = false,
   onToggleBookmark,
@@ -158,7 +160,7 @@ export function CardPostItem({
 
       <div className="flex flex-col gap-2">
         <div className="flex flex-col gap-2 px-0.5">
-          <h3 className="app-link-underline type-h3 pointer-events-auto w-fit max-w-full font-semibold text-label-primary">
+          <h3 className={`${showTitleUnderline ? "app-link-underline " : ""}type-h3 pointer-events-auto w-fit max-w-full font-semibold text-label-primary`}>
             {post.content.title}
           </h3>
 

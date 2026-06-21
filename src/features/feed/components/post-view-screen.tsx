@@ -459,6 +459,7 @@ export function PostViewScreen({
                     onToggleBookmark={handleToggleBookmark}
                     onToggleLike={handleToggleLike}
                     onPostMenuAction={handlePostMenuAction}
+                    showTitleUnderline={false}
                     tableOfContentsItems={tableOfContentsItems}
                   />
                 </div>
