@@ -26,6 +26,7 @@ import type {
   SettingsSectionId,
 } from "@/features/auth/lib/settings-navigation";
 import type {
+  BlockedAuthorSummary,
   IgnoredAuthorSummary,
   NotificationPreferences,
   SessionUser,
@@ -35,6 +36,7 @@ type SettingsPageContentProps = {
   activeAccountSubsectionId?: AccountSubsectionId;
   activePrivacyAndSafetySubsectionId?: PrivacyAndSafetySubsectionId;
   activeSectionId: SettingsSectionId;
+  blockedAuthors: BlockedAuthorSummary[];
   currentUser: SessionUser;
   ignoredAuthors: IgnoredAuthorSummary[];
   notificationPreferences: NotificationPreferences;
@@ -229,7 +231,7 @@ function SettingsPlaceholderCard({
   title: string;
 }) {
   return (
-    <section className={embedded ? "p-6" : "surface-elevated rounded-[28px] p-6"}>
+    <section className={embedded ? "p-5" : "surface-elevated rounded-[28px] p-5"}>
       <SettingsCardTitle backHref={backHref} title={title} />
       <div className="mt-5 rounded-[20px] bg-[var(--fill-control-subtle)] px-4 py-4 text-[14px] text-[var(--label-secondary)]">
         Содержимое подраздела появится здесь.
@@ -247,7 +249,7 @@ function AccountSubsectionList({
 }) {
   return (
     <section className={embedded ? `flex flex-col ${settingsEmbeddedPanelClassName}` : `surface-elevated flex flex-col overflow-hidden rounded-[28px] ${settingsPrimaryCardHeightClassName}`}>
-      <header className="px-6 pb-2 pt-6">
+      <header className="px-5 pb-2 pt-5">
         <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
           {title}
         </h4>
@@ -292,7 +294,7 @@ function PrivacyAndSafetySubsectionList({
 }) {
   return (
     <section className={embedded ? `flex flex-col ${settingsEmbeddedPanelClassName}` : `surface-elevated flex flex-col overflow-hidden rounded-[28px] ${settingsPrimaryCardHeightClassName}`}>
-      <header className="px-6 pb-2 pt-6">
+      <header className="px-5 pb-2 pt-5">
         <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
           {title}
         </h4>
@@ -399,6 +401,7 @@ export function SettingsPageContent({
   activeAccountSubsectionId,
   activePrivacyAndSafetySubsectionId,
   activeSectionId,
+  blockedAuthors,
   currentUser,
   ignoredAuthors,
   notificationPreferences,
@@ -426,32 +429,34 @@ export function SettingsPageContent({
         </div>
 
         <div className={`surface-elevated ${settingsPrimaryCardHeightClassName} overflow-hidden rounded-[28px] min-[720px]:grid min-[720px]:w-full min-[720px]:grid-cols-[320px_minmax(0,1fr)]`}>
-          <div className="hidden min-[720px]:block min-[720px]:min-h-0">
-            <SettingsMenuContent
-              activeAccountSubsectionId={activeAccountSubsectionId}
-              activePrivacyAndSafetySubsectionId={activePrivacyAndSafetySubsectionId}
-              activeSectionId={activeSectionId}
-              embedded
-              showHeader={false}
-            />
+          <div className="hidden min-[720px]:block min-[720px]:min-h-0 min-[720px]:p-4 min-[720px]:pr-3">
+            <div className="h-full min-h-0 overflow-hidden rounded-[24px] border bg-transparent [border-color:color-mix(in_oklab,var(--separator-primary)_56%,transparent)]">
+              <SettingsMenuContent
+                activeAccountSubsectionId={activeAccountSubsectionId}
+                activePrivacyAndSafetySubsectionId={activePrivacyAndSafetySubsectionId}
+                activeSectionId={activeSectionId}
+                embedded
+                showHeader={false}
+              />
+            </div>
           </div>
 
           <div className="min-w-0 min-[720px]:min-h-0 min-[720px]:p-4 min-[720px]:pl-0">
-            <div className="h-full min-h-0 overflow-hidden min-[720px]:rounded-[20px] min-[720px]:border min-[720px]:bg-transparent min-[720px]:[border-color:color-mix(in_oklab,var(--separator-primary)_56%,transparent)]">
+            <div className="h-full min-h-0 overflow-hidden bg-transparent">
             {activeSectionId === "account" && !activeAccountSubsection ? (
               <AccountSubsectionList embedded title={activeSection.title} />
             ) : null}
 
             {activeAccountSubsectionId === "account_info" ? (
               <section className={settingsEmbeddedPanelClassName}>
-                <header className="px-6 pt-6">
+                <header className="px-5 pt-5">
                   <SettingsCardTitle
                     backHref="/settings/account"
                     title="Учетная запись"
                   />
                 </header>
 
-                <div className="px-6 py-5">
+                <div className="px-5 py-5">
                   <div className="max-w-[420px]">
                     <AuthField
                       name="settings-email"
@@ -472,14 +477,14 @@ export function SettingsPageContent({
 
             {activeAccountSubsectionId === "deactivate_account" ? (
               <section className={settingsEmbeddedPanelClassName}>
-                <header className="px-6 pt-6">
+                <header className="px-5 pt-5">
                   <SettingsCardTitle
                     backHref="/settings/account"
                     title="Отключение аккаунта"
                   />
                 </header>
 
-                <div className="px-6 py-5">
+                <div className="px-5 py-5">
                   <p className="max-w-[620px] type-caption text-[var(--label-tertiary)]">
                     Отключение аккаунта скрывает ваш аккаунт, ваши посты и комментарии от других пользователей.
                     Аккаунт и его данные можно будет восстановить в течение 30 дней после отключения.
@@ -500,7 +505,8 @@ export function SettingsPageContent({
                 backHref="/settings/privacy_and_safety"
                 className={settingsEmbeddedPanelClassName}
                 embedded
-                initialAuthors={ignoredAuthors}
+                initialBlockedAuthors={blockedAuthors}
+                initialIgnoredAuthors={ignoredAuthors}
               />
             ) : null}
 

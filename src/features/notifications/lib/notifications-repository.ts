@@ -18,6 +18,7 @@ type NotificationPreferencesRow = {
   direct_replies_enabled: BooleanLike;
   followed_post_replies_enabled: BooleanLike;
   followed_author_posts_enabled: BooleanLike;
+  new_followers_enabled: BooleanLike;
   system_messages_enabled: BooleanLike;
 };
 
@@ -56,6 +57,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   directReplies: true,
   followedPostReplies: true,
   followedAuthorPosts: true,
+  newFollowers: true,
   systemMessages: true,
 };
 
@@ -75,6 +77,7 @@ function mapPreferences(row: NotificationPreferencesRow | null): NotificationPre
     directReplies: readBoolean(row.direct_replies_enabled),
     followedPostReplies: readBoolean(row.followed_post_replies_enabled),
     followedAuthorPosts: readBoolean(row.followed_author_posts_enabled),
+    newFollowers: readBoolean(row.new_followers_enabled),
     systemMessages: readBoolean(row.system_messages_enabled),
   };
 }
@@ -136,6 +139,7 @@ export async function getNotificationPreferences(userId: string) {
         direct_replies_enabled,
         followed_post_replies_enabled,
         followed_author_posts_enabled,
+        new_followers_enabled,
         system_messages_enabled
       FROM user_notification_preferences
       WHERE user_id = $1
@@ -153,6 +157,7 @@ export async function getNotificationPreferences(userId: string) {
         direct_replies_enabled,
         followed_post_replies_enabled,
         followed_author_posts_enabled,
+        new_followers_enabled,
         system_messages_enabled
       FROM user_notification_preferences
       WHERE user_id = ?
@@ -182,15 +187,17 @@ export async function updateNotificationPreferences(
         direct_replies_enabled,
         followed_post_replies_enabled,
         followed_author_posts_enabled,
+        new_followers_enabled,
         system_messages_enabled,
         updated_at
       )
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       ON CONFLICT (user_id) DO UPDATE SET
         post_replies_enabled = EXCLUDED.post_replies_enabled,
         direct_replies_enabled = EXCLUDED.direct_replies_enabled,
         followed_post_replies_enabled = EXCLUDED.followed_post_replies_enabled,
         followed_author_posts_enabled = EXCLUDED.followed_author_posts_enabled,
+        new_followers_enabled = EXCLUDED.new_followers_enabled,
         system_messages_enabled = EXCLUDED.system_messages_enabled,
         updated_at = EXCLUDED.updated_at`,
       [
@@ -199,6 +206,7 @@ export async function updateNotificationPreferences(
         nextPreferences.directReplies,
         nextPreferences.followedPostReplies,
         nextPreferences.followedAuthorPosts,
+        nextPreferences.newFollowers,
         nextPreferences.systemMessages,
         updatedAt,
       ],
@@ -215,15 +223,17 @@ export async function updateNotificationPreferences(
         direct_replies_enabled,
         followed_post_replies_enabled,
         followed_author_posts_enabled,
+        new_followers_enabled,
         system_messages_enabled,
         updated_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (user_id) DO UPDATE SET
         post_replies_enabled = excluded.post_replies_enabled,
         direct_replies_enabled = excluded.direct_replies_enabled,
         followed_post_replies_enabled = excluded.followed_post_replies_enabled,
         followed_author_posts_enabled = excluded.followed_author_posts_enabled,
+        new_followers_enabled = excluded.new_followers_enabled,
         system_messages_enabled = excluded.system_messages_enabled,
         updated_at = excluded.updated_at`,
     )
@@ -233,6 +243,7 @@ export async function updateNotificationPreferences(
       toDatabaseBoolean(nextPreferences.directReplies),
       toDatabaseBoolean(nextPreferences.followedPostReplies),
       toDatabaseBoolean(nextPreferences.followedAuthorPosts),
+      toDatabaseBoolean(nextPreferences.newFollowers),
       toDatabaseBoolean(nextPreferences.systemMessages),
       updatedAt,
     );
@@ -444,7 +455,7 @@ export async function createAuthorFollowedNotification(params: {
 }) {
   const preferences = await getNotificationPreferences(params.followedUserId);
 
-  if (!preferences.systemMessages) {
+  if (!preferences.newFollowers) {
     return;
   }
 
@@ -452,11 +463,11 @@ export async function createAuthorFollowedNotification(params: {
 
   await insertNotification({
     actorUserId: params.actor.id,
-    body: null,
-    dedupeKey: `author-followed:${params.actor.id}`,
+    body: `${actorHandle} теперь является вашим подписчиком.`,
+    dedupeKey: `author-followed:${params.actor.id}:${randomUUID()}`,
     href: buildPublicProfilePath(params.actor) ?? "/profile",
     recipientUserId: params.followedUserId,
-    title: `${actorHandle} подписался на вас`,
+    title: "Новый подписчик",
     type: "system",
   });
 }

@@ -5,7 +5,6 @@ import {
   queryAuthPostgres,
 } from "@/lib/auth-postgres";
 import { getDatabase } from "@/lib/db";
-import { enqueueDomainEvent } from "@/lib/domain-events/outbox";
 import { runStorageUnitOfWork } from "@/lib/unit-of-work";
 import { findUserById } from "@/features/auth/lib/auth-repository";
 import { canUsePublicActivity } from "@/features/auth/lib/permissions";
@@ -140,7 +139,7 @@ export async function setAuthorFollow(params: {
 
   const timestamp = new Date().toISOString();
 
-  await runStorageUnitOfWork(async (unitOfWork) => {
+  return await runStorageUnitOfWork(async (unitOfWork) => {
     if (unitOfWork.kind === "postgres") {
       if (params.following) {
         const result = await unitOfWork.transaction.query(
@@ -155,26 +154,16 @@ export async function setAuthorFollow(params: {
           [params.actor.id, params.followedUserId, timestamp],
         );
 
-        if (result.rowCount) {
-          await enqueueDomainEvent(unitOfWork, {
-            aggregateId: `${params.actor.id}:${params.followedUserId}`,
-            eventType: "author.followed",
-            payload: {
-              actor: params.actor,
-              followedUserId: params.followedUserId,
-            },
-          });
-        }
-        return;
+        return Boolean(result.rowCount);
       }
 
-      await unitOfWork.transaction.query(
+      const result = await unitOfWork.transaction.query(
         `DELETE FROM user_followed_authors
          WHERE follower_user_id = $1
            AND followed_user_id = $2`,
         [params.actor.id, params.followedUserId],
       );
-      return;
+      return Boolean(result.rowCount);
     }
 
     if (params.following) {
@@ -189,26 +178,18 @@ export async function setAuthorFollow(params: {
         )
         .run(params.actor.id, params.followedUserId, timestamp) as { changes?: number };
 
-      if ((result.changes ?? 0) > 0) {
-        await enqueueDomainEvent(unitOfWork, {
-          aggregateId: `${params.actor.id}:${params.followedUserId}`,
-          eventType: "author.followed",
-          payload: {
-            actor: params.actor,
-            followedUserId: params.followedUserId,
-          },
-        });
-      }
-      return;
+      return (result.changes ?? 0) > 0;
     }
 
-    unitOfWork.database
+    const result = unitOfWork.database
       .prepare(
         `DELETE FROM user_followed_authors
          WHERE follower_user_id = ?
            AND followed_user_id = ?`,
       )
-      .run(params.actor.id, params.followedUserId);
+      .run(params.actor.id, params.followedUserId) as { changes?: number };
+
+    return (result.changes ?? 0) > 0;
   });
 }
 

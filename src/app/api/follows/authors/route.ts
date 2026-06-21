@@ -31,10 +31,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const following = payload?.following !== false;
     const follow = await toggleAuthorFollow({
       actor: currentUser,
       followedUserId,
-      following: payload?.following !== false,
+      following,
     });
 
     return NextResponse.json({ follow, ok: true });

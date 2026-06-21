@@ -5,6 +5,7 @@ import {
   setAuthorFollow,
   setPostFollow,
 } from "@/features/social/lib/follows-repository";
+import { createAuthorFollowedNotification } from "@/features/notifications/lib/notifications-repository";
 import type { SessionUser } from "@/features/auth/types";
 
 export async function toggleAuthorFollow(params: {
@@ -12,7 +13,17 @@ export async function toggleAuthorFollow(params: {
   followedUserId: string;
   following: boolean;
 }) {
-  await setAuthorFollow(params);
+  const didChange = await setAuthorFollow(params);
+
+  if (params.following && didChange) {
+    await createAuthorFollowedNotification({
+      actor: params.actor,
+      followedUserId: params.followedUserId,
+    }).catch((error: unknown) => {
+      console.error("[follow-service/create-author-followed-notification]", error);
+    });
+  }
+
   return getAuthorFollowSummary(params.followedUserId, params.actor.id);
 }
 

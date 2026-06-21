@@ -41,6 +41,11 @@ const NOTIFICATION_PREFERENCE_ITEMS: Array<{
     description: "Публикации пользователей и специалистов, которых вы читаете.",
   },
   {
+    key: "newFollowers",
+    title: "Новые подписчики",
+    description: "Когда кто-то подписывается на ваш профиль.",
+  },
+  {
     key: "systemMessages",
     title: "Важные сообщения внутри",
     description: "Новости, рекомендации и важные изменения платформы.",
@@ -108,7 +113,7 @@ export function NotificationPreferencesCard({
   return (
     <section className={`${embedded ? "overflow-hidden" : "surface-elevated overflow-hidden rounded-[28px]"} ${className}`.trim()}>
       {title ? (
-        <header className="px-6 pt-6">
+        <header className="px-5 pt-5">
           <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
             {title}
           </h4>
@@ -119,7 +124,7 @@ export function NotificationPreferencesCard({
         {NOTIFICATION_PREFERENCE_ITEMS.map((item) => (
           <div
             key={item.key}
-            className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left"
+            className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
           >
             <span className="min-w-0">
               <span className="type-body-medium block text-[var(--label-primary)]">

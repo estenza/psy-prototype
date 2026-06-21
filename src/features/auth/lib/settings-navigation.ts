@@ -60,7 +60,7 @@ export const PRIVACY_AND_SAFETY_SUBSECTIONS = [
     title: "Контент, который вы видите",
   },
   {
-    description: "Аккаунты, слова и уведомления.",
+    description: "Авторы, которых вы игнорируете или добавили в черный список.",
     id: "ignored_and_blocked",
     href: "/settings/ignored_and_blocked",
     title: "Игнорируемые и черный список",

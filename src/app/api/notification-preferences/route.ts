@@ -25,6 +25,9 @@ function readPreferencePatch(payload: unknown): Partial<NotificationPreferences>
     ...(typeof source.followedAuthorPosts === "boolean"
       ? { followedAuthorPosts: source.followedAuthorPosts }
       : {}),
+    ...(typeof source.newFollowers === "boolean"
+      ? { newFollowers: source.newFollowers }
+      : {}),
     ...(typeof source.systemMessages === "boolean"
       ? { systemMessages: source.systemMessages }
       : {}),

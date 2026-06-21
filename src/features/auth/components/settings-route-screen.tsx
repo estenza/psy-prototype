@@ -5,6 +5,7 @@ import {
   SettingsMenuContent,
   SettingsPageContent,
 } from "@/features/auth/components/settings-page-content";
+import { listBlockedAuthors } from "@/features/auth/lib/blocked-authors-repository";
 import { listIgnoredAuthors } from "@/features/auth/lib/ignored-authors-repository";
 import { getViewerNotificationPreferences } from "@/features/notifications/lib/notifications-service";
 import type {
@@ -40,7 +41,7 @@ export function SettingsMenuRouteScreen({
       <div className="min-[480px]:pt-[var(--app-header-height)]">
         <DesktopAppShell
           activeSection="settings"
-          centerClassName="w-full max-w-[672px]"
+          centerClassName="w-full max-w-[var(--app-shell-primary-column-width)]"
           fitCenterToContent
           showRightSidebar={false}
         >
@@ -61,8 +62,9 @@ export async function SettingsRouteScreen({
   activeSectionId,
   currentUser,
 }: SettingsRouteScreenProps) {
-  const [ignoredAuthors, notificationPreferences] = await Promise.all([
+  const [ignoredAuthors, blockedAuthors, notificationPreferences] = await Promise.all([
     listIgnoredAuthors(currentUser.id),
+    listBlockedAuthors(currentUser.id),
     getViewerNotificationPreferences(currentUser),
   ]);
 
@@ -81,6 +83,7 @@ export async function SettingsRouteScreen({
             activePrivacyAndSafetySubsectionId={activePrivacyAndSafetySubsectionId}
             activeSectionId={activeSectionId}
             currentUser={currentUser}
+            blockedAuthors={blockedAuthors}
             ignoredAuthors={ignoredAuthors}
             notificationPreferences={notificationPreferences}
           />
