@@ -8,10 +8,12 @@ export type PostMenuActionId =
   | "show-less"
   | "profile-favorite"
   | "hide"
+  | "block-author"
   | "report";
 
 export type PostMenuActionPayload = {
-  reason?: ContentReportReason;
+  details?: string | null;
+  reason?: ContentReportReason | null;
 };
 
 export const OWN_POST_MENU_ACTIONS = [
@@ -56,6 +58,11 @@ export const COMMUNITY_POST_MENU_ACTIONS = [
     id: "hide",
     icon: "ignore",
     label: "Игнорировать автора",
+  },
+  {
+    id: "block-author",
+    icon: "ignore",
+    label: "В черный список",
   },
   {
     id: "report",

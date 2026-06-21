@@ -39,7 +39,7 @@ export function PostActions({
   const [isShareMenuOpen, setIsShareMenuOpen] = useState(false);
   const resolvedPostHref = postHref ?? `/posts/${post.id}`;
   const likedActionClassName =
-    "bg-[var(--color-danger-soft)] text-[var(--danger)] hover:bg-[var(--color-danger-soft-hover)] data-[hovered=true]:bg-[var(--color-danger-soft-hover)] active:bg-[var(--color-danger-soft-hover)] data-[pressed=true]:bg-[var(--color-danger-soft-hover)] active:text-[var(--danger)] data-[pressed=true]:text-[var(--danger)]";
+    "interactive-accent-like hover:bg-[var(--color-danger-soft-hover)] data-[hovered=true]:bg-[var(--color-danger-soft-hover)] active:bg-[var(--color-danger-soft-hover)] data-[pressed=true]:bg-[var(--color-danger-soft-hover)] active:text-[var(--accent-like)] data-[pressed=true]:text-[var(--accent-like)]";
   const tertiaryAccentActionClassName = buttonClassName({
     className: "post-action-button type-caption inline-flex font-medium",
     size: "s",
@@ -103,7 +103,7 @@ export function PostActions({
               ? tertiaryAccentActionClassName
               : tertiaryAccentIconOnlyActionClassName,
             "pointer-events-auto",
-            post.stats.likes > 0 ? "gap-2 align-middle" : "",
+            post.stats.likes > 0 ? "gap-2 align-middle px-3" : "",
             post.viewer.liked
               ? `post-action-liked ${likedActionClassName}`
               : "post-action-like-idle",
@@ -132,7 +132,7 @@ export function PostActions({
               ? tertiaryAccentActionClassName
               : tertiaryAccentIconOnlyActionClassName,
             "pointer-events-auto",
-            post.stats.comments > 0 ? "gap-2 align-middle" : "",
+            post.stats.comments > 0 ? "gap-2 align-middle px-3" : "",
           )}
         >
           <span className="flex h-5 w-5 flex-none items-center justify-center">

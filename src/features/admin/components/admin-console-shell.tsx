@@ -19,7 +19,7 @@ const ADMIN_SECTION_TITLES: Record<string, string> = {
   "/admin/applications": "Заявки",
   "/admin/comments": "Комментарии",
   "/admin/posts": "Посты",
-  "/admin/reports": "Репорты",
+  "/admin/reports": "Жалобы",
   "/admin/specialists": "Специалисты",
   "/admin/users": "Пользователи",
 };
@@ -28,7 +28,9 @@ type AdminConsoleShellProps = {
   children: ReactNode;
   contentClassName?: string;
   currentUser: SessionUser;
+  newApplicationsCount?: number;
   selectedHref: string;
+  title?: string;
   uncheckedReportsCounts?: AdminReportsUncheckedCounts;
 };
 
@@ -43,7 +45,9 @@ export function AdminConsoleShell({
   children,
   contentClassName = "",
   currentUser,
+  newApplicationsCount = 0,
   selectedHref,
+  title,
   uncheckedReportsCounts,
 }: AdminConsoleShellProps) {
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -53,7 +57,7 @@ export function AdminConsoleShell({
     initialWidth: number;
   } | null>(null);
   const profileName = currentUser.displayName || currentUser.email;
-  const sectionTitle = ADMIN_SECTION_TITLES[selectedHref] ?? "";
+  const sectionTitle = title ?? ADMIN_SECTION_TITLES[selectedHref] ?? "";
 
   useEffect(() => {
     const storedWidth = window.localStorage.getItem(ADMIN_MENU_COLUMN_STORAGE_KEY);
@@ -106,14 +110,14 @@ export function AdminConsoleShell({
   return (
     <div
       ref={shellRef}
-      className="surface-primary text-label-primary grid min-h-dvh overflow-x-hidden"
+      className="surface-primary text-label-primary grid h-dvh overflow-hidden"
       style={{
         "--admin-menu-column-width": `${ADMIN_MENU_COLUMN_DEFAULT_WIDTH}px`,
         gridTemplateColumns: "var(--admin-menu-column-width) minmax(0, 1fr)",
       } as CSSProperties}
     >
       <aside
-        className="surface-primary border-separator relative flex min-h-dvh flex-col border-r px-4 py-5"
+        className="surface-primary border-separator sticky top-0 flex h-dvh flex-col overflow-hidden border-r px-4 py-5"
       >
         <Link
           href="/admin/users"
@@ -123,6 +127,7 @@ export function AdminConsoleShell({
         </Link>
 
         <AdminConsoleNav
+          newApplicationsCount={newApplicationsCount}
           selectedHref={selectedHref}
           uncheckedReportsCounts={uncheckedReportsCounts}
         />
@@ -150,7 +155,7 @@ export function AdminConsoleShell({
         />
       </aside>
 
-      <div className="surface-elevated min-w-0">
+      <div className="surface-elevated min-w-0 overflow-y-auto">
         <main
           className={cn(
             "w-full max-w-full px-6 pb-10 pt-10",

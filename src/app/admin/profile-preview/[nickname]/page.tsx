@@ -71,7 +71,7 @@ export default async function AdminProfilePreviewPage({
 
   return (
     <main className="surface-primary text-label-primary min-h-dvh px-0 py-0">
-      <div className="mx-auto flex w-full max-w-[672px] min-w-0 flex-col gap-0">
+      <div className="mx-auto flex w-full max-w-[var(--app-shell-primary-column-width)] min-w-0 flex-col gap-0">
         <ProfilePrimaryColumn
           posts={posts}
           favoritePosts={favoritePosts}

@@ -20,8 +20,11 @@ export async function PATCH(
     const post = await updatePostAsModerator(postId, {
       author: currentUser,
       content: payload.content,
+      contentType: payload.contentType,
+      coverImageUrl: payload.coverImageUrl,
       intent: payload.intent,
       subtopic: payload.subtopic,
+      summary: payload.summary,
       title: payload.title,
       topic: payload.topic,
     });

@@ -10,7 +10,7 @@ export function AccountSectionShell({
   contentClassName = "flex w-full min-w-0 flex-col gap-6",
   header,
   sectionClassName = "w-full min-w-0 pb-6 min-[480px]:pb-8",
-  centerClassName = "w-full max-w-[672px]",
+  centerClassName = "w-full max-w-[var(--app-shell-primary-column-width)]",
   sidebarContent,
   title,
 }: {

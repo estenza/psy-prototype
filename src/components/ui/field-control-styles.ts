@@ -1,5 +1,5 @@
 export const fieldControlLabelClassName =
-  "pl-0.5 type-caption text-[var(--label-tertiary)]";
+  "pl-0.5 type-caption font-normal text-[var(--label-tertiary)]";
 
 export const fieldControlInputClassName =
   "h-12 min-h-12 rounded-[16px] px-4 py-[12px] type-body";
@@ -21,9 +21,6 @@ export const fieldControlSelectButtonClassName =
 
 export const fieldControlDateTriggerClassName =
   "field-control-date-trigger min-h-[48px] w-full rounded-[16px] px-4 py-[12px] type-body shadow-none";
-
-export const fieldControlPhoneGroupClassName =
-  "field-control-phone-group flex h-12 min-h-12 items-center gap-2 rounded-[16px] px-1 py-1";
 
 export const fieldControlSelectItemClassName =
   "gap-0 !pl-4 !pr-4 py-2 font-normal transition-colors data-[selected=true]:text-[var(--accent-primary)]";

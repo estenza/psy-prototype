@@ -2,6 +2,7 @@
 
 import {
   startTransition,
+  useMemo,
   useState,
 } from "react";
 import { toast } from "@/components/feedback/toast";
@@ -19,7 +20,12 @@ import {
   requestIgnoreAuthor,
   showIgnoredAuthorToast,
 } from "@/features/feed/lib/ignored-author-client";
+import {
+  requestBlockAuthor,
+  showBlockedAuthorToast,
+} from "@/features/feed/lib/blocked-author-client";
 import { getPostBodyText } from "@/features/feed/lib/post-detail";
+import { buildPostTableOfContents } from "@/features/feed/lib/post-table-of-contents";
 import { normalizePostDates } from "@/features/feed/lib/post-normalization";
 import { normalizePostReturnTo } from "@/features/feed/lib/post-navigation";
 import { isPostOwnedByUser } from "@/features/feed/lib/post-ownership";
@@ -33,6 +39,7 @@ import type {
   PostRouteErrorResponse,
   Post,
 } from "@/features/feed/types";
+import type { ContentReportResponse } from "@/features/reports/types";
 import {
   requestTopicDraftRestore,
   saveTopicDraft,
@@ -97,6 +104,21 @@ export function PostViewScreen({
       }
     : null;
   const hasComments = commentsCount > 0;
+  const specialistLeadText = post?.author.role === "specialist"
+    ? post.content.excerpt
+    : null;
+  const detailedPostBodyHtml = detailedPost?.editorState?.content ?? null;
+  const isSpecialistPost = detailedPost?.author.role === "specialist";
+  const postHeadingIdPrefix = detailedPost
+    ? `post-${detailedPost.id}-heading`
+    : "post-heading";
+  const tableOfContentsItems = useMemo(() => {
+    if (!detailedPostBodyHtml || !isSpecialistPost) {
+      return [];
+    }
+
+    return buildPostTableOfContents(detailedPostBodyHtml, postHeadingIdPrefix);
+  }, [detailedPostBodyHtml, isSpecialistPost, postHeadingIdPrefix]);
 
   function handleBack() {
     startTransition(() => {
@@ -169,6 +191,8 @@ export function PostViewScreen({
 
       const payload = await response.json() as PostMutationResponse;
       setPost(normalizePostDates(payload.post));
+    }, undefined, {
+      methodTitle: "Войдите, чтобы сохранять интересное",
     }).catch((error: unknown) => {
       setPost(currentPost);
       const message = error instanceof Error
@@ -212,6 +236,8 @@ export function PostViewScreen({
         const payload = await response.json() as PostMutationResponse;
         setPost(normalizePostDates(payload.post));
         toast.success(nextProfileFavorite ? "Пост добавлен в профиль" : "Пост убран из профиля");
+      }, undefined, {
+        methodTitle: "Войдите, чтобы сохранять интересное",
       }).catch((error: unknown) => {
         setPost(setProfileFavoriteState(currentPost, currentPost.viewer.profileFavorite));
         const message = error instanceof Error
@@ -301,6 +327,31 @@ export function PostViewScreen({
       return;
     }
 
+    if (actionId === "block-author") {
+      const blockedUserId = currentPost.author.id;
+
+      if (!blockedUserId) {
+        return;
+      }
+
+      void runIfAuthorized(async () => {
+        await requestBlockAuthor(blockedUserId);
+        showBlockedAuthorToast({
+          authorHandle: getPostAuthorHandle(currentPost),
+          blockedUserId,
+        });
+        startTransition(() => {
+          router.push(returnTo ?? "/");
+        });
+      }).catch((error: unknown) => {
+        const message = error instanceof Error
+          ? error.message
+          : "Не удалось обновить черный список.";
+        toast.danger(message);
+      });
+      return;
+    }
+
     if (actionId === "report") {
       await runIfAuthorized(async () => {
         const response = await fetch(`/api/posts/${postIdToHandle}/report`, {
@@ -309,19 +360,30 @@ export function PostViewScreen({
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
+            details: payload?.details ?? null,
             reason: payload?.reason,
           }),
         });
 
+        const responsePayload = (await response.json().catch(() => null)) as
+          | ContentReportResponse
+          | PostRouteErrorResponse
+          | null;
+
         if (!response.ok) {
-          const responsePayload = (await response.json().catch(() => null)) as PostRouteErrorResponse | null;
-          throw new Error(responsePayload?.error ?? "Не удалось отправить жалобу.");
+          throw new Error(
+            responsePayload && "error" in responsePayload
+              ? responsePayload.error
+              : "Не удалось отправить жалобу.",
+          );
         }
 
-        toast.success("Жалоба на пост отправлена");
-        startTransition(() => {
-          router.push(returnTo ?? "/");
-        });
+        if (responsePayload && "duplicate" in responsePayload && responsePayload.duplicate) {
+          toast.warning("Вы уже отправляли жалобу на этот материал.");
+          return;
+        }
+
+        toast.success("Жалоба отправлена. Мы посмотрим материал.");
       });
       return;
     }
@@ -364,9 +426,7 @@ export function PostViewScreen({
         updatedAt: new Date().toISOString(),
       });
       requestTopicDraftRestore();
-      window.location.assign(
-        buildCreateTopicHref(getCurrentPathWithSearchAndHash()),
-      );
+      router.push(buildCreateTopicHref(getCurrentPathWithSearchAndHash()));
     }
   }
 
@@ -377,29 +437,34 @@ export function PostViewScreen({
       <div className="min-[480px]:pt-[var(--app-header-height)]">
         <DesktopAppShell
           activeSection={null}
-          centerClassName="w-full max-w-[672px]"
+          centerClassName="w-full max-w-[var(--app-shell-primary-column-width)]"
           fitCenterToContent
         >
           <section className="min-w-0">
             <PageHeader onBack={handleBack} title="Пост" />
 
             {detailedPost ? (
-              <div className="space-y-2 pb-8 min-[480px]:space-y-4 min-[480px]:pb-24">
+              <div className="space-y-2 pb-8 min-[480px]:space-y-4 min-[480px]:pb-12">
                 <div
                   ref={viewTrackerRef}
-                  className="surface-card px-3 py-4 min-[480px]:px-5 min-[480px]:px-6"
+                  className="surface-card px-3 py-4 min-[480px]:px-5"
                 >
                   <CardPostItem
                     post={detailedPost}
                     blockPointerEvents={false}
+                    bodyHtml={detailedPostBodyHtml}
+                    headingIdPrefix={tableOfContentsItems.length > 0 ? postHeadingIdPrefix : undefined}
+                    leadText={specialistLeadText}
+                    mediaClassName="min-[480px]:max-w-[592px]"
                     onToggleBookmark={handleToggleBookmark}
                     onToggleLike={handleToggleLike}
                     onPostMenuAction={handlePostMenuAction}
+                    tableOfContentsItems={tableOfContentsItems}
                   />
                 </div>
 
                 <div
-                  className={`surface-card feed-card-surface px-3 pt-0 min-[480px]:px-5 min-[480px]:px-6 ${
+                  className={`surface-card feed-card-surface px-3 pt-0 min-[480px]:px-5 ${
                     hasComments ? "pb-8" : "pb-0"
                   }`.trim()}
                 >
@@ -412,7 +477,7 @@ export function PostViewScreen({
                 </div>
               </div>
             ) : (
-              <div className="pb-8 min-[480px]:pb-24">
+              <div className="pb-8 min-[480px]:pb-12">
                 <ContentPlaceholder
                   titleAs="h1"
                   title="Пост не найден"

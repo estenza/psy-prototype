@@ -26,7 +26,7 @@ export default async function Home() {
 
       <div className="min-[480px]:pt-[var(--app-header-height)]">
         <DesktopAppShell
-          centerClassName="w-full max-w-[672px]"
+          centerClassName="w-full max-w-[var(--app-shell-primary-column-width)]"
           fitCenterToContent
         >
           <FeedSection

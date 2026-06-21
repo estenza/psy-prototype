@@ -9,7 +9,8 @@
     17.5vw,
     var(--app-shell-nav-width-max)
   );
-  --app-shell-primary-column-width: calc(var(--spacing) * 168);
+  --app-shell-primary-column-width: calc(var(--spacing) * 180);
+  --app-shell-primary-column-half-width: calc(var(--spacing) * 90);
   --app-shell-sidebar-column-width: var(--app-shell-nav-width);
   --app-shell-column-gap: 16px;
   --app-shell-content-max-width: var(--app-shell-primary-column-width);
@@ -59,9 +60,25 @@
   --color-default-foreground: var(--label-secondary);
   --separator: var(--neutral-separator);
 
-  /* Accents */
-  --accent-primary: var(--color-accent-hover);
+  /* Brand accent */
+  --accent-primary: oklch(65.75% 0.1755 253.83);
+  --accent-primary-hover: color-mix(in oklab, var(--accent-primary) 94%, white);
+  --accent-primary-pressed: color-mix(in oklab, var(--accent-primary) 88%, black);
+  --accent-primary-soft: color-mix(in oklab, var(--accent-primary) 15%, transparent);
+  --accent-primary-soft-hover: color-mix(in oklab, var(--accent-primary) 20%, transparent);
   --accent-like: var(--danger);
+
+  /* HeroUI accent compatibility */
+  --accent: var(--accent-primary);
+  --accent-hover: var(--accent-primary-hover);
+  --accent-foreground: var(--neutral-white);
+  --color-accent: var(--accent-primary);
+  --color-accent-hover: var(--accent-primary-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-primary-soft);
+  --color-accent-soft-foreground: var(--accent-primary);
+  --color-accent-soft-hover: var(--accent-primary-soft-hover);
+  --focus: var(--accent-primary);
 
   /* Backgrounds */
   --background-primary: var(--background);

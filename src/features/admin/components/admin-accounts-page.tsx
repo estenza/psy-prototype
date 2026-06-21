@@ -8,6 +8,7 @@ import { getAdminUsers, normalizeAdminUsersFilters } from "@/features/admin/lib/
 import type { AdminListedUser } from "@/features/admin/types";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 import { getUncheckedAdminReportsCounts } from "@/features/reports/lib/reports-service";
+import { countNewSpecialistApplications } from "@/features/specialists/lib/specialist-applications-repository";
 
 type AdminAccountsPageProps = {
   searchParams: Promise<{
@@ -55,8 +56,9 @@ export async function AdminAccountsPage({
         ? resolvedSearchParams.specialistStatus ?? "verified"
         : "all",
   });
-  const [loadedUsers, uncheckedReportsCounts] = await Promise.all([
+  const [loadedUsers, newApplicationsCount, uncheckedReportsCounts] = await Promise.all([
     getAdminUsers(normalizedFilters),
+    countNewSpecialistApplications(),
     getUncheckedAdminReportsCounts(),
   ]);
   const users =
@@ -68,6 +70,7 @@ export async function AdminAccountsPage({
   return (
     <AdminConsoleShell
       currentUser={currentUser}
+      newApplicationsCount={newApplicationsCount}
       selectedHref={selectedTabHref}
       uncheckedReportsCounts={uncheckedReportsCounts}
     >

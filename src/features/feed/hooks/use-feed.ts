@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useLayoutEffect, useState } from "react";
 import { toast } from "@/components/feedback/toast";
 import { useAuthClient } from "@/features/auth/components/auth-required-provider";
@@ -23,12 +24,18 @@ import {
   requestIgnoreAuthor,
   showIgnoredAuthorToast,
 } from "@/features/feed/lib/ignored-author-client";
+import {
+  filterPostsByBlockedAuthor,
+  requestBlockAuthor,
+  showBlockedAuthorToast,
+} from "@/features/feed/lib/blocked-author-client";
 import { normalizePostDates, normalizePostsDates } from "@/features/feed/lib/post-normalization";
 import { isPostOwnedByUser } from "@/features/feed/lib/post-ownership";
 import type {
   PostMutationResponse,
   PostRouteErrorResponse,
 } from "@/features/feed/types";
+import type { ContentReportResponse } from "@/features/reports/types";
 import {
   requestTopicDraftRestore,
   saveTopicDraft,
@@ -85,6 +92,7 @@ export function useFeed({
   removeFromFeedWhenBookmarkRemoved = false,
   removeFromFeedWhenProfileFavoriteRemoved = false,
 }: UseFeedOptions) {
+  const router = useRouter();
   const { user } = useAuthClient();
   const { runIfAuthorized } = useAuthRequiredAction();
   const [posts, setPosts] = useState<Post[]>(() => normalizePostsDates(initialPosts));
@@ -269,6 +277,8 @@ export function useFeed({
                 : post
             )),
       );
+    }, undefined, {
+      methodTitle: "Войдите, чтобы сохранять интересное",
     }).catch((error: unknown) => {
       const message = error instanceof Error
         ? error.message
@@ -305,6 +315,8 @@ export function useFeed({
       );
 
       toast.success(favorited ? "Пост добавлен в профиль" : "Пост убран из профиля");
+    }, undefined, {
+      methodTitle: "Войдите, чтобы сохранять интересное",
     }).catch((error: unknown) => {
       const message = error instanceof Error
         ? error.message
@@ -331,9 +343,7 @@ export function useFeed({
         updatedAt: new Date().toISOString(),
       });
       requestTopicDraftRestore();
-      window.location.assign(
-        buildCreateTopicHref(getCurrentPathWithSearchAndHash()),
-      );
+      router.push(buildCreateTopicHref(getCurrentPathWithSearchAndHash()));
       return;
     }
 
@@ -454,6 +464,32 @@ export function useFeed({
           : "Не удалось обновить игнор-лист.";
         toast.danger(message);
       });
+      return;
+    }
+
+    if (actionId === "block-author") {
+      const postToBlock = posts.find((post) => post.id === postId);
+
+      const blockedUserId = postToBlock?.author.id;
+
+      if (!blockedUserId) {
+        return;
+      }
+
+      await runIfAuthorized(async () => {
+        await requestBlockAuthor(blockedUserId);
+        setPosts((current) => filterPostsByBlockedAuthor(current, blockedUserId));
+        showBlockedAuthorToast({
+          authorHandle: getPostAuthorHandle(postToBlock),
+          blockedUserId,
+        });
+      }).catch((error: unknown) => {
+        const message = error instanceof Error
+          ? error.message
+          : "Не удалось обновить черный список.";
+        toast.danger(message);
+      });
+      return;
     }
 
     if (actionId === "report") {
@@ -464,17 +500,30 @@ export function useFeed({
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
+            details: payload?.details ?? null,
             reason: payload?.reason,
           }),
         });
 
+        const responsePayload = (await response.json().catch(() => null)) as
+          | ContentReportResponse
+          | PostRouteErrorResponse
+          | null;
+
         if (!response.ok) {
-          const responsePayload = (await response.json().catch(() => null)) as PostRouteErrorResponse | null;
-          throw new Error(responsePayload?.error ?? "Не удалось отправить жалобу.");
+          throw new Error(
+            responsePayload && "error" in responsePayload
+              ? responsePayload.error
+              : "Не удалось отправить жалобу.",
+          );
         }
 
-        setPosts((current) => current.filter((post) => post.id !== postId));
-        toast.success("Жалоба на пост отправлена");
+        if (responsePayload && "duplicate" in responsePayload && responsePayload.duplicate) {
+          toast.warning("Вы уже отправляли жалобу на этот материал.");
+          return;
+        }
+
+        toast.success("Жалоба отправлена. Мы посмотрим материал.");
       });
     }
   };

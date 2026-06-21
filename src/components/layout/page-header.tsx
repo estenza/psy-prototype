@@ -29,7 +29,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   return (
     <div
-      className={`surface-primary border-separator relative z-30 px-2 pb-3 pt-4 min-[480px]:pb-6 min-[480px]:pt-8 ${className}`.trim()}
+      className={`surface-primary border-separator relative z-30 pb-3 pt-4 min-[480px]:pb-6 min-[480px]:pt-6 ${className}`.trim()}
     >
       <div className="relative z-40 flex items-center justify-between gap-4 text-sm">
         <div className="flex min-w-0 items-center gap-4">

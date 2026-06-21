@@ -31,6 +31,7 @@ export function PostFeedItem({
   postHref,
 }: PostFeedItemProps) {
   const viewTrackerRef = usePostViewTracker<HTMLDivElement>(post.id);
+  const isSpecialistPost = post.author.role === "specialist";
 
   if (viewMode === "compact") {
     return (
@@ -49,9 +50,12 @@ export function PostFeedItem({
   return (
     <div ref={viewTrackerRef}>
       <CardPostItem
+        bodyHtml={isSpecialistPost ? null : post.editorState?.content ?? null}
         post={post}
         postHref={postHref}
-        showExpandControl
+        showExpandControl={!isSpecialistPost}
+        showFullBody={!isSpecialistPost}
+        useExcerptAsBody={isSpecialistPost}
         onToggleBookmark={onToggleBookmark}
         onToggleLike={onToggleLike}
         onPostMenuAction={onPostMenuAction}

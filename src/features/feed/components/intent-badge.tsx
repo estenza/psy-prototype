@@ -9,7 +9,7 @@ type IntentBadgeProps = {
 };
 
 export function IntentBadge({ authorRole, intent }: IntentBadgeProps) {
-  if (authorRole === "specialist") {
+  if (authorRole === "specialist" || intent === "discussion") {
     return null;
   }
 

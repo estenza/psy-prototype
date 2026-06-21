@@ -37,6 +37,18 @@ type AppHeaderProps = {
 const desktopHeaderSearchInputId = "app-header-search-input-desktop";
 const desktopHeaderSearchClearButtonId = "app-header-search-clear-desktop";
 
+function getNavigationAuthModalTitle(itemKey: NavigationItemKey | MobileTabItem["key"]) {
+  if (itemKey === "bookmarks") {
+    return "Войдите, чтобы сохранять интересное";
+  }
+
+  if (itemKey === "profile") {
+    return "Войдите, чтобы смотреть свой профиль";
+  }
+
+  return undefined;
+}
+
 type CreateTopicButtonProps = {
   ariaLabel?: string;
   children?: ReactNode;
@@ -101,7 +113,7 @@ function MobileTabBar({
   user,
 }: {
   createTopicHref: string;
-  onRequireAuth: (nextHref?: string) => void;
+  onRequireAuth: (nextHref?: string, itemKey?: MobileTabItem["key"]) => void;
   pathname: string | null;
   profileHref: string;
   user: ReturnType<typeof useAuthClient>["user"];
@@ -140,7 +152,7 @@ function MobileTabBar({
   ) {
     if (item.requiresAuth && !user) {
       event.preventDefault();
-      onRequireAuth(item.href);
+      onRequireAuth(item.href, item.key);
       return;
     }
 
@@ -171,7 +183,7 @@ function MobileTabBar({
                 {item.key === "home" ? (
                   <NavIcon name="forum" filled={isActive} />
                 ) : item.key === "search" ? (
-                  <SearchIcon />
+                  <SearchIcon filled={isActive} />
                 ) : item.key === "create" ? (
                   <PlusCircleIcon />
                 ) : item.key === "profile" ? (
@@ -229,7 +241,10 @@ export function AppMobileTabBar() {
   return (
     <MobileTabBar
       createTopicHref={createTopicHref}
-      onRequireAuth={(nextHref) => openAuthModal({ nextHref })}
+      onRequireAuth={(nextHref, itemKey) => openAuthModal({
+        methodTitle: itemKey ? getNavigationAuthModalTitle(itemKey) : undefined,
+        nextHref,
+      })}
       pathname={pathname}
       profileHref={profileHref}
       user={user}
@@ -368,7 +383,10 @@ export function AppHeader({
     if (item.requiresAuth && !user) {
       event.preventDefault();
       setIsMobileMenuOpen(false);
-      openAuthModal({ nextHref: href });
+      openAuthModal({
+        methodTitle: getNavigationAuthModalTitle(item.key),
+        nextHref: href,
+      });
       return;
     }
 
@@ -516,7 +534,7 @@ export function AppHeader({
               <div className="flex min-w-0 w-full flex-1 flex-col min-[1140px]:min-w-[var(--app-shell-main-width)] min-[1140px]:w-fit">
                 <div className="flex w-full min-w-0 flex-1">
                   <div className="min-w-0 w-full min-[1140px]:flex min-[1140px]:flex-row min-[1140px]:items-center min-[1140px]:gap-[var(--app-shell-column-gap)]">
-                    <div className="flex h-full min-w-0 w-full max-w-[672px] shrink-0 items-center px-4">
+                    <div className="flex h-full min-w-0 w-full max-w-[var(--app-shell-primary-column-width)] shrink-0 items-center px-4">
                       {shouldShowSearch ? (
                         <HeroSearchField
                           aria-label="Поиск по историям, темам, психологам"
@@ -527,7 +545,7 @@ export function AppHeader({
                             className="app-header-search-group h-11 min-h-11 w-full"
                             onPointerDown={handleSearchGroupPointerDown}
                           >
-                            <HeroSearchField.SearchIcon />
+                            <SearchIcon className="h-5 w-5 flex-none" />
                             <HeroSearchField.Input
                               id={desktopHeaderSearchInputId}
                               aria-label="Поиск по историям, темам, психологам"

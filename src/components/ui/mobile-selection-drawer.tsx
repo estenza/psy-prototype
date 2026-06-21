@@ -14,7 +14,10 @@ export type MobileSelectionDrawerOption<TValue extends string> = {
 type MobileSelectionDrawerProps<TValue extends string> = {
   ariaLabel: string;
   isOpen: boolean;
+  closeOnChange?: boolean;
+  footerLabel?: string;
   onChange: (value: TValue) => void;
+  onFooterPress?: () => void;
   onOpenChange: (isOpen: boolean) => void;
   options: ReadonlyArray<MobileSelectionDrawerOption<TValue>>;
   renderOption?: (option: MobileSelectionDrawerOption<TValue>) => ReactNode;
@@ -24,8 +27,11 @@ type MobileSelectionDrawerProps<TValue extends string> = {
 
 export function MobileSelectionDrawer<TValue extends string>({
   ariaLabel,
+  closeOnChange = true,
+  footerLabel = "Отмена",
   isOpen,
   onChange,
+  onFooterPress,
   onOpenChange,
   options,
   renderOption,
@@ -63,7 +69,9 @@ export function MobileSelectionDrawer<TValue extends string>({
                       )}
                       onClick={() => {
                         onChange(option.value);
-                        onOpenChange(false);
+                        if (closeOnChange) {
+                          onOpenChange(false);
+                        }
                       }}
                     >
                       <span className="min-w-0 flex-1">
@@ -82,9 +90,9 @@ export function MobileSelectionDrawer<TValue extends string>({
                 className="w-full"
                 size="md"
                 variant="secondary"
-                onPress={() => onOpenChange(false)}
+                onPress={onFooterPress ?? (() => onOpenChange(false))}
               >
-                Отмена
+                {footerLabel}
               </Button>
             </Drawer.Footer>
           </Drawer.Dialog>

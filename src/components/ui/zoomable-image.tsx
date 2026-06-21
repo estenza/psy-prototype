@@ -4,6 +4,7 @@
 
 import type {
   ImgHTMLAttributes,
+  MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   ReactNode,
 } from "react";
@@ -12,6 +13,8 @@ import { createPortal } from "react-dom";
 import { CloseIcon } from "@/components/ui/icons";
 
 type ZoomableImageProps = ImgHTMLAttributes<HTMLImageElement> & {
+  trigger?: ReactNode;
+  triggerClassName?: string;
   wrapperClassName?: string;
   zoomSrc?: string;
 };
@@ -105,6 +108,8 @@ export function ZoomableImage({
   alt = "",
   className,
   src,
+  trigger,
+  triggerClassName,
   wrapperClassName,
   zoomSrc,
   ...imageProps
@@ -113,6 +118,7 @@ export function ZoomableImage({
   const [isOpen, setIsOpen] = useState(false);
   const [scale, setScale] = useState(MIN_SCALE);
   const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
+  const [zoomOrigin, setZoomOrigin] = useState<Point>({ x: 50, y: 50 });
   const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef<Point>({ x: 0, y: 0 });
   const dragOffsetRef = useRef<Point>({ x: 0, y: 0 });
@@ -123,12 +129,19 @@ export function ZoomableImage({
       return;
     }
 
-    const originalOverflow = document.body.style.overflow;
+    const originalBodyOverflow = document.body.style.overflow;
+    const originalDocumentOverflow = document.documentElement.style.overflow;
+    const scrollPosition = { x: window.scrollX, y: window.scrollY };
 
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
 
     return () => {
-      document.body.style.overflow = originalOverflow;
+      document.body.style.overflow = originalBodyOverflow;
+      document.documentElement.style.overflow = originalDocumentOverflow;
+      requestAnimationFrame(() => {
+        window.scrollTo(scrollPosition.x, scrollPosition.y);
+      });
     };
   }, [isOpen]);
 
@@ -139,6 +152,7 @@ export function ZoomableImage({
 
     setScale(MIN_SCALE);
     setOffset({ x: 0, y: 0 });
+    setZoomOrigin({ x: 50, y: 50 });
     setIsDragging(false);
     setIsOpen(true);
   }
@@ -147,6 +161,7 @@ export function ZoomableImage({
     setIsOpen(false);
     setScale(MIN_SCALE);
     setOffset({ x: 0, y: 0 });
+    setZoomOrigin({ x: 50, y: 50 });
     setIsDragging(false);
   }
 
@@ -157,6 +172,7 @@ export function ZoomableImage({
 
     if (normalizedScale === MIN_SCALE) {
       setOffset({ x: 0, y: 0 });
+      setZoomOrigin({ x: 50, y: 50 });
     }
   }
 
@@ -164,13 +180,24 @@ export function ZoomableImage({
     openViewer();
   }
 
-  function handleImageClick() {
+  function handleImageClick(event: ReactMouseEvent<HTMLImageElement>) {
     if (hasDraggedRef.current) {
       hasDraggedRef.current = false;
       return;
     }
 
-    updateScale(scale >= 2 ? MIN_SCALE : 2);
+    if (scale >= 2) {
+      updateScale(MIN_SCALE);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+
+    setZoomOrigin({
+      x: ((event.clientX - rect.left) / rect.width) * 100,
+      y: ((event.clientY - rect.top) / rect.height) * 100,
+    });
+    updateScale(2);
   }
 
   function handlePointerDown(event: ReactPointerEvent<HTMLImageElement>) {
@@ -257,6 +284,7 @@ export function ZoomableImage({
               ].join(" ")}
               style={{
                 transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${scale})`,
+                transformOrigin: `${zoomOrigin.x}% ${zoomOrigin.y}%`,
               }}
               onClick={handleImageClick}
               onPointerDown={handlePointerDown}
@@ -279,10 +307,14 @@ export function ZoomableImage({
       <button
         type="button"
         aria-label={alt ? `Открыть изображение: ${alt}` : "Открыть изображение"}
-        className="block size-full cursor-zoom-in border-0 bg-transparent p-0"
+        className={
+          trigger
+            ? triggerClassName
+            : "block size-full cursor-zoom-in border-0 bg-transparent p-0"
+        }
         onClick={handlePreviewClick}
       >
-        <img {...imageProps} src={src} alt={alt} className={className} />
+        {trigger ?? <img {...imageProps} src={src} alt={alt} className={className} />}
       </button>
       {viewer}
     </span>

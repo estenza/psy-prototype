@@ -1,17 +1,19 @@
 "use client";
 
-import { startTransition } from "react";
+import { startTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/layout/page-header";
 
 type HistoryPageHeaderProps = {
   alwaysUseFallback?: boolean;
+  action?: ReactNode;
   fallbackHref?: string;
   title?: React.ReactNode;
 };
 
 export function HistoryPageHeader({
   alwaysUseFallback = false,
+  action,
   fallbackHref = "/",
   title,
 }: HistoryPageHeaderProps) {
@@ -30,6 +32,7 @@ export function HistoryPageHeader({
 
   return (
     <PageHeader
+      action={action}
       onBack={handleBack}
       title={title}
     />

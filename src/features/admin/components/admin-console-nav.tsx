@@ -43,6 +43,7 @@ const EMPTY_UNCHECKED_REPORTS_COUNTS: AdminReportsUncheckedCounts = {
 };
 
 type AdminConsoleNavProps = {
+  newApplicationsCount?: number;
   selectedHref: string;
   uncheckedReportsCounts?: AdminReportsUncheckedCounts;
 };
@@ -69,6 +70,7 @@ function adminMenuItemClassName({
 }
 
 export function AdminConsoleNav({
+  newApplicationsCount = 0,
   selectedHref,
   uncheckedReportsCounts = EMPTY_UNCHECKED_REPORTS_COUNTS,
 }: AdminConsoleNavProps) {
@@ -118,19 +120,31 @@ export function AdminConsoleNav({
     <nav aria-label="Админская навигация" className="flex flex-col items-stretch">
       {ADMIN_MENU_ITEMS.map((item) => {
         const isActive = isItemActive(item.href);
+        const isApplicationsItem = item.href === "/admin/applications";
+        const shouldShowApplicationsBadge = isApplicationsItem && newApplicationsCount > 0;
 
         return (
           <Link
             key={item.href}
             href={item.href}
             aria-current={isActive ? "page" : undefined}
+            aria-label={
+              shouldShowApplicationsBadge
+                ? `${item.label}, ${newApplicationsCount} новых`
+                : undefined
+            }
             onClick={(event) => handleItemClick(event, item.href)}
             className={adminMenuItemClassName({
-              className: "justify-start",
+              className: "justify-start gap-2",
               isActive,
             })}
           >
             <span className="min-w-0 truncate">{item.label}</span>
+            {shouldShowApplicationsBadge ? (
+              <span className="ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--accent-primary)] px-2 text-[12px] font-semibold leading-none text-white">
+                {newApplicationsCount > 99 ? "99+" : newApplicationsCount}
+              </span>
+            ) : null}
           </Link>
         );
       })}
@@ -142,8 +156,8 @@ export function AdminConsoleNav({
           aria-controls="admin-reports-submenu"
           aria-label={
             shouldShowReportsTotalBadge
-              ? `Репорты, ${uncheckedReportsCounts.total} непроверенных`
-              : "Репорты"
+              ? `Жалобы, ${uncheckedReportsCounts.total} непроверенных`
+              : "Жалобы"
           }
           onClick={() => setIsReportsMenuOpen((currentValue) => !currentValue)}
           className={adminMenuItemClassName({
@@ -151,7 +165,7 @@ export function AdminConsoleNav({
             isActive: isReportsActive,
           })}
         >
-          <span className="min-w-0 truncate">Репорты</span>
+          <span className="min-w-0 truncate">Жалобы</span>
           {shouldShowReportsTotalBadge ? (
             <span className="ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--accent-primary)] px-2 text-[12px] font-semibold leading-none text-white">
               {uncheckedReportsCounts.total > 99 ? "99+" : uncheckedReportsCounts.total}

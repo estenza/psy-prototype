@@ -12,12 +12,23 @@ function clampPostBody(text: string) {
 
 function normalizeRichTextContent(content: string) {
   if (typeof window !== "undefined") {
-    const parsedContent = new window.DOMParser().parseFromString(content, "text/html");
+    const blockSeparatedContent = content.replace(
+      /<\/(?:blockquote|div|h1|h2|h3|li|ol|p|ul)>/gi,
+      " $& ",
+    );
+    const parsedContent = new window.DOMParser().parseFromString(
+      blockSeparatedContent,
+      "text/html",
+    );
 
     return parsedContent.body.textContent?.replace(/\s+/g, " ").trim() ?? "";
   }
 
-  return content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return content
+    .replace(/<\/(?:blockquote|div|h1|h2|h3|li|ol|p|ul)>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function getPostBodyText(post: Post) {

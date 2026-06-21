@@ -1,5 +1,5 @@
 export const questionButtonClassName =
-  "inline-flex h-5 w-5 items-center justify-center rounded-full bg-[rgba(120,120,128,0.16)] text-[var(--label-tertiary)] transition-colors hover:bg-[rgba(120,120,128,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent-soft)]";
+  "inline-flex h-5 w-5 items-center justify-center rounded-full bg-[rgba(120,120,128,0.16)] text-[var(--label-tertiary)] transition-colors hover:bg-[rgba(120,120,128,0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary-soft)]";
 
 export function QuestionButtonIcon() {
   return (

@@ -8,6 +8,7 @@ import {
   normalizeAdminPostsFilters,
 } from "@/features/feed/lib/admin-posts-repository";
 import { getUncheckedAdminReportsCounts } from "@/features/reports/lib/reports-service";
+import { countNewSpecialistApplications } from "@/features/specialists/lib/specialist-applications-repository";
 
 export default async function AdminPostsPage({
   searchParams,
@@ -31,8 +32,9 @@ export default async function AdminPostsPage({
 
   const resolvedSearchParams = await searchParams;
   const filters = normalizeAdminPostsFilters(resolvedSearchParams);
-  const [posts, uncheckedReportsCounts] = await Promise.all([
+  const [posts, newApplicationsCount, uncheckedReportsCounts] = await Promise.all([
     listAdminPosts(filters),
+    countNewSpecialistApplications(),
     getUncheckedAdminReportsCounts(),
   ]);
 
@@ -40,6 +42,7 @@ export default async function AdminPostsPage({
     <AdminConsoleShell
       contentClassName="min-w-[1180px]"
       currentUser={currentUser}
+      newApplicationsCount={newApplicationsCount}
       selectedHref="/admin/posts"
       uncheckedReportsCounts={uncheckedReportsCounts}
     >

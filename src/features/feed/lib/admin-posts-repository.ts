@@ -43,7 +43,11 @@ type AdminPostRow = {
 };
 
 function normalizeHtmlText(content: string) {
-  return content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return content
+    .replace(/<\/(?:blockquote|div|h1|h2|h3|li|ol|p|ul)>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function buildUserHandle(row: {

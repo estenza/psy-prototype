@@ -133,7 +133,7 @@ export function AdminOtpSignIn({ redirectPath }: { redirectPath: string }) {
   }
 
   return (
-    <div className="modal-surface surface-elevated w-full max-w-[400px] p-6">
+    <div className="modal-surface surface-elevated w-full max-w-[400px] p-5">
       {accessError && (
         <div className="mb-4 rounded-xl bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--danger)]">
           {accessError}
@@ -246,7 +246,7 @@ export function AdminOtpSignIn({ redirectPath }: { redirectPath: string }) {
             ) : (
               <button
                 type="button"
-                className="type-caption font-semibold text-[var(--label-primary)] underline decoration-[var(--underline-primary)] underline-offset-4 disabled:opacity-50"
+                className="app-link-underline-always type-caption font-semibold text-[var(--label-primary)] disabled:opacity-50"
                 onClick={handleResend}
                 disabled={isSubmitting}
               >

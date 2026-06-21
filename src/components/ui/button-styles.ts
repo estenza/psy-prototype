@@ -28,7 +28,7 @@ export const buttonSizeMap = {
   lg: "lg",
 } as const satisfies Record<ButtonSize, "sm" | "md" | "lg">;
 
-export const buttonControlSizeClassMap = {
+const buttonControlSizeClassMap = {
   xs: "!h-7 !min-h-7 px-3 !text-[14px] !leading-5",
   s: "!h-9 !min-h-9 px-4 !text-[14px] !leading-5",
   m: "!h-11 !min-h-11 px-5 !text-[16px] !leading-6",
@@ -38,7 +38,7 @@ export const buttonControlSizeClassMap = {
   lg: "!h-[52px] !min-h-[52px] px-4 !text-[18px] !leading-7",
 } as const satisfies Record<ButtonSize, string>;
 
-export const iconButtonControlSizeClassMap = {
+const iconButtonControlSizeClassMap = {
   xs: "!h-7 !min-h-7 !w-7 !min-w-7 !p-0",
   s: "!h-9 !min-h-9 !w-9 !min-w-9 !p-0",
   m: "!h-11 !min-h-11 !w-11 !min-w-11 !p-0",

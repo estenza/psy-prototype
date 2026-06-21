@@ -47,8 +47,8 @@ export function FeedToolbar({
   });
 
   return (
-    <div className="app-feed-toolbar surface-primary border-separator relative z-30 px-0 pb-3 pt-4 min-[480px]:pb-6 min-[480px]:pt-8">
-      <div className="relative z-40 flex items-center justify-start gap-0 text-sm">
+    <div className="app-feed-toolbar surface-primary border-separator relative z-30 px-0 pb-3 pt-4 min-[480px]:pb-6 min-[480px]:pt-6">
+      <div className="relative z-40 flex items-center justify-start gap-2 text-sm">
         <ResponsiveSelectionMenu
           ariaLabel="Фильтр по теме"
           value={activeTopic}

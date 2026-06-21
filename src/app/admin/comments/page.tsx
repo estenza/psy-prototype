@@ -8,6 +8,7 @@ import {
   normalizeAdminCommentsFilters,
 } from "@/features/comments/lib/admin-comments-repository";
 import { getUncheckedAdminReportsCounts } from "@/features/reports/lib/reports-service";
+import { countNewSpecialistApplications } from "@/features/specialists/lib/specialist-applications-repository";
 
 export default async function AdminCommentsPage({
   searchParams,
@@ -31,8 +32,9 @@ export default async function AdminCommentsPage({
 
   const resolvedSearchParams = await searchParams;
   const filters = normalizeAdminCommentsFilters(resolvedSearchParams);
-  const [comments, uncheckedReportsCounts] = await Promise.all([
+  const [comments, newApplicationsCount, uncheckedReportsCounts] = await Promise.all([
     listAdminComments(filters),
+    countNewSpecialistApplications(),
     getUncheckedAdminReportsCounts(),
   ]);
 
@@ -40,6 +42,7 @@ export default async function AdminCommentsPage({
     <AdminConsoleShell
       contentClassName="min-w-[1180px]"
       currentUser={currentUser}
+      newApplicationsCount={newApplicationsCount}
       selectedHref="/admin/comments"
       uncheckedReportsCounts={uncheckedReportsCounts}
     >

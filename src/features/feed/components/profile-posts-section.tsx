@@ -46,9 +46,9 @@ export function ProfilePostsSection({
   });
 
   return (
-    <section className="mx-auto w-full min-w-0 max-w-[672px]">
+    <section className="mx-auto w-full min-w-0 max-w-[var(--app-shell-primary-column-width)]">
       <div
-        className={`pb-8 min-[480px]:pb-24 ${
+        className={`pb-8 min-[480px]:pb-12 ${
           flushTop ? "" : "pt-8"
         }`.trim()}
       >
@@ -86,7 +86,7 @@ export function ProfilePostsSection({
                   }}
                 >
                   <div
-                    className={`surface-card feed-card-surface relative px-3 py-4 min-[480px]:px-5 min-[480px]:px-6 ${
+                    className={`surface-card feed-card-surface relative px-3 py-4 min-[480px]:px-5 ${
                       isHighlighted ? "feed-post-flash" : ""
                     }`}
                   >

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { LegalInfo } from "@/components/layout/legal-info";
 
 type SidebarColumnProps = {
   children?: ReactNode;
@@ -10,8 +9,6 @@ export function SidebarColumn({
   children,
   hideContent = false,
 }: SidebarColumnProps) {
-  const hasCustomContent = Boolean(children);
-
   return (
     <aside
       data-testid="sidebarColumn"
@@ -28,19 +25,15 @@ export function SidebarColumn({
           <div
             data-testid="sidebarColumnContent"
             className={`min-[1140px]:w-full ${
-              hasCustomContent
+              children
                 ? "min-[1140px]:flex-1"
-                : "min-[1140px]:flex min-[1140px]:h-full min-[1140px]:flex-col min-[1140px]:justify-end min-[1140px]:pb-12"
+                : "min-[1140px]:hidden"
             } ${
               hideContent ? "pointer-events-none invisible" : ""
             }`.trim()}
             aria-hidden={hideContent}
           >
-            {hasCustomContent ? (
-              children
-            ) : (
-              <LegalInfo className="w-full pl-6 pt-8" />
-            )}
+            {children}
           </div>
         </div>
       </div>

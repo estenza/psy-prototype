@@ -3,7 +3,6 @@
 import {
   ErrorMessage,
   Input,
-  Label,
   ListBox,
   Select,
   TextArea,
@@ -11,10 +10,12 @@ import {
   cn,
 } from "@heroui/react";
 import {
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type HTMLAttributes,
+  type KeyboardEventHandler,
+  type MouseEventHandler,
   type ReactNode,
 } from "react";
 import {
@@ -30,15 +31,12 @@ import { CheckIndicatorIcon } from "@/components/ui/icons";
 
 export {
   fieldControlDateTriggerClassName,
-  fieldControlDisabledClassName,
   fieldControlInputClassName,
   fieldControlLabelClassName,
-  fieldControlPhoneGroupClassName,
   fieldControlSelectButtonClassName,
   fieldControlSelectItemClassName,
   fieldControlSelectItemIndicatorClassName,
   fieldControlSelectTriggerClassName,
-  fieldControlTextareaClassName,
 } from "@/components/ui/field-control-styles";
 
 type TextInputFieldProps = {
@@ -55,6 +53,8 @@ type TextInputFieldProps = {
   name?: string;
   onBlur?: (value: string) => void;
   onChange: (value: string) => void;
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
+  onMouseDown?: MouseEventHandler<HTMLInputElement>;
   placeholder: string;
   prefix?: ReactNode;
   spellCheck?: boolean;
@@ -67,7 +67,7 @@ type TextareaFieldProps = {
   disabled?: boolean;
   error?: string;
   helper?: ReactNode;
-  label: string;
+  label?: string;
   maxLength?: number;
   minHeightClassName?: string;
   name?: string;
@@ -88,7 +88,7 @@ type SelectFieldProps = {
   value: string;
 };
 
-export function FieldControlError({ children }: { children?: ReactNode }) {
+function FieldControlError({ children }: { children?: ReactNode }) {
   return children ? (
     <ErrorMessage className="mt-0.5 type-caption text-[var(--danger)]">
       {children}
@@ -98,10 +98,48 @@ export function FieldControlError({ children }: { children?: ReactNode }) {
 
 export function FieldControlLabel({ children }: { children: ReactNode }) {
   return (
-    <Label className={fieldControlLabelClassName}>
+    <span className={fieldControlLabelClassName}>
       {children}
-    </Label>
+    </span>
   );
+}
+
+function getScrollableAncestors(element: HTMLElement) {
+  const scrollableAncestors: HTMLElement[] = [];
+  let parent = element.parentElement;
+
+  while (parent) {
+    const style = window.getComputedStyle(parent);
+    const canScrollY =
+      /(auto|scroll|overlay)/.test(style.overflowY)
+      && parent.scrollHeight > parent.clientHeight;
+
+    if (canScrollY) {
+      scrollableAncestors.push(parent);
+    }
+
+    parent = parent.parentElement;
+  }
+
+  return scrollableAncestors;
+}
+
+function resizeTextareaWithoutScrollJump(textarea: HTMLTextAreaElement) {
+  const scrollableAncestors = getScrollableAncestors(textarea);
+  const ancestorScrollPositions = scrollableAncestors.map((ancestor) => ({
+    element: ancestor,
+    scrollTop: ancestor.scrollTop,
+  }));
+  const windowScrollX = window.scrollX;
+  const windowScrollY = window.scrollY;
+
+  textarea.style.height = "auto";
+  textarea.style.height = `${textarea.scrollHeight}px`;
+
+  ancestorScrollPositions.forEach(({ element, scrollTop }) => {
+    element.scrollTop = scrollTop;
+  });
+  window.scrollTo(windowScrollX, windowScrollY);
 }
 
 export function TextInputField({
@@ -118,6 +156,8 @@ export function TextInputField({
   name,
   onBlur,
   onChange,
+  onKeyDown,
+  onMouseDown,
   placeholder,
   prefix,
   spellCheck = true,
@@ -158,6 +198,8 @@ export function TextInputField({
           }}
           onChange={(event) => onChange(event.target.value)}
           onFocus={() => setIsFocused(true)}
+          onKeyDown={onKeyDown}
+          onMouseDown={onMouseDown}
           placeholder={placeholder}
           spellCheck={spellCheck}
           type={type}
@@ -193,23 +235,24 @@ export function TextareaField({
 }: TextareaFieldProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const textarea = textareaRef.current;
 
     if (!textarea || !autoResize) {
       return;
     }
 
-    textarea.style.height = "0px";
-    textarea.style.height = `${textarea.scrollHeight}px`;
+    resizeTextareaWithoutScrollJump(textarea);
   }, [autoResize, value]);
 
   return (
     <TextField isInvalid={Boolean(error)} className="grid gap-2 text-sm">
-      <span className="flex items-center justify-between gap-3">
-        <FieldControlLabel>{label}</FieldControlLabel>
-        {helper}
-      </span>
+      {label || helper ? (
+        <span className="flex items-center justify-between gap-3">
+          {label ? <FieldControlLabel>{label}</FieldControlLabel> : null}
+          {helper}
+        </span>
+      ) : null}
       <TextArea
         ref={textareaRef}
         rows={rows}
@@ -224,8 +267,7 @@ export function TextareaField({
             return;
           }
 
-          event.currentTarget.style.height = "0px";
-          event.currentTarget.style.height = `${event.currentTarget.scrollHeight}px`;
+          resizeTextareaWithoutScrollJump(event.currentTarget);
         }}
         placeholder={placeholder}
         className={cn(

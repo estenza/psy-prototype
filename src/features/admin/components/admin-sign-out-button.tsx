@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LogOutIcon } from "@/components/ui/icons";
 import { dispatchAuthStateChanged } from "@/features/auth/hooks/use-current-user";
+import { clearTopicDraft } from "@/features/topic-creation/lib/draft-storage";
 
 export function AdminSignOutButton() {
   const router = useRouter();
@@ -17,6 +18,7 @@ export function AdminSignOutButton() {
       await fetch("/api/auth/sign-out", {
         method: "POST",
       });
+      clearTopicDraft();
       dispatchAuthStateChanged();
       router.refresh();
       router.push("/");

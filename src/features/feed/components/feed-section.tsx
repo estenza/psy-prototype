@@ -36,7 +36,7 @@ export function FeedSection({ initialPageInfo, initialPosts }: FeedSectionProps)
   } = useFeed({ initialPageInfo, initialPosts });
 
   return (
-    <section className="mx-auto w-full min-w-0 max-w-[672px]">
+    <section className="mx-auto w-full min-w-0 max-w-[var(--app-shell-primary-column-width)]">
       <FeedToolbar
         activeTopic={activeTopic}
         sortMode={sortMode}
@@ -46,7 +46,7 @@ export function FeedSection({ initialPageInfo, initialPosts }: FeedSectionProps)
         onViewModeChange={setViewMode}
       />
 
-      <div className="px-0 min-[480px]:pb-12 min-[480px]:pb-24">
+      <div className="px-0 min-[480px]:pb-12">
         <div className="space-y-2 min-[480px]:space-y-3 min-[480px]:space-y-4">
           {feed.length > 0 ? (
             feed.map((post) => {
@@ -80,7 +80,7 @@ export function FeedSection({ initialPageInfo, initialPosts }: FeedSectionProps)
                   }}
                 >
                   <div
-                    className={`surface-card feed-card-surface relative px-3 py-4 min-[480px]:px-5 min-[480px]:px-6 ${
+                    className={`surface-card feed-card-surface relative px-3 py-4 min-[480px]:px-5 ${
                       isHighlighted ? "feed-post-flash" : ""
                     }`}
                   >
@@ -99,10 +99,10 @@ export function FeedSection({ initialPageInfo, initialPosts }: FeedSectionProps)
             <ContentPlaceholder
               title={activeTopic === "all"
                 ? "Пока никто ничего не запостил :("
-                : "Пока нет тем по этому фильтру"}
+                : "Пока здесь пусто"}
               description={activeTopic === "all"
                 ? "Напишите первый пост, и он сразу появится в ленте"
-                : "Попробуйте выбрать другую тему или вернитесь к общей ленте. Все публикации остаются в одном потоке, а темы работают как фильтр и метаданные."}
+                : "В этой теме ещё нет публикаций. Можно выбрать другую тему, вернуться к общей ленте или написать первый пост."}
               action={activeTopic === "all" ? (
                 <Link
                   href="/create-topic?returnTo=%2F"

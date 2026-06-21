@@ -19,7 +19,7 @@ export function ContentPlaceholder({
 }: ContentPlaceholderProps) {
   return (
     <div
-      className={`surface-elevated rounded-[28px] px-6 py-12 text-center ${className}`.trim()}
+      className={`surface-elevated rounded-[28px] px-5 py-12 text-center ${className}`.trim()}
     >
       <TitleTag className={`mx-auto max-w-[400px] ${titleClassName}`.trim()}>
         {title}
