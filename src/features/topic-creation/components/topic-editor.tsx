@@ -670,8 +670,7 @@ export function TopicEditor({
 
         <div
           ref={contentScrollRef}
-          data-allow-native-wheel="true"
-          className="topic-editor-content relative max-h-[480px] overflow-y-auto overscroll-contain"
+          className="topic-editor-content relative"
         >
           {isEditorEmpty ? (
             <p
