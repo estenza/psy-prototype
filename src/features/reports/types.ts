@@ -1,23 +1,32 @@
-export type ContentReportObjectType = "comment" | "post";
+export type ContentReportObjectType =
+  | "comment"
+  | "expert_post"
+  | "post"
+  | "specialist_article"
+  | "specialist_profile";
 
 export type ContentReportReason =
-  | "abuse"
-  | "illegal"
+  | "abuse_threats"
+  | "dangerous_advice"
   | "misleading"
   | "other"
-  | "politics"
-  | "pornography"
-  | "spam"
-  | "violence";
+  | "privacy"
+  | "self_harm_violence"
+  | "spam_fraud"
+  | "unsafe_communication";
 
 export type ContentReportStatus =
-  | "action_taken"
-  | "dismissed"
-  | "open"
-  | "reviewed";
+  | "accepted"
+  | "closed"
+  | "in_review"
+  | "new"
+  | "rejected";
+
+export type ContentReportPriority = "high" | "normal";
 
 export type AdminReportsFilters = {
   objectType: ContentReportObjectType | "all";
+  priority: ContentReportPriority | "all";
   reason: ContentReportReason | "all";
   search: string;
   status: ContentReportStatus | "all";
@@ -30,11 +39,14 @@ export type AdminReportsUncheckedCounts = {
 };
 
 export type AdminReportAction =
+  | "accept-report"
   | "ban-author"
+  | "close-report"
   | "delete-content"
-  | "dismiss"
   | "hide-content"
-  | "mark-reviewed";
+  | "reject-report"
+  | "restore-content"
+  | "start-review";
 
 export type AdminReportItem = {
   id: string;
@@ -47,8 +59,15 @@ export type AdminReportItem = {
   reason: ContentReportReason;
   details: string | null;
   status: ContentReportStatus;
+  priority: ContentReportPriority;
   contentStatus: string | null;
   contentFragment: string;
+  targetSnapshotTitle: string | null;
+  targetSnapshotText: string | null;
+  targetSnapshotMetadata: Record<string, unknown> | null;
+  adminNote: string | null;
+  sameTargetReportsCount: number;
+  reporterReportsCount: number;
   reporter: {
     id: string;
     name: string;
@@ -62,11 +81,14 @@ export type AdminReportItem = {
 };
 
 export type CreateContentReportPayload = {
+  targetId?: string | null;
+  targetType?: ContentReportObjectType | null;
   reason?: ContentReportReason | null;
   details?: string | null;
 };
 
 export type ContentReportResponse = {
+  duplicate?: boolean;
   ok: true;
 };
 

@@ -102,6 +102,7 @@ type PostCommentBaseRow = {
   parent_comment_id: string | null;
   root_comment_id: string | null;
   depth: number;
+  body_text: string;
   created_at: string;
   status: CommentStatus;
 };
@@ -846,6 +847,7 @@ async function findPostCommentBaseById(commentId: string) {
         parent_comment_id,
         root_comment_id,
         depth,
+        body_text,
         created_at::text AS created_at,
         status
       FROM post_comments
@@ -864,6 +866,7 @@ async function findPostCommentBaseById(commentId: string) {
         parent_comment_id,
         root_comment_id,
         depth,
+        body_text,
         created_at,
         status
       FROM post_comments
@@ -1453,6 +1456,12 @@ export async function reportPostComment(params: {
     normalizedReason && !isContentReportReason(normalizedReason)
       ? normalizedReason
       : null;
+  const contentReportPriority =
+    contentReportReason === "self_harm_violence" ? "high" : "normal";
+  const contentReportMetadata = JSON.stringify({
+    commentId: params.commentId,
+    postId: comment.post_id,
+  });
 
   if (isPostgresAuthEnabled()) {
     await execAuthPostgres(
@@ -1488,18 +1497,14 @@ export async function reportPostComment(params: {
         reason,
         details,
         status,
+        priority,
+        target_snapshot_text,
+        target_snapshot_metadata,
         created_at,
         updated_at
       )
-      VALUES ($1, 'comment', $2, $3, $4, $5, $6, $7, $8, 'open', $9, $10)
-      ON CONFLICT (object_type, object_id, reporter_user_id)
-      DO UPDATE SET
-        reason = EXCLUDED.reason,
-        details = EXCLUDED.details,
-        status = 'open',
-        updated_at = EXCLUDED.updated_at,
-        resolved_at = NULL,
-        resolved_by_user_id = NULL`,
+      VALUES ($1, 'comment', $2, $3, $4, $5, $6, $7, $8, 'new', $9, $10, $11::jsonb, $12, $13)
+      ON CONFLICT (object_type, object_id, reporter_user_id) DO NOTHING`,
       [
         randomUUID(),
         params.commentId,
@@ -1509,6 +1514,9 @@ export async function reportPostComment(params: {
         comment.author_user_id,
         contentReportReason,
         contentReportDetails,
+        contentReportPriority,
+        comment.body_text,
+        contentReportMetadata,
         timestamp,
         timestamp,
       ],
@@ -1546,21 +1554,17 @@ export async function reportPostComment(params: {
           comment_id,
           reporter_user_id,
           content_author_user_id,
-          reason,
-          details,
-          status,
-          created_at,
-          updated_at
-        )
-        VALUES (?, 'comment', ?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)
-        ON CONFLICT(object_type, object_id, reporter_user_id)
-        DO UPDATE SET
-          reason = excluded.reason,
-          details = excluded.details,
-          status = 'open',
-          updated_at = excluded.updated_at,
-          resolved_at = NULL,
-          resolved_by_user_id = NULL`,
+        reason,
+        details,
+        status,
+        priority,
+        target_snapshot_text,
+        target_snapshot_metadata,
+        created_at,
+        updated_at
+      )
+        VALUES (?, 'comment', ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?)
+        ON CONFLICT(object_type, object_id, reporter_user_id) DO NOTHING`,
       )
       .run(
         randomUUID(),
@@ -1571,6 +1575,9 @@ export async function reportPostComment(params: {
         comment.author_user_id,
         contentReportReason,
         contentReportDetails,
+        contentReportPriority,
+        comment.body_text,
+        contentReportMetadata,
         timestamp,
         timestamp,
       );

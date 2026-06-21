@@ -1,9 +1,7 @@
 "use client";
 
-import { Modal, Radio, RadioGroup } from "@heroui/react";
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DeleteOutlineIcon,
@@ -13,8 +11,9 @@ import {
 } from "@/components/ui/icons";
 import { MoreMenuButton } from "@/components/ui/more-menu-button";
 import { ResponsiveActionMenu } from "@/components/ui/responsive-action-menu";
-import { REPORT_REASONS } from "@/features/reports/lib/report-copy";
-import type { ContentReportReason } from "@/features/reports/types";
+import { useAuthClient } from "@/features/auth/components/auth-required-provider";
+import { ContentReportDialog } from "@/features/reports/components/content-report-dialog";
+import type { CreateContentReportPayload } from "@/features/reports/types";
 
 type CommentMoreMenuProps = {
   canReport: boolean;
@@ -26,7 +25,7 @@ type CommentMoreMenuProps = {
   onDelete: () => Promise<void> | void;
   onEdit: () => void;
   onBlock: () => void;
-  onReport: (reason: ContentReportReason) => Promise<void> | void;
+  onReport: (payload: Pick<CreateContentReportPayload, "details" | "reason">) => Promise<void> | void;
 };
 
 type CommentMenuItem = {
@@ -48,6 +47,7 @@ export function CommentMoreMenu({
   onBlock,
   onReport,
 }: CommentMoreMenuProps) {
+  const { openAuthModal } = useAuthClient();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleteSubmitting, setIsDeleteSubmitting] = useState(false);
   const [deleteErrorMessage, setDeleteErrorMessage] = useState<string | null>(null);
@@ -55,7 +55,6 @@ export function CommentMoreMenu({
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
   const [isReportSubmitting, setIsReportSubmitting] = useState(false);
   const [reportErrorMessage, setReportErrorMessage] = useState<string | null>(null);
-  const [reportReason, setReportReason] = useState<ContentReportReason>("spam");
 
   const items: CommentMenuItem[] =
     isViewerAuthenticated && viewerOwnsComment
@@ -83,8 +82,15 @@ export function CommentMoreMenu({
             id: "report",
             label: "Пожаловаться",
             icon: <FlagIcon />,
-            disabled: !canReport,
+            disabled: isViewerAuthenticated ? !canReport : false,
             onSelect: () => {
+              if (!isViewerAuthenticated) {
+                openAuthModal({
+                  methodTitle: "Войдите, чтобы отправить жалобу",
+                });
+                return;
+              }
+
               setReportErrorMessage(null);
               setIsReportDialogOpen(true);
             },
@@ -158,96 +164,34 @@ export function CommentMoreMenu({
       ) : null}
 
       {isReportDialogOpen ? (
-        <Modal.Backdrop
-          isOpen
-          variant="opaque"
-          isDismissable={!isReportSubmitting}
-          onClick={(event) => {
-            const target = event.target instanceof HTMLElement ? event.target : null;
-            if (target?.closest('[data-slot="modal-dialog"]')) return;
-            if (!isReportSubmitting) setIsReportDialogOpen(false);
+        <ContentReportDialog
+          ariaLabel="Пожаловаться на комментарий"
+          errorMessage={reportErrorMessage}
+          isSubmitting={isReportSubmitting}
+          onClose={() => {
+            setIsReportDialogOpen(false);
+            setReportErrorMessage(null);
           }}
-          className="fixed inset-0 z-[320]"
-        >
-          <Modal.Container scroll="outside" className="!p-4">
-            <Modal.Dialog
-              aria-label="Пожаловаться на комментарий"
-              className="modal-surface w-full max-w-[460px] p-5"
-            >
-              <Modal.Body className="flex flex-col gap-5 p-0">
-                <div className="flex flex-col gap-2">
-                  <h3 className="type-h3 font-bold text-[var(--label-primary)]">
-                    О чем хотите сообщить?
-                  </h3>
-                  <p className="type-caption text-[var(--label-secondary)]">
-                    Выберите категорию, которая лучше всего описывает ваш вопрос
-                  </p>
-                </div>
+          onSubmit={(payload) => {
+            setIsReportSubmitting(true);
+            setReportErrorMessage(null);
 
-                <RadioGroup
-                  aria-label="Причина жалобы"
-                  value={reportReason}
-                  onChange={(value) => setReportReason(value as ContentReportReason)}
-                  isDisabled={isReportSubmitting}
-                  orientation="horizontal"
-                  className="report-reason-radio-listbox"
-                >
-                  {REPORT_REASONS.map((reason) => (
-                    <Radio
-                      key={reason.value}
-                      value={reason.value}
-                      className="report-reason-radio-item interactive-list-item"
-                    >
-                      <Radio.Control className="report-reason-radio-control">
-                        <Radio.Indicator />
-                      </Radio.Control>
-                      <Radio.Content className="type-body text-[var(--label-primary)]">
-                        {reason.label}
-                      </Radio.Content>
-                    </Radio>
-                  ))}
-                </RadioGroup>
-
-                {reportErrorMessage ? (
-                  <p className="text-sm text-[var(--danger)]">
-                    {reportErrorMessage}
-                  </p>
-                ) : null}
-
-                <div className="flex justify-end">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    className="min-w-[132px] !justify-center"
-                    disabled={isReportSubmitting}
-                    isLoading={isReportSubmitting}
-                    onClick={() => {
-                      setIsReportSubmitting(true);
-                      setReportErrorMessage(null);
-
-                      Promise.resolve(onReport(reportReason))
-                        .then(() => {
-                          setIsReportDialogOpen(false);
-                        })
-                        .catch((error: unknown) => {
-                          setReportErrorMessage(
-                            error instanceof Error
-                              ? error.message
-                              : "Не удалось отправить жалобу.",
-                          );
-                        })
-                        .finally(() => {
-                          setIsReportSubmitting(false);
-                        });
-                    }}
-                  >
-                    Отправить
-                  </Button>
-                </div>
-              </Modal.Body>
-            </Modal.Dialog>
-          </Modal.Container>
-        </Modal.Backdrop>
+            Promise.resolve(onReport(payload))
+              .then(() => {
+                setIsReportDialogOpen(false);
+              })
+              .catch((error: unknown) => {
+                setReportErrorMessage(
+                  error instanceof Error
+                    ? error.message
+                    : "Не удалось отправить жалобу.",
+                );
+              })
+              .finally(() => {
+                setIsReportSubmitting(false);
+              });
+          }}
+        />
       ) : null}
     </>
   );

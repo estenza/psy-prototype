@@ -1,5 +1,10 @@
 import type { PostIntent, PostTopic } from "@/types/post-taxonomy";
 import type { UserSummary } from "@/types/user";
+import type {
+  POST_CONTENT_TYPES,
+  POST_MUTATION_SOURCES,
+  POST_ROUTE_ERROR_CODES,
+} from "@/features/feed/constants/post-mutation";
 
 export type Post = {
   id: string;
@@ -31,8 +36,10 @@ export type Post = {
   };
   editorState?: {
     content: string;
+    coverImageUrl: string | null;
     intent: PostIntent;
     subtopic: string | null;
+    summary: string;
     topic: PostTopic | null;
     title: string;
   };
@@ -95,10 +102,23 @@ export type ApiPostRecord = {
   };
 };
 
+export type PostMutationSource =
+  (typeof POST_MUTATION_SOURCES)[keyof typeof POST_MUTATION_SOURCES];
+
+export type PostContentType =
+  (typeof POST_CONTENT_TYPES)[keyof typeof POST_CONTENT_TYPES];
+
+export type PostRouteErrorCode =
+  (typeof POST_ROUTE_ERROR_CODES)[keyof typeof POST_ROUTE_ERROR_CODES];
+
 export type PostMutationPayload = {
   content: string;
+  contentType?: PostContentType;
+  coverImageUrl?: string | null;
   intent: PostIntent;
+  source?: PostMutationSource;
   subtopic?: string | null;
+  summary?: string | null;
   title: string;
   topic: PostTopic | null;
 };
@@ -109,8 +129,9 @@ export type PostMutationResponse = {
 };
 
 export type PostRouteErrorResponse = {
+  code?: PostRouteErrorCode;
   error: string;
-  fieldErrors?: Partial<Record<"content" | "intent" | "subtopic" | "title" | "topic", string>>;
+  fieldErrors?: Partial<Record<"content" | "intent" | "subtopic" | "summary" | "title" | "topic", string>>;
 };
 
 export type PostsResponsePayload = {

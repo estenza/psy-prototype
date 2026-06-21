@@ -13,12 +13,45 @@ import { AdminReportsTable } from "@/features/reports/components/admin-reports-t
 import {
   ADMIN_REPORT_ACTION_LABELS,
   ADMIN_REPORT_ACTIONS,
+  REPORT_OBJECT_TYPE_LABELS,
+  REPORT_PRIORITY_LABELS,
+  REPORT_REASON_LABELS,
+  REPORT_STATUS_LABELS,
 } from "@/features/reports/lib/report-copy";
 import type {
   AdminReportAction,
   AdminReportItem,
   AdminReportsFilters,
 } from "@/features/reports/types";
+
+const filterSelectClassName =
+  "h-10 rounded-[16px] border border-[var(--separator-primary)] bg-[var(--background-elevated)] px-3 type-caption text-[var(--label-primary)] outline-none transition-colors focus:border-[var(--accent-primary)]";
+
+function FilterSelect({
+  label,
+  name,
+  options,
+  value,
+}: {
+  label: string;
+  name: string;
+  options: Array<{ label: string; value: string }>;
+  value: string;
+}) {
+  return (
+    <label className="flex min-w-[160px] flex-col gap-2 text-sm">
+      <span className="font-medium">{label}</span>
+      <select name={name} defaultValue={value} className={filterSelectClassName}>
+        <option value="all">Все</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 type AdminReportsWorkspaceProps = {
   filters: AdminReportsFilters;
@@ -112,7 +145,7 @@ export function AdminReportsWorkspace({
 
   async function applyBatchAction(action: AdminReportAction) {
     if (selectedReportIds.length === 0) {
-      toast.warning("Необходимо выбрать репорт");
+      toast.warning("Необходимо выбрать жалобу");
       return;
     }
 
@@ -171,15 +204,60 @@ export function AdminReportsWorkspace({
   return (
     <>
       <div className="mb-6 flex min-w-max flex-nowrap items-end justify-between gap-3">
-        <form className="w-[320px] flex-none">
+        <form className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-2 text-sm">
             <span className="font-medium">Поиск</span>
             <TextInput
               name="search"
               defaultValue={filters.search}
-              placeholder="Автор, репортёр или текст"
+              placeholder="Автор, отправитель или текст"
             />
           </label>
+          <FilterSelect
+            label="Статус"
+            name="status"
+            value={filters.status}
+            options={Object.entries(REPORT_STATUS_LABELS).map(([value, label]) => ({
+              label,
+              value,
+            }))}
+          />
+          <FilterSelect
+            label="Тип"
+            name="objectType"
+            value={filters.objectType}
+            options={Object.entries(REPORT_OBJECT_TYPE_LABELS).map(([value, label]) => ({
+              label,
+              value,
+            }))}
+          />
+          <FilterSelect
+            label="Причина"
+            name="reason"
+            value={filters.reason}
+            options={Object.entries(REPORT_REASON_LABELS).map(([value, label]) => ({
+              label,
+              value,
+            }))}
+          />
+          <FilterSelect
+            label="Приоритет"
+            name="priority"
+            value={filters.priority}
+            options={Object.entries(REPORT_PRIORITY_LABELS).map(([value, label]) => ({
+              label,
+              value,
+            }))}
+          />
+          <button
+            type="submit"
+            className={buttonClassName({
+              size: "sm",
+              variant: "secondary",
+            })}
+          >
+            Показать
+          </button>
         </form>
 
         <BatchReportActions

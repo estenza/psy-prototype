@@ -8,12 +8,14 @@ import {
   getUncheckedAdminReportsCounts,
   normalizeAdminReportsFilters,
 } from "@/features/reports/lib/reports-service";
+import { countNewSpecialistApplications } from "@/features/specialists/lib/specialist-applications-repository";
 
 export default async function AdminReportsPage({
   searchParams,
 }: {
   searchParams: Promise<{
     objectType?: string;
+    priority?: string;
     reason?: string;
     search?: string;
     status?: string;
@@ -33,8 +35,9 @@ export default async function AdminReportsPage({
 
   const resolvedSearchParams = await searchParams;
   const filters = normalizeAdminReportsFilters(resolvedSearchParams);
-  const [reports, uncheckedReportsCounts] = await Promise.all([
+  const [reports, newApplicationsCount, uncheckedReportsCounts] = await Promise.all([
     getAdminReports(filters),
+    countNewSpecialistApplications(),
     getUncheckedAdminReportsCounts(),
   ]);
 
@@ -42,6 +45,7 @@ export default async function AdminReportsPage({
     <AdminConsoleShell
       contentClassName="min-w-[1180px]"
       currentUser={currentUser}
+      newApplicationsCount={newApplicationsCount}
       selectedHref="/admin/reports"
       uncheckedReportsCounts={uncheckedReportsCounts}
     >

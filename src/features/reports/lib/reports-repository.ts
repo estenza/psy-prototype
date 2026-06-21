@@ -14,8 +14,10 @@ import { findPostById } from "@/features/feed/lib/posts-repository";
 import { isContentReportReason } from "@/features/reports/lib/report-copy";
 import type {
   AdminReportItem,
-  AdminReportsUncheckedCounts,
   AdminReportsFilters,
+  AdminReportsUncheckedCounts,
+  ContentReportObjectType,
+  ContentReportPriority,
   ContentReportReason,
   ContentReportStatus,
 } from "@/features/reports/types";
@@ -24,13 +26,20 @@ type ContentReportRow = {
   id: string;
   created_at: string;
   updated_at: string;
-  object_type: "comment" | "post";
+  object_type: ContentReportObjectType;
   object_id: string;
   post_id: string | null;
   comment_id: string | null;
   reason: ContentReportReason;
   details: string | null;
   status: ContentReportStatus;
+  priority: ContentReportPriority;
+  target_snapshot_title: string | null;
+  target_snapshot_text: string | null;
+  target_snapshot_metadata: string | Record<string, unknown> | null;
+  admin_note: string | null;
+  same_target_reports_count: number | string | null;
+  reporter_reports_count: number | string | null;
   content_status: string | null;
   content_fragment: string | null;
   reporter_user_id: string;
@@ -39,6 +48,42 @@ type ContentReportRow = {
   content_author_user_id: string;
   content_author_display_name: string;
   content_author_nickname: string | null;
+};
+
+type CommentReportTargetRow = {
+  id: string;
+  post_id: string;
+  author_user_id: string;
+  body_text: string;
+  status: string;
+  post_title: string | null;
+};
+
+type ProfileReportTargetRow = {
+  id: string;
+  display_name: string;
+  nickname: string | null;
+  profile_description: string | null;
+  role: string | null;
+  specialist_status: string | null;
+};
+
+type CreateContentReportParams = {
+  actor: SessionUser;
+  authorUserId: string;
+  details?: string | null;
+  objectId: string;
+  objectType: ContentReportObjectType;
+  postId?: string | null;
+  commentId?: string | null;
+  reason: ContentReportReason;
+  targetSnapshotMetadata?: Record<string, unknown> | null;
+  targetSnapshotText?: string | null;
+  targetSnapshotTitle?: string | null;
+};
+
+export type CreateContentReportResult = {
+  duplicate: boolean;
 };
 
 const REPORT_DETAILS_MAX_LENGTH = 1000;
@@ -51,6 +96,19 @@ export class ReportsRepositoryError extends Error {
     this.name = "ReportsRepositoryError";
     this.status = status;
     Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+
+function assertCanSubmitReport(actor: SessionUser) {
+  if (actor.isBanned) {
+    throw new ReportsRepositoryError("Жалобы для этого аккаунта временно недоступны.", 403);
+  }
+
+  if (!canUsePublicActivity(actor)) {
+    throw new ReportsRepositoryError(
+      "Активность для специалистов доступна только после верификации.",
+      403,
+    );
   }
 }
 
@@ -91,7 +149,34 @@ function buildUserHandle(row: {
   });
 }
 
+function parseSnapshotMetadata(
+  value: string | Record<string, unknown> | null,
+): Record<string, unknown> | null {
+  if (!value) {
+    return null;
+  }
+
+  if (typeof value !== "string") {
+    return value;
+  }
+
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed as Record<string, unknown>
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function getReportPriority(reason: ContentReportReason): ContentReportPriority {
+  return reason === "self_harm_violence" ? "high" : "normal";
+}
+
 function mapReportRow(row: ContentReportRow): AdminReportItem {
+  const snapshotText = row.target_snapshot_text ?? row.content_fragment;
+
   return {
     id: row.id,
     createdAt: row.created_at,
@@ -103,8 +188,15 @@ function mapReportRow(row: ContentReportRow): AdminReportItem {
     reason: row.reason,
     details: row.details,
     status: row.status,
+    priority: row.priority,
     contentStatus: row.content_status,
-    contentFragment: trimFragment(row.content_fragment),
+    contentFragment: trimFragment(snapshotText),
+    targetSnapshotTitle: row.target_snapshot_title,
+    targetSnapshotText: snapshotText,
+    targetSnapshotMetadata: parseSnapshotMetadata(row.target_snapshot_metadata),
+    adminNote: row.admin_note,
+    sameTargetReportsCount: Number(row.same_target_reports_count ?? 1),
+    reporterReportsCount: Number(row.reporter_reports_count ?? 1),
     reporter: {
       id: row.reporter_user_id,
       name: row.reporter_display_name,
@@ -153,12 +245,18 @@ function buildReportFiltersWhere(filters: AdminReportsFilters, postgres: boolean
     conditions.push(`content_reports.reason = ${addParam(filters.reason)}`);
   }
 
+  if (filters.priority !== "all") {
+    conditions.push(`content_reports.priority = ${addParam(filters.priority)}`);
+  }
+
   if (filters.search) {
     const searchValue = `%${filters.search.toLowerCase()}%`;
     const reporterName = addParam(searchValue);
     const reporterNickname = addParam(searchValue);
     const authorName = addParam(searchValue);
     const authorNickname = addParam(searchValue);
+    const snapshotTitle = addParam(searchValue);
+    const snapshotText = addParam(searchValue);
     const postTitle = addParam(searchValue);
     const postExcerpt = addParam(searchValue);
     const commentBody = addParam(searchValue);
@@ -168,6 +266,8 @@ function buildReportFiltersWhere(filters: AdminReportsFilters, postgres: boolean
       OR LOWER(COALESCE(reporters.nickname, '')) LIKE ${reporterNickname}
       OR LOWER(content_authors.display_name) LIKE ${authorName}
       OR LOWER(COALESCE(content_authors.nickname, '')) LIKE ${authorNickname}
+      OR LOWER(COALESCE(content_reports.target_snapshot_title, '')) LIKE ${snapshotTitle}
+      OR LOWER(COALESCE(content_reports.target_snapshot_text, '')) LIKE ${snapshotText}
       OR LOWER(COALESCE(posts.title, '')) LIKE ${postTitle}
       OR LOWER(COALESCE(posts.excerpt, '')) LIKE ${postExcerpt}
       OR LOWER(COALESCE(post_comments.body_text, '')) LIKE ${commentBody}
@@ -181,43 +281,26 @@ function buildReportFiltersWhere(filters: AdminReportsFilters, postgres: boolean
   };
 }
 
-export async function createPostReport(params: {
-  actor: SessionUser;
-  details?: string | null;
-  postId: string;
-  reason: ContentReportReason;
-}) {
-  if (params.actor.isBanned) {
-    throw new ReportsRepositoryError("Жалобы для этого аккаунта временно недоступны.", 403);
-  }
+function buildContentReportInsertPayload(params: CreateContentReportParams) {
+  return {
+    details: normalizeDetails(params.details),
+    id: randomUUID(),
+    priority: getReportPriority(params.reason),
+    snapshotMetadata: params.targetSnapshotMetadata
+      ? JSON.stringify(params.targetSnapshotMetadata)
+      : null,
+    timestamp: new Date().toISOString(),
+  };
+}
 
-  if (!canUsePublicActivity(params.actor)) {
-    throw new ReportsRepositoryError(
-      "Активность для специалистов доступна только после верификации.",
-      403,
-    );
-  }
+async function insertContentReport(
+  params: CreateContentReportParams,
+): Promise<CreateContentReportResult> {
+  const prepared = buildContentReportInsertPayload(params);
 
-  if (!isContentReportReason(params.reason)) {
-    throw new ReportsRepositoryError("Выберите причину жалобы.", 400);
-  }
-
-  const post = await findPostById(params.postId, params.actor);
-
-  if (!post) {
-    throw new ReportsRepositoryError("Пост не найден.", 404);
-  }
-
-  if (post.author.id === params.actor.id) {
-    throw new ReportsRepositoryError("Нельзя пожаловаться на свой пост.", 409);
-  }
-
-  const details = normalizeDetails(params.details);
-  const timestamp = new Date().toISOString();
-
-  await runStorageUnitOfWork(async (unitOfWork) => {
+  return await runStorageUnitOfWork(async (unitOfWork) => {
     if (unitOfWork.kind === "postgres") {
-      await unitOfWork.transaction.query(
+      const result = await unitOfWork.transaction.query<{ id: string }>(
         `INSERT INTO content_reports (
           id,
           object_type,
@@ -229,34 +312,58 @@ export async function createPostReport(params: {
           reason,
           details,
           status,
+          priority,
+          target_snapshot_title,
+          target_snapshot_text,
+          target_snapshot_metadata,
           created_at,
           updated_at
         )
-        VALUES ($1, 'post', $2, $3, NULL, $4, $5, $6, $7, 'open', $8, $9)
-        ON CONFLICT (object_type, object_id, reporter_user_id)
-        DO UPDATE SET
-          reason = EXCLUDED.reason,
-          details = EXCLUDED.details,
-          status = 'open',
-          updated_at = EXCLUDED.updated_at,
-          resolved_at = NULL,
-          resolved_by_user_id = NULL`,
+        VALUES (
+          $1,
+          $2,
+          $3,
+          $4,
+          $5,
+          $6,
+          $7,
+          $8,
+          $9,
+          'new',
+          $10,
+          $11,
+          $12,
+          $13::jsonb,
+          $14,
+          $15
+        )
+        ON CONFLICT (object_type, object_id, reporter_user_id) DO NOTHING
+        RETURNING id`,
         [
-          randomUUID(),
-          params.postId,
-          params.postId,
+          prepared.id,
+          params.objectType,
+          params.objectId,
+          params.postId ?? null,
+          params.commentId ?? null,
           params.actor.id,
-          post.author.id,
+          params.authorUserId,
           params.reason,
-          details,
-          timestamp,
-          timestamp,
+          prepared.details,
+          prepared.priority,
+          params.targetSnapshotTitle ?? null,
+          params.targetSnapshotText ?? null,
+          prepared.snapshotMetadata,
+          prepared.timestamp,
+          prepared.timestamp,
         ],
       );
-      return;
+
+      return {
+        duplicate: result.rowCount === 0,
+      };
     }
 
-    unitOfWork.database
+    const result = unitOfWork.database
       .prepare(
         `INSERT INTO content_reports (
           id,
@@ -269,30 +376,219 @@ export async function createPostReport(params: {
           reason,
           details,
           status,
+          priority,
+          target_snapshot_title,
+          target_snapshot_text,
+          target_snapshot_metadata,
           created_at,
           updated_at
         )
-        VALUES (?, 'post', ?, ?, NULL, ?, ?, ?, ?, 'open', ?, ?)
-        ON CONFLICT(object_type, object_id, reporter_user_id)
-        DO UPDATE SET
-          reason = excluded.reason,
-          details = excluded.details,
-          status = 'open',
-          updated_at = excluded.updated_at,
-          resolved_at = NULL,
-          resolved_by_user_id = NULL`,
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(object_type, object_id, reporter_user_id) DO NOTHING`,
       )
       .run(
-        randomUUID(),
-        params.postId,
-        params.postId,
+        prepared.id,
+        params.objectType,
+        params.objectId,
+        params.postId ?? null,
+        params.commentId ?? null,
         params.actor.id,
-        post.author.id,
+        params.authorUserId,
         params.reason,
-        details,
-        timestamp,
-        timestamp,
-      );
+        prepared.details,
+        prepared.priority,
+        params.targetSnapshotTitle ?? null,
+        params.targetSnapshotText ?? null,
+        prepared.snapshotMetadata,
+        prepared.timestamp,
+        prepared.timestamp,
+      ) as { changes?: number };
+
+    return {
+      duplicate: Number(result.changes ?? 0) === 0,
+    };
+  });
+}
+
+export async function createPostReport(params: {
+  actor: SessionUser;
+  details?: string | null;
+  postId: string;
+  reason: ContentReportReason;
+}) {
+  assertCanSubmitReport(params.actor);
+
+  if (!isContentReportReason(params.reason)) {
+    throw new ReportsRepositoryError("Выберите причину жалобы.", 400);
+  }
+
+  const post = await findPostById(params.postId, params.actor);
+
+  if (!post) {
+    throw new ReportsRepositoryError("Пост не найден.", 404);
+  }
+
+  const postAuthorId = post.author.id;
+
+  if (!postAuthorId) {
+    throw new ReportsRepositoryError("Не удалось определить автора поста.", 500);
+  }
+
+  if (postAuthorId === params.actor.id) {
+    throw new ReportsRepositoryError("Нельзя пожаловаться на свой пост.", 409);
+  }
+
+  return await insertContentReport({
+    actor: params.actor,
+    authorUserId: postAuthorId,
+    details: params.details,
+    objectId: params.postId,
+    objectType: "post",
+    postId: params.postId,
+    reason: params.reason,
+    targetSnapshotMetadata: {
+      postId: params.postId,
+      topic: post.topic ?? null,
+      subtopic: post.subtopic ?? null,
+    },
+    targetSnapshotText: post.content.excerpt,
+    targetSnapshotTitle: post.content.title,
+  });
+}
+
+async function findCommentReportTarget(commentId: string) {
+  const query = `
+    SELECT
+      post_comments.id,
+      post_comments.post_id,
+      post_comments.author_user_id,
+      post_comments.body_text,
+      post_comments.status,
+      posts.title AS post_title
+    FROM post_comments
+    INNER JOIN posts
+      ON posts.id = post_comments.post_id
+    WHERE post_comments.id = ${isPostgresAuthEnabled() ? "$1" : "?"}
+    LIMIT 1
+  `;
+
+  if (isPostgresAuthEnabled()) {
+    const rows = await queryPgRows<CommentReportTargetRow>(query, [commentId]);
+    return rows[0] ?? null;
+  }
+
+  return getDatabase()
+    .prepare(query)
+    .get(commentId) as CommentReportTargetRow | undefined ?? null;
+}
+
+export async function createCommentReport(params: {
+  actor: SessionUser;
+  commentId: string;
+  details?: string | null;
+  reason: ContentReportReason;
+}) {
+  assertCanSubmitReport(params.actor);
+
+  if (!isContentReportReason(params.reason)) {
+    throw new ReportsRepositoryError("Выберите причину жалобы.", 400);
+  }
+
+  const comment = await findCommentReportTarget(params.commentId);
+
+  if (!comment) {
+    throw new ReportsRepositoryError("Комментарий не найден.", 404);
+  }
+
+  if (comment.status !== "published") {
+    throw new ReportsRepositoryError("Нельзя пожаловаться на скрытый комментарий.", 409);
+  }
+
+  if (comment.author_user_id === params.actor.id) {
+    throw new ReportsRepositoryError("Нельзя пожаловаться на свой комментарий.", 409);
+  }
+
+  return await insertContentReport({
+    actor: params.actor,
+    authorUserId: comment.author_user_id,
+    commentId: params.commentId,
+    details: params.details,
+    objectId: params.commentId,
+    objectType: "comment",
+    postId: comment.post_id,
+    reason: params.reason,
+    targetSnapshotMetadata: {
+      postId: comment.post_id,
+      commentId: params.commentId,
+      postTitle: comment.post_title,
+    },
+    targetSnapshotText: comment.body_text,
+    targetSnapshotTitle: comment.post_title,
+  });
+}
+
+async function findProfileReportTarget(userId: string) {
+  const query = `
+    SELECT
+      id,
+      display_name,
+      nickname,
+      profile_description,
+      role,
+      specialist_status
+    FROM users
+    WHERE id = ${isPostgresAuthEnabled() ? "$1" : "?"}
+    LIMIT 1
+  `;
+
+  if (isPostgresAuthEnabled()) {
+    const rows = await queryPgRows<ProfileReportTargetRow>(query, [userId]);
+    return rows[0] ?? null;
+  }
+
+  return (
+    getDatabase()
+      .prepare(query)
+      .get(userId) as ProfileReportTargetRow | undefined
+  ) ?? null;
+}
+
+export async function createProfileReport(params: {
+  actor: SessionUser;
+  details?: string | null;
+  reason: ContentReportReason;
+  userId: string;
+}) {
+  assertCanSubmitReport(params.actor);
+
+  if (!isContentReportReason(params.reason)) {
+    throw new ReportsRepositoryError("Выберите причину жалобы.", 400);
+  }
+
+  const profile = await findProfileReportTarget(params.userId);
+
+  if (!profile) {
+    throw new ReportsRepositoryError("Профиль не найден.", 404);
+  }
+
+  if (profile.id === params.actor.id) {
+    throw new ReportsRepositoryError("Нельзя пожаловаться на свой профиль.", 409);
+  }
+
+  return await insertContentReport({
+    actor: params.actor,
+    authorUserId: profile.id,
+    details: params.details,
+    objectId: params.userId,
+    objectType: "specialist_profile",
+    reason: params.reason,
+    targetSnapshotMetadata: {
+      role: profile.role,
+      specialistStatus: profile.specialist_status,
+      nickname: profile.nickname,
+    },
+    targetSnapshotText: profile.profile_description,
+    targetSnapshotTitle: profile.display_name,
   });
 }
 
@@ -305,6 +601,9 @@ export async function listContentReports(filters: AdminReportsFilters) {
   const updatedAtColumn = postgres
     ? "content_reports.updated_at::text AS updated_at"
     : "content_reports.updated_at";
+  const metadataColumn = postgres
+    ? "content_reports.target_snapshot_metadata"
+    : "content_reports.target_snapshot_metadata";
 
   const query = `
     SELECT
@@ -318,13 +617,31 @@ export async function listContentReports(filters: AdminReportsFilters) {
       content_reports.reason,
       content_reports.details,
       content_reports.status,
+      content_reports.priority,
+      content_reports.target_snapshot_title,
+      content_reports.target_snapshot_text,
+      ${metadataColumn} AS target_snapshot_metadata,
+      content_reports.admin_note,
+      (
+        SELECT COUNT(*)
+        FROM content_reports AS same_target_reports
+        WHERE same_target_reports.object_type = content_reports.object_type
+          AND same_target_reports.object_id = content_reports.object_id
+      ) AS same_target_reports_count,
+      (
+        SELECT COUNT(*)
+        FROM content_reports AS reporter_reports
+        WHERE reporter_reports.reporter_user_id = content_reports.reporter_user_id
+      ) AS reporter_reports_count,
       CASE
         WHEN content_reports.object_type = 'post' THEN posts.status
-        ELSE post_comments.status
+        WHEN content_reports.object_type = 'comment' THEN post_comments.status
+        ELSE NULL
       END AS content_status,
       CASE
         WHEN content_reports.object_type = 'post' THEN posts.excerpt
-        ELSE post_comments.body_text
+        WHEN content_reports.object_type = 'comment' THEN post_comments.body_text
+        ELSE content_reports.target_snapshot_text
       END AS content_fragment,
       reporters.id AS reporter_user_id,
       reporters.display_name AS reporter_display_name,
@@ -342,7 +659,9 @@ export async function listContentReports(filters: AdminReportsFilters) {
     LEFT JOIN post_comments
       ON post_comments.id = content_reports.comment_id
     ${whereClause}
-    ORDER BY content_reports.created_at DESC
+    ORDER BY
+      CASE content_reports.priority WHEN 'high' THEN 0 ELSE 1 END,
+      content_reports.created_at DESC
   `;
 
   if (postgres) {
@@ -366,32 +685,39 @@ export async function countUncheckedContentReportsByType(): Promise<AdminReports
     comment: 0,
     post: 0,
   };
+  let total = 0;
 
   if (postgres) {
     const rows = await queryPgRows<{
       count: string;
       object_type: "comment" | "post";
-    }>(query, ["open", "reviewed"]);
+    }>(query, ["new", "in_review"]);
 
     rows.forEach((row) => {
-      counts[row.object_type] = Number(row.count ?? 0);
+      total += Number(row.count ?? 0);
+      if (row.object_type === "comment" || row.object_type === "post") {
+        counts[row.object_type] = Number(row.count ?? 0);
+      }
     });
   } else {
     const rows = getDatabase()
       .prepare(query)
-      .all("open", "reviewed") as Array<{
+      .all("new", "in_review") as Array<{
         count: number;
         object_type: "comment" | "post";
       }>;
 
     rows.forEach((row) => {
-      counts[row.object_type] = row.count;
+      total += Number(row.count ?? 0);
+      if (row.object_type === "comment" || row.object_type === "post") {
+        counts[row.object_type] = row.count;
+      }
     });
   }
 
   return {
     ...counts,
-    total: counts.comment + counts.post,
+    total,
   };
 }
 
@@ -401,6 +727,7 @@ export async function updateContentReportStatus(params: {
   status: ContentReportStatus;
 }) {
   const timestamp = new Date().toISOString();
+  const shouldResolve = !["new", "in_review"].includes(params.status);
 
   await runStorageUnitOfWork(async (unitOfWork) => {
     if (unitOfWork.kind === "postgres") {
@@ -409,17 +736,17 @@ export async function updateContentReportStatus(params: {
          SET status = $1,
              updated_at = $2,
              resolved_at = CASE
-               WHEN $1 = 'open' THEN NULL
-               WHEN resolved_at IS NULL THEN $3::timestamptz
+               WHEN $3 = FALSE THEN NULL
+               WHEN resolved_at IS NULL THEN $4::timestamptz
                ELSE resolved_at
              END,
              resolved_by_user_id = CASE
-               WHEN $1 = 'open' THEN NULL
-               WHEN resolved_by_user_id IS NULL THEN $4
+               WHEN $3 = FALSE THEN NULL
+               WHEN resolved_by_user_id IS NULL THEN $5
                ELSE resolved_by_user_id
              END
-         WHERE id = $5`,
-        [params.status, timestamp, timestamp, params.actor.id, params.reportId],
+         WHERE id = $6`,
+        [params.status, timestamp, shouldResolve, timestamp, params.actor.id, params.reportId],
       );
       return;
     }
@@ -430,12 +757,12 @@ export async function updateContentReportStatus(params: {
          SET status = ?,
              updated_at = ?,
              resolved_at = CASE
-               WHEN ? = 'open' THEN NULL
+               WHEN ? = 0 THEN NULL
                WHEN resolved_at IS NULL THEN ?
                ELSE resolved_at
              END,
              resolved_by_user_id = CASE
-               WHEN ? = 'open' THEN NULL
+               WHEN ? = 0 THEN NULL
                WHEN resolved_by_user_id IS NULL THEN ?
                ELSE resolved_by_user_id
              END
@@ -444,9 +771,9 @@ export async function updateContentReportStatus(params: {
       .run(
         params.status,
         timestamp,
-        params.status,
+        shouldResolve ? 1 : 0,
         timestamp,
-        params.status,
+        shouldResolve ? 1 : 0,
         params.actor.id,
         params.reportId,
       );
@@ -454,22 +781,16 @@ export async function updateContentReportStatus(params: {
 }
 
 export async function findContentReportById(reportId: string) {
-  const filters: AdminReportsFilters = {
+  const reports = await listContentReports({
     objectType: "all",
+    priority: "all",
     reason: "all",
     search: "",
     status: "all",
-  };
-  const postgres = isPostgresAuthEnabled();
-  const placeholder = postgres ? "$1" : "?";
-  const base = await listContentReports(filters);
-
-  // The list query keeps all joins and mapping in one place; narrow locally for the MVP.
-  // A dedicated SELECT can replace this if the moderation queue grows.
-  const report = base.find((item) => item.id === reportId);
+  });
+  const report = reports.find((item) => item.id === reportId);
 
   if (!report) {
-    void placeholder;
     throw new ReportsRepositoryError("Жалоба не найдена.", 404);
   }
 

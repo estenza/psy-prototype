@@ -5,6 +5,7 @@ export function buildPostErrorResponse(error: unknown) {
   if (error instanceof PostRepositoryError) {
     return NextResponse.json(
       {
+        code: error.code,
         error: error.message,
         fieldErrors: error.fieldErrors,
       },

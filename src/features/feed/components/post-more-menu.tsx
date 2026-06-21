@@ -1,9 +1,7 @@
 "use client";
 
-import { Modal, Radio, RadioGroup } from "@heroui/react";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MoreMenuButton } from "@/components/ui/more-menu-button";
 import { ResponsiveActionMenu } from "@/components/ui/responsive-action-menu";
@@ -26,8 +24,8 @@ import {
 } from "@/features/feed/constants/post-menu";
 import { isPostOwnedByUser } from "@/features/feed/lib/post-ownership";
 import type { Post } from "@/features/feed/types";
-import { REPORT_REASONS } from "@/features/reports/lib/report-copy";
-import type { ContentReportReason } from "@/features/reports/types";
+import { ContentReportDialog } from "@/features/reports/components/content-report-dialog";
+import type { CreateContentReportPayload } from "@/features/reports/types";
 
 type PostMoreMenuProps = {
   onAction: (
@@ -60,13 +58,13 @@ function resolveMenuIcon(actionId: PostMenuActionId) {
   if (actionId === "follow-author") return <PersonPlusIcon />;
   if (actionId === "follow") return <BellIcon />;
   if (actionId === "profile-favorite") return <ArrowTurnRightIcon />;
-  if (actionId === "hide") return <IgnoreAuthorIcon />;
+  if (actionId === "hide" || actionId === "block-author") return <IgnoreAuthorIcon />;
   if (actionId === "report") return <FlagIcon />;
   return <EyeOffIcon />;
 }
 
 export function PostMoreMenu({ onAction, post }: PostMoreMenuProps) {
-  const { user } = useAuthClient();
+  const { openAuthModal, user } = useAuthClient();
   const isOwnedByCurrentUser = isPostOwnedByUser(post, user);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleteSubmitting, setIsDeleteSubmitting] = useState(false);
@@ -75,7 +73,6 @@ export function PostMoreMenu({ onAction, post }: PostMoreMenuProps) {
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
   const [isReportSubmitting, setIsReportSubmitting] = useState(false);
   const [reportErrorMessage, setReportErrorMessage] = useState<string | null>(null);
-  const [reportReason, setReportReason] = useState<ContentReportReason>("spam");
 
   const actions = useMemo<PostMenuRenderItem[]>(() => {
     const menuActions = isOwnedByCurrentUser
@@ -98,6 +95,8 @@ export function PostMoreMenu({ onAction, post }: PostMoreMenuProps) {
             ? "Убрать из Избранного"
           : action.id === "hide"
             ? `Игнорировать ${authorName}`
+          : action.id === "block-author"
+            ? `В черный список ${authorName}`
             : action.label,
       onSelect: () => {
         if (action.id === "delete") {
@@ -107,6 +106,13 @@ export function PostMoreMenu({ onAction, post }: PostMoreMenuProps) {
         }
 
         if (action.id === "report") {
+          if (!user) {
+            openAuthModal({
+              methodTitle: "Войдите, чтобы отправить жалобу",
+            });
+            return;
+          }
+
           setReportErrorMessage(null);
           setIsReportDialogOpen(true);
           return;
@@ -115,7 +121,7 @@ export function PostMoreMenu({ onAction, post }: PostMoreMenuProps) {
         void onAction(action.id, post.id);
       },
     }));
-  }, [isOwnedByCurrentUser, onAction, post]);
+  }, [isOwnedByCurrentUser, onAction, openAuthModal, post, user]);
 
   async function handleDeleteConfirm() {
     setIsDeleteSubmitting(true);
@@ -140,14 +146,12 @@ export function PostMoreMenu({ onAction, post }: PostMoreMenuProps) {
     }
   }
 
-  async function handleReportSubmit() {
+  async function handleReportSubmit(payload: Pick<CreateContentReportPayload, "details" | "reason">) {
     setIsReportSubmitting(true);
     setReportErrorMessage(null);
 
     try {
-      await onAction("report", post.id, {
-        reason: reportReason,
-      });
+      await onAction("report", post.id, payload);
       setIsReportDialogOpen(false);
     } catch (error) {
       setReportErrorMessage(
@@ -200,80 +204,16 @@ export function PostMoreMenu({ onAction, post }: PostMoreMenuProps) {
       ) : null}
 
       {isReportDialogOpen ? (
-        <Modal.Backdrop
-          isOpen
-          variant="opaque"
-          isDismissable={!isReportSubmitting}
-          onClick={(event) => {
-            const target = event.target instanceof HTMLElement ? event.target : null;
-            if (target?.closest('[data-slot="modal-dialog"]')) return;
-            if (!isReportSubmitting) setIsReportDialogOpen(false);
+        <ContentReportDialog
+          ariaLabel="Пожаловаться на пост"
+          errorMessage={reportErrorMessage}
+          isSubmitting={isReportSubmitting}
+          onClose={() => {
+            setIsReportDialogOpen(false);
+            setReportErrorMessage(null);
           }}
-          className="fixed inset-0 z-[320]"
-        >
-          <Modal.Container scroll="outside" className="!p-4">
-            <Modal.Dialog
-              aria-label="Пожаловаться на пост"
-              className="modal-surface w-full max-w-[460px] p-5"
-            >
-              <Modal.Body className="flex flex-col gap-5 p-0">
-                <div className="flex flex-col gap-2">
-                  <h3 className="type-h3 font-bold text-[var(--label-primary)]">
-                    О чем хотите сообщить?
-                  </h3>
-                  <p className="type-caption text-[var(--label-secondary)]">
-                    Выберите категорию, которая лучше всего описывает ваш вопрос
-                  </p>
-                </div>
-
-                <RadioGroup
-                  aria-label="Причина жалобы"
-                  value={reportReason}
-                  onChange={(value) => setReportReason(value as ContentReportReason)}
-                  isDisabled={isReportSubmitting}
-                  orientation="horizontal"
-                  className="report-reason-radio-listbox"
-                >
-                  {REPORT_REASONS.map((reason) => (
-                    <Radio
-                      key={reason.value}
-                      value={reason.value}
-                      className="report-reason-radio-item interactive-list-item"
-                    >
-                      <Radio.Control className="report-reason-radio-control">
-                        <Radio.Indicator />
-                      </Radio.Control>
-                      <Radio.Content className="type-body text-[var(--label-primary)]">
-                        {reason.label}
-                      </Radio.Content>
-                    </Radio>
-                  ))}
-                </RadioGroup>
-
-                {reportErrorMessage ? (
-                  <p className="text-sm text-[var(--danger)]">
-                    {reportErrorMessage}
-                  </p>
-                ) : null}
-
-                <div className="flex justify-end">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    className="min-w-[132px] !justify-center"
-                    disabled={isReportSubmitting}
-                    isLoading={isReportSubmitting}
-                    onClick={() => {
-                      void handleReportSubmit();
-                    }}
-                  >
-                    Отправить
-                  </Button>
-                </div>
-              </Modal.Body>
-            </Modal.Dialog>
-          </Modal.Container>
-        </Modal.Backdrop>
+          onSubmit={handleReportSubmit}
+        />
       ) : null}
     </>
   );

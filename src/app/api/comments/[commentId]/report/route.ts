@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
-import { reportComment } from "@/features/comments/lib/comments-service";
-import { buildCommentsErrorResponse } from "@/features/comments/lib/comments-http";
+import { buildReportsErrorResponse } from "@/features/reports/lib/reports-http";
+import { submitContentReport } from "@/features/reports/lib/reports-service";
+import type {
+  ContentReportResponse,
+  CreateContentReportPayload,
+} from "@/features/reports/types";
 
 export const runtime = "nodejs";
-
-type ReportPayload = {
-  reason?: string | null;
-};
 
 export async function POST(
   request: NextRequest,
@@ -15,19 +15,22 @@ export async function POST(
 ) {
   try {
     const { commentId } = await context.params;
-    const payload = (await request.json()) as ReportPayload;
+    const payload = (await request.json()) as CreateContentReportPayload;
 
-    await reportComment({
-      commentId,
+    const result = await submitContentReport({
       currentUser: await getCurrentUser(),
+      details: payload.details ?? null,
       reason: payload.reason ?? null,
+      targetId: commentId,
+      targetType: "comment",
     });
 
-    return NextResponse.json({
+    return NextResponse.json<ContentReportResponse>({
+      duplicate: result.duplicate,
       ok: true,
     });
   } catch (error) {
-    return buildCommentsErrorResponse(
+    return buildReportsErrorResponse(
       error,
       "Не удалось отправить жалобу на комментарий.",
       "api/comments/report",

@@ -17,7 +17,7 @@ export async function POST(
     const { postId } = await context.params;
     const payload = (await request.json()) as CreateContentReportPayload;
 
-    await submitPostReport({
+    const result = await submitPostReport({
       currentUser: await getCurrentUser(),
       details: payload.details ?? null,
       postId,
@@ -25,6 +25,7 @@ export async function POST(
     });
 
     return NextResponse.json<ContentReportResponse>({
+      duplicate: result.duplicate,
       ok: true,
     });
   } catch (error) {

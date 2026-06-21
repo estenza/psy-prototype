@@ -29,6 +29,7 @@ import {
   ADMIN_REPORT_ACTION_LABELS,
   ADMIN_REPORT_ACTIONS,
   REPORT_OBJECT_TYPE_LABELS,
+  REPORT_PRIORITY_LABELS,
   REPORT_REASON_LABELS,
   REPORT_STATUS_LABELS,
 } from "@/features/reports/lib/report-copy";
@@ -64,18 +65,24 @@ type ReportsColumnKey =
   | "actions"
   | "author"
   | "createdAt"
+  | "fragment"
   | "objectType"
+  | "priority"
   | "reason"
   | "reporter"
+  | "sameTargetReportsCount"
   | "status";
 
 const REPORT_COLUMNS = [
   { key: "select", label: "", allowsSorting: false },
   { key: "createdAt", label: "Дата", allowsSorting: true },
   { key: "status", label: "Статус", allowsSorting: true },
+  { key: "priority", label: "Приоритет", allowsSorting: true },
   { key: "objectType", label: "Тип", allowsSorting: true },
   { key: "reason", label: "Причина", allowsSorting: true },
-  { key: "reporter", label: "Отправил(-а) репорт", allowsSorting: true },
+  { key: "fragment", label: "Материал", allowsSorting: true },
+  { key: "sameTargetReportsCount", label: "Повторы", allowsSorting: true },
+  { key: "reporter", label: "Отправил(-а) жалобу", allowsSorting: true },
   { key: "author", label: "Автор контента", allowsSorting: true },
   { key: "actions", label: "Действия", allowsSorting: false },
 ] as const;
@@ -86,24 +93,26 @@ function getUserLine(user: AdminReportItem["reporter"]) {
   return user.name;
 }
 
-function getDisplayReportStatus(status: AdminReportItem["status"]) {
-  return status === "reviewed" ? "open" : status;
-}
-
 function getSortableValue(report: AdminReportItem, column: ReportsColumnKey) {
   switch (column) {
     case "author":
       return getUserLine(report.contentAuthor);
     case "createdAt":
       return new Date(report.createdAt).getTime();
+    case "fragment":
+      return report.contentFragment;
     case "objectType":
       return REPORT_OBJECT_TYPE_LABELS[report.objectType];
+    case "priority":
+      return REPORT_PRIORITY_LABELS[report.priority];
     case "reason":
       return REPORT_REASON_LABELS[report.reason];
     case "reporter":
       return getUserLine(report.reporter);
+    case "sameTargetReportsCount":
+      return report.sameTargetReportsCount;
     case "status":
-      return REPORT_STATUS_LABELS[getDisplayReportStatus(report.status)];
+      return REPORT_STATUS_LABELS[report.status];
     case "actions":
     default:
       return "";
@@ -134,22 +143,36 @@ function EmptyTableStateIcon() {
 }
 
 function StatusPill({ status }: { status: AdminReportItem["status"] }) {
-  const displayStatus = getDisplayReportStatus(status);
   const color = {
-    action_taken: "success",
-    dismissed: "success",
-    open: "warning",
-    reviewed: "warning",
-  }[displayStatus] as "accent" | "default" | "success" | "warning";
+    accepted: "success",
+    closed: "default",
+    in_review: "accent",
+    new: "warning",
+    rejected: "default",
+  }[status] as "accent" | "default" | "success" | "warning";
 
   return (
     <Chip
       color={color}
       variant="soft"
-      className={`admin-status-chip admin-status-chip--${displayStatus}`}
+      className={`admin-status-chip admin-status-chip--${status}`}
     >
       <Chip.Label style={statusChipLabelStyle}>
-        {REPORT_STATUS_LABELS[displayStatus]}
+        {REPORT_STATUS_LABELS[status]}
+      </Chip.Label>
+    </Chip>
+  );
+}
+
+function PriorityPill({ priority }: { priority: AdminReportItem["priority"] }) {
+  return (
+    <Chip
+      color={priority === "high" ? "warning" : "default"}
+      variant="soft"
+      className={`admin-status-chip admin-status-chip--priority-${priority}`}
+    >
+      <Chip.Label style={statusChipLabelStyle}>
+        {REPORT_PRIORITY_LABELS[priority]}
       </Chip.Label>
     </Chip>
   );
@@ -265,7 +288,7 @@ function ReportContentPreviewDrawer({
     !report
       ? "idle"
       : !requestedPostId
-        ? "error"
+        ? "idle"
         : loadedPreview?.postId === requestedPostId
           ? loadedPreview.status
           : "loading";
@@ -274,9 +297,7 @@ function ReportContentPreviewDrawer({
       ? loadedPreview.post
       : null;
   const errorMessage =
-    !requestedPostId && report
-      ? "Не удалось определить пост для этой жалобы."
-      : loadedPreview?.postId === requestedPostId
+    loadedPreview?.postId === requestedPostId
         ? loadedPreview.errorMessage
         : null;
 
@@ -378,6 +399,56 @@ function ReportContentPreviewDrawer({
             </Drawer.Header>
 
             <Drawer.Body className="m-0 bg-[var(--background-primary)] p-0 text-[var(--label-primary)]">
+              {report ? (
+                <div className="px-5 pt-5">
+                  <section className="surface-card grid gap-3 rounded-[24px] px-4 py-4">
+                    <div className="grid gap-1">
+                      <p className="type-caption text-[var(--label-secondary)]">
+                        Причина
+                      </p>
+                      <p className="type-body-medium text-[var(--label-primary)]">
+                        {REPORT_REASON_LABELS[report.reason]}
+                      </p>
+                    </div>
+
+                    {report.details ? (
+                      <div className="grid gap-1">
+                        <p className="type-caption text-[var(--label-secondary)]">
+                          Комментарий
+                        </p>
+                        <p className="type-body text-[var(--label-primary)]">
+                          {report.details}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    <div className="flex flex-wrap gap-x-4 gap-y-2 type-caption text-[var(--label-secondary)]">
+                      <span>Приоритет: {REPORT_PRIORITY_LABELS[report.priority]}</span>
+                      <span>Жалоб на материал: {report.sameTargetReportsCount}</span>
+                      <span>Жалоб от пользователя: {report.reporterReportsCount}</span>
+                    </div>
+
+                    {report.targetSnapshotTitle || report.targetSnapshotText ? (
+                      <div className="grid gap-1">
+                        <p className="type-caption text-[var(--label-secondary)]">
+                          Снапшот
+                        </p>
+                        {report.targetSnapshotTitle ? (
+                          <p className="type-body-medium text-[var(--label-primary)]">
+                            {report.targetSnapshotTitle}
+                          </p>
+                        ) : null}
+                        {report.targetSnapshotText ? (
+                          <p className="type-body text-[var(--label-secondary)]">
+                            {report.targetSnapshotText}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </section>
+                </div>
+              ) : null}
+
               {status === "loading" ? (
                 <div className="flex min-h-[280px] items-center justify-center text-[var(--label-secondary)]">
                   <Spinner size="sm" />
@@ -605,11 +676,27 @@ export function AdminReportsTable({
                     </Table.Cell>
 
                     <Table.Cell>
+                      <PriorityPill priority={report.priority} />
+                    </Table.Cell>
+
+                    <Table.Cell>
                       {REPORT_OBJECT_TYPE_LABELS[report.objectType]}
                     </Table.Cell>
 
                     <Table.Cell>
                       {REPORT_REASON_LABELS[report.reason]}
+                    </Table.Cell>
+
+                    <Table.Cell>
+                      <span className="line-clamp-2 max-w-[260px] text-[var(--label-secondary)]">
+                        {report.contentFragment || report.targetSnapshotTitle || "Без текста"}
+                      </span>
+                    </Table.Cell>
+
+                    <Table.Cell>
+                      <span className="whitespace-nowrap">
+                        {report.sameTargetReportsCount}
+                      </span>
                     </Table.Cell>
 
                     <Table.Cell>

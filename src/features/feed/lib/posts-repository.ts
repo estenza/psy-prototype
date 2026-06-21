@@ -22,8 +22,12 @@ import { canModerateContent, canUsePublicActivity } from "@/features/auth/lib/pe
 import type { SessionUser } from "@/features/auth/types";
 import type { SpecialistStatus } from "@/features/auth/types";
 import { formatRelativeDate, formatRelativeDateCompact } from "@/features/comments/lib/comment-format";
-import { TOPIC_TITLE_MAX_LENGTH } from "@/features/topic-creation/constants";
-import type { Post } from "@/features/feed/types";
+import {
+  SPECIALIST_POST_SUMMARY_MAX_LENGTH,
+  TOPIC_TITLE_MAX_LENGTH,
+} from "@/features/topic-creation/constants";
+import { POST_CONTENT_TYPES } from "@/features/feed/constants/post-mutation";
+import type { Post, PostContentType } from "@/features/feed/types";
 import type { PostIntent, PostTopic } from "@/types/post-taxonomy";
 
 type PostRow = {
@@ -58,8 +62,11 @@ type PostRow = {
 type PostMutationInput = {
   author: SessionUser;
   content: string;
+  contentType?: PostContentType;
+  coverImageUrl?: string | null;
   intent: PostIntent;
   subtopic?: string | null;
+  summary?: string | null;
   title: string;
   topic: PostTopic | null;
 };
@@ -126,18 +133,21 @@ type PreparedPostRecord = {
 };
 
 export class PostRepositoryError extends Error {
-  readonly fieldErrors?: Partial<Record<"content" | "intent" | "subtopic" | "title" | "topic", string>>;
+  readonly code?: string;
+  readonly fieldErrors?: Partial<Record<"content" | "intent" | "subtopic" | "summary" | "title" | "topic", string>>;
   readonly status: number;
 
   constructor(
     message: string,
     options?: {
-      fieldErrors?: Partial<Record<"content" | "intent" | "subtopic" | "title" | "topic", string>>;
+      code?: string;
+      fieldErrors?: Partial<Record<"content" | "intent" | "subtopic" | "summary" | "title" | "topic", string>>;
       status?: number;
     },
   ) {
     super(message);
     this.name = "PostRepositoryError";
+    this.code = options?.code;
     this.fieldErrors = options?.fieldErrors;
     this.status = options?.status ?? 400;
   }
@@ -167,8 +177,26 @@ function extractFirstImageSource(content: string) {
   return match?.[1] ?? null;
 }
 
+function normalizeCoverImageUrl(value: string | null | undefined) {
+  const trimmedValue = value?.trim() ?? "";
+
+  if (!trimmedValue) {
+    return null;
+  }
+
+  if (/^(https?:\/\/|data:image\/(?:png|jpeg);base64,)/i.test(trimmedValue)) {
+    return trimmedValue;
+  }
+
+  return null;
+}
+
 function normalizeHtmlText(content: string) {
-  return content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return content
+    .replace(/<\/(?:blockquote|div|h1|h2|h3|li|ol|p|ul)>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function trimExcerpt(text: string) {
@@ -342,8 +370,10 @@ function mapPost(row: PostRow, currentUser: SessionUser | null): Post {
     },
     editorState: {
       content: row.body_html,
+      coverImageUrl: row.media_type === "image" ? row.media_url : null,
       intent: row.intent,
       subtopic,
+      summary: row.excerpt,
       topic,
       title: row.title,
     },
@@ -360,13 +390,16 @@ function mapPost(row: PostRow, currentUser: SessionUser | null): Post {
 
 function assertValidInput(input: {
   content: string;
+  contentType?: PostContentType;
   intent: unknown;
   subtopic?: unknown;
+  summary?: string | null;
   title: string;
   topic: unknown;
 }) {
-  const fieldErrors: Partial<Record<"content" | "intent" | "subtopic" | "title" | "topic", string>> = {};
+  const fieldErrors: Partial<Record<"content" | "intent" | "subtopic" | "summary" | "title" | "topic", string>> = {};
   const title = input.title.trim();
+  const summary = input.summary?.trim() ?? "";
 
   if (!title) {
     fieldErrors.title = "Напишите хотя бы немного";
@@ -382,6 +415,14 @@ function assertValidInput(input: {
     fieldErrors.topic = "Недопустимая тема поста";
   }
 
+  if (input.contentType === POST_CONTENT_TYPES.expertPost) {
+    if (!summary) {
+      fieldErrors.summary = "Добавьте краткое описание";
+    } else if (summary.length > SPECIALIST_POST_SUMMARY_MAX_LENGTH) {
+      fieldErrors.summary = `Описание должно быть не длиннее ${SPECIALIST_POST_SUMMARY_MAX_LENGTH} символов`;
+    }
+  }
+
   if (Object.keys(fieldErrors).length > 0) {
     throw new PostRepositoryError("Не удалось сохранить пост.", {
       fieldErrors,
@@ -392,8 +433,11 @@ function assertValidInput(input: {
 
 function preparePostRecord(input: {
   content: string;
+  contentType?: PostContentType;
+  coverImageUrl?: string | null;
   intent: PostIntent;
   subtopic?: string | null;
+  summary?: string | null;
   title: string;
   topic: PostTopic | null;
 }): PreparedPostRecord {
@@ -403,11 +447,16 @@ function preparePostRecord(input: {
   const bodyHtml = sanitizeRichHtml(input.content, {
     allowEmbeddedMedia: true,
   });
-  const mediaUrl = extractFirstImageSource(bodyHtml);
+  const coverImageUrl = normalizeCoverImageUrl(input.coverImageUrl);
+  const mediaUrl = coverImageUrl ?? extractFirstImageSource(bodyHtml);
+  const summary = input.summary?.trim() ?? "";
+  const excerpt = input.contentType === POST_CONTENT_TYPES.expertPost
+    ? summary
+    : buildExcerpt(bodyHtml);
 
   return {
     bodyHtml,
-    excerpt: buildExcerpt(bodyHtml),
+    excerpt,
     intent: input.intent,
     mediaAlt: null,
     mediaType: mediaUrl ? "image" : null,
@@ -453,12 +502,16 @@ export async function listPostsPage(
       LEFT JOIN user_ignored_authors AS ignored_author
         ON ignored_author.user_id = $1
         AND ignored_author.ignored_user_id = posts.author_user_id
+      LEFT JOIN user_blocked_authors AS blocked_author
+        ON blocked_author.user_id = $1
+        AND blocked_author.blocked_user_id = posts.author_user_id
       LEFT JOIN content_reports AS viewer_report
         ON viewer_report.object_type = 'post'
         AND viewer_report.object_id = posts.id
         AND viewer_report.reporter_user_id = $1
       WHERE posts.status = 'published'
         AND ignored_author.user_id IS NULL
+        AND blocked_author.user_id IS NULL
         AND viewer_report.id IS NULL
         AND ($2::text IS NULL OR posts.topic = $2)
         AND (
@@ -528,12 +581,16 @@ export async function listPostsPage(
       LEFT JOIN user_ignored_authors AS ignored_author
         ON ignored_author.user_id = ?
         AND ignored_author.ignored_user_id = posts.author_user_id
+      LEFT JOIN user_blocked_authors AS blocked_author
+        ON blocked_author.user_id = ?
+        AND blocked_author.blocked_user_id = posts.author_user_id
       LEFT JOIN content_reports AS viewer_report
         ON viewer_report.object_type = 'post'
         AND viewer_report.object_id = posts.id
         AND viewer_report.reporter_user_id = ?
       WHERE posts.status = 'published'
         AND ignored_author.user_id IS NULL
+        AND blocked_author.user_id IS NULL
         AND viewer_report.id IS NULL
         AND (? IS NULL OR posts.topic = ?)
         AND (
@@ -556,6 +613,7 @@ export async function listPostsPage(
       LIMIT ?`,
     )
     .all(
+      currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,
@@ -684,9 +742,13 @@ export async function listProfileFavoritePostsByUserId(
       LEFT JOIN user_ignored_authors AS ignored_author
         ON ignored_author.user_id = $2
         AND ignored_author.ignored_user_id = posts.author_user_id
+      LEFT JOIN user_blocked_authors AS blocked_author
+        ON blocked_author.user_id = $2
+        AND blocked_author.blocked_user_id = posts.author_user_id
       WHERE profile_favorite.user_id = $1
         AND posts.status = 'published'
         AND ignored_author.user_id IS NULL
+        AND blocked_author.user_id IS NULL
       ORDER BY profile_favorite.created_at DESC`,
       [profileUserId, currentUser?.id ?? null],
     );
@@ -722,12 +784,17 @@ export async function listProfileFavoritePostsByUserId(
       LEFT JOIN user_ignored_authors AS ignored_author
         ON ignored_author.user_id = ?
         AND ignored_author.ignored_user_id = posts.author_user_id
+      LEFT JOIN user_blocked_authors AS blocked_author
+        ON blocked_author.user_id = ?
+        AND blocked_author.blocked_user_id = posts.author_user_id
       WHERE profile_favorite.user_id = ?
         AND posts.status = 'published'
         AND ignored_author.user_id IS NULL
+        AND blocked_author.user_id IS NULL
       ORDER BY profile_favorite.created_at DESC`,
     )
     .all(
+      currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,
@@ -765,9 +832,13 @@ export async function listBookmarkedPostsByUserId(
       LEFT JOIN user_ignored_authors AS ignored_author
         ON ignored_author.user_id = $2
         AND ignored_author.ignored_user_id = posts.author_user_id
+      LEFT JOIN user_blocked_authors AS blocked_author
+        ON blocked_author.user_id = $2
+        AND blocked_author.blocked_user_id = posts.author_user_id
       WHERE bookmark.user_id = $1
         AND posts.status = 'published'
         AND ignored_author.user_id IS NULL
+        AND blocked_author.user_id IS NULL
       ORDER BY bookmark.created_at DESC`,
       [userId, currentUser?.id ?? null],
     );
@@ -803,12 +874,17 @@ export async function listBookmarkedPostsByUserId(
       LEFT JOIN user_ignored_authors AS ignored_author
         ON ignored_author.user_id = ?
         AND ignored_author.ignored_user_id = posts.author_user_id
+      LEFT JOIN user_blocked_authors AS blocked_author
+        ON blocked_author.user_id = ?
+        AND blocked_author.blocked_user_id = posts.author_user_id
       WHERE bookmark.user_id = ?
         AND posts.status = 'published'
         AND ignored_author.user_id IS NULL
+        AND blocked_author.user_id IS NULL
       ORDER BY bookmark.created_at DESC`,
     )
     .all(
+      currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,

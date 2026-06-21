@@ -1,18 +1,19 @@
 import type {
   AdminReportAction,
+  ContentReportPriority,
   ContentReportReason,
   ContentReportStatus,
   ContentReportObjectType,
 } from "@/features/reports/types";
 
 export const REPORT_REASONS = [
-  { value: "spam", label: "Спам" },
-  { value: "abuse", label: "Оскорбления" },
-  { value: "illegal", label: "Нарушение закона" },
-  { value: "pornography", label: "Порнографический контент" },
-  { value: "violence", label: "Насилие" },
-  { value: "misleading", label: "Введение в заблуждение" },
-  { value: "politics", label: "Политика" },
+  { value: "abuse_threats", label: "Оскорбления, травля или угрозы" },
+  { value: "unsafe_communication", label: "Обесценивание или небезопасное общение" },
+  { value: "dangerous_advice", label: "Опасный совет" },
+  { value: "self_harm_violence", label: "Самоповреждение, суицид или насилие" },
+  { value: "spam_fraud", label: "Спам, реклама или мошенничество" },
+  { value: "privacy", label: "Нарушение приватности" },
+  { value: "misleading", label: "Недостоверная или вводящая в заблуждение информация" },
   { value: "other", label: "Другое" },
 ] as const satisfies ReadonlyArray<{
   label: string;
@@ -24,32 +25,56 @@ export const REPORT_REASON_LABELS = Object.fromEntries(
 ) as Record<ContentReportReason, string>;
 
 export const REPORT_STATUS_LABELS = {
-  action_taken: "Приняты меры",
-  dismissed: "Проверено",
-  open: "Открыта",
-  reviewed: "Открыта",
+  accepted: "Принята",
+  closed: "Закрыта",
+  in_review: "В работе",
+  new: "Новая",
+  rejected: "Отклонена",
 } as const satisfies Record<ContentReportStatus, string>;
+
+export const REPORT_PRIORITY_LABELS = {
+  high: "Высокий",
+  normal: "Обычный",
+} as const satisfies Record<ContentReportPriority, string>;
 
 export const REPORT_OBJECT_TYPE_LABELS = {
   comment: "Комментарий",
+  expert_post: "Материал специалиста",
   post: "Пост",
+  specialist_article: "Статья специалиста",
+  specialist_profile: "Анкета специалиста",
 } as const satisfies Record<ContentReportObjectType, string>;
 
 export const ADMIN_REPORT_ACTIONS = [
+  "start-review",
   "hide-content",
-  "dismiss",
+  "accept-report",
+  "reject-report",
+  "close-report",
   "delete-content",
+  "restore-content",
   "ban-author",
 ] as const satisfies ReadonlyArray<AdminReportAction>;
 
 export const ADMIN_REPORT_ACTION_LABELS = {
+  "accept-report": "Принять жалобу",
   "ban-author": "Забанить автора",
+  "close-report": "Закрыть",
   "delete-content": "Удалить контент",
-  dismiss: "Проверено",
   "hide-content": "Скрыть контент",
-  "mark-reviewed": "Открыта",
+  "reject-report": "Отклонить",
+  "restore-content": "Восстановить контент",
+  "start-review": "Взять в работу",
 } as const satisfies Record<AdminReportAction, string>;
 
 export function isContentReportReason(value: unknown): value is ContentReportReason {
   return REPORT_REASONS.some((reason) => reason.value === value);
+}
+
+export function isContentReportStatus(value: unknown): value is ContentReportStatus {
+  return Object.hasOwn(REPORT_STATUS_LABELS, String(value));
+}
+
+export function isContentReportPriority(value: unknown): value is ContentReportPriority {
+  return Object.hasOwn(REPORT_PRIORITY_LABELS, String(value));
 }
