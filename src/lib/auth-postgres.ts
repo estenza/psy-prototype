@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Pool, type PoolConfig, type QueryResult, type QueryResultRow } from "pg";
+import { getAppEnvironment } from "@/lib/app-env";
 
 type GlobalPostgresCache = typeof globalThis & {
   __psyPrototypeAuthPostgresPool?: Pool;
@@ -43,8 +44,26 @@ export function getAuthDatabaseUrl() {
   return process.env.AUTH_DATABASE_URL?.trim() || "";
 }
 
+function shouldRequirePostgresAuthStorage() {
+  const appEnvironment = getAppEnvironment();
+
+  return (
+    process.env.NODE_ENV === "production"
+    || appEnvironment === "production"
+    || appEnvironment === "staging"
+  );
+}
+
 export function isPostgresAuthEnabled() {
-  return Boolean(getAuthDatabaseUrl());
+  const databaseUrl = getAuthDatabaseUrl();
+
+  if (!databaseUrl && shouldRequirePostgresAuthStorage()) {
+    throw new Error(
+      "Production and staging auth storage require AUTH_DATABASE_URL. Refusing to fall back to SQLite in the container filesystem.",
+    );
+  }
+
+  return Boolean(databaseUrl);
 }
 
 function readGlobalPostgresCache() {
@@ -81,7 +100,7 @@ function buildPoolConfig(): PoolConfig {
   };
 }
 
-export const LATEST_AUTH_POSTGRES_MIGRATION = "0025_specialist_application_email_verifications";
+export const LATEST_AUTH_POSTGRES_MIGRATION = "0026_specialist_application_email_verification_purpose";
 const AUTH_POSTGRES_MIGRATION_LOCK_ID = 825441337;
 const AUTH_POSTGRES_MIGRATIONS_DIR = join(process.cwd(), "database", "migrations");
 

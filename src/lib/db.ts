@@ -250,6 +250,7 @@ function createSpecialistApplicationEmailVerificationsTable(database: DatabaseSy
     CREATE TABLE IF NOT EXISTS specialist_application_email_verifications (
       token_hash TEXT PRIMARY KEY,
       email TEXT NOT NULL,
+      purpose TEXT NOT NULL DEFAULT 'specialist_application',
       expires_at TEXT NOT NULL,
       used_at TEXT,
       created_at TEXT NOT NULL
@@ -257,6 +258,24 @@ function createSpecialistApplicationEmailVerificationsTable(database: DatabaseSy
 
     CREATE INDEX IF NOT EXISTS specialist_application_email_verifications_email_idx
       ON specialist_application_email_verifications (email, expires_at DESC);
+  `);
+
+  const columns = new Set(
+    readTableColumns(database, "specialist_application_email_verifications").map(
+      (column) => column.name,
+    ),
+  );
+
+  if (!columns.has("purpose")) {
+    database.exec(`
+      ALTER TABLE specialist_application_email_verifications
+        ADD COLUMN purpose TEXT NOT NULL DEFAULT 'specialist_application';
+    `);
+  }
+
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS specialist_application_email_verifications_purpose_email_idx
+      ON specialist_application_email_verifications (purpose, email, expires_at DESC);
   `);
 }
 
@@ -1399,10 +1418,14 @@ function initializeDatabase(database: DatabaseSync) {
 function assertSafeDeployedDatabaseConfig() {
   const appEnvironment = getAppEnvironment();
   const authDatabaseUrl = process.env.AUTH_DATABASE_URL?.trim() || "";
+  const isProductionRuntime = process.env.NODE_ENV === "production";
 
-  if ((appEnvironment === "production" || appEnvironment === "staging") && !authDatabaseUrl) {
+  if (
+    (isProductionRuntime || appEnvironment === "production" || appEnvironment === "staging")
+    && !authDatabaseUrl
+  ) {
     throw new Error(
-      "Staging and production auth storage require AUTH_DATABASE_URL. Refusing to fall back to SQLite in the container filesystem.",
+      "Production and staging auth storage require AUTH_DATABASE_URL. Refusing to fall back to SQLite in the container filesystem.",
     );
   }
 }

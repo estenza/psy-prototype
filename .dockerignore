@@ -13,6 +13,7 @@ tsconfig.tsbuildinfo
 .local-backups
 .mcp.json
 *.pem
+*.key
 yc-sa-*.json
 data
 data/*

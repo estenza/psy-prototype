@@ -679,10 +679,10 @@ export async function signUp(input: SignUpInput) {
 
   if (await findUserByEmail(normalizedInput.email)) {
     throw new AuthServiceError({
-      message: "Пользователь с таким email уже существует.",
+      message: "Не удалось создать аккаунт с указанными данными.",
       status: 409,
       fieldErrors: {
-        email: "Этот email уже занят.",
+        email: "Не удалось создать аккаунт с указанными данными.",
       },
     });
   }

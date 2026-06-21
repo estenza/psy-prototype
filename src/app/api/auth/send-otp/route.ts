@@ -20,6 +20,14 @@ import { EMAIL_PATTERN } from "@/features/auth/constants";
 
 export const runtime = "nodejs";
 
+function buildGenericOtpSentResponse(debugOtpCode?: string) {
+  return NextResponse.json<AuthMessageResponse>({
+    ok: true,
+    message: "Код отправлен.",
+    debugOtpCode,
+  });
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { adminContext, email: rawEmail, purpose } = (await request.json()) as {
@@ -42,20 +50,6 @@ export async function POST(request: NextRequest) {
       throw new AuthServiceError({ message: "Некорректный запрос.", status: 400 });
     }
 
-    const existingUser = await findUserByEmail(email);
-
-    if (existingUser?.role === "specialist" && existingUser.specialistStatus !== "verified") {
-      throw new AuthServiceError({
-        message: existingUser.specialistStatus === "pending"
-          ? "Заявка психолога пока на проверке. Мы пришлем письмо с итогом на указанный email."
-          : "Вход для этого email психолога сейчас недоступен.",
-        status: 403,
-        fieldErrors: {
-          email: "Этот email пока не подтвержден для входа психолога.",
-        },
-      });
-    }
-
     await deleteExpiredOtpCodes();
 
     const rateLimit = consumeOtpSendRateLimit({
@@ -68,6 +62,12 @@ export async function POST(request: NextRequest) {
         message: "Слишком много попыток. Попробуйте позже.",
         status: 429,
       });
+    }
+
+    const existingUser = await findUserByEmail(email);
+
+    if (existingUser?.role === "specialist" && existingUser.specialistStatus !== "verified") {
+      return buildGenericOtpSentResponse();
     }
 
     const code = generateOtpCode();
@@ -90,11 +90,7 @@ export async function POST(request: NextRequest) {
       toEmail: email,
     });
 
-    return NextResponse.json<AuthMessageResponse>({
-      ok: true,
-      message: "Код отправлен.",
-      debugOtpCode: emailResult.debugOtpCode,
-    });
+    return buildGenericOtpSentResponse(emailResult.debugOtpCode);
   } catch (error) {
     return buildAuthErrorResponse(error);
   }

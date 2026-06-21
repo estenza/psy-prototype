@@ -47,6 +47,7 @@ const APPLICATION_ID_MIN = 10_000_000;
 const APPLICATION_ID_MAX = 100_000_000;
 const EMAIL_VERIFICATION_TOKEN_BYTES = 32;
 const EMAIL_VERIFICATION_TTL_SECONDS = 30 * 60;
+const EMAIL_VERIFICATION_PURPOSE = "specialist_application";
 const ACTIVE_APPLICATION_STATUSES = ["pending_review", "pending_changes"] as const;
 
 function readJsonRecord(value: SpecialistApplicationRow["payload_json"]) {
@@ -104,11 +105,12 @@ export async function createSpecialistApplicationEmailVerification(email: string
       `INSERT INTO specialist_application_email_verifications (
         token_hash,
         email,
+        purpose,
         expires_at,
         created_at
       )
-      VALUES ($1, $2, $3, $4)`,
-      [tokenHash, email, expiresAt, createdAt],
+      VALUES ($1, $2, $3, $4, $5)`,
+      [tokenHash, email, EMAIL_VERIFICATION_PURPOSE, expiresAt, createdAt],
     );
 
     return token;
@@ -128,12 +130,13 @@ export async function createSpecialistApplicationEmailVerification(email: string
       `INSERT INTO specialist_application_email_verifications (
         token_hash,
         email,
+        purpose,
         expires_at,
         created_at
       )
-      VALUES (?, ?, ?, ?)`,
+      VALUES (?, ?, ?, ?, ?)`,
     )
-    .run(tokenHash, email, expiresAt, createdAt);
+    .run(tokenHash, email, EMAIL_VERIFICATION_PURPOSE, expiresAt, createdAt);
 
   return token;
 }
@@ -154,10 +157,11 @@ export async function consumeSpecialistApplicationEmailVerification({
        SET used_at = $1
        WHERE token_hash = $2
          AND lower(email) = lower($3)
+         AND purpose = $4
          AND used_at IS NULL
          AND expires_at > $1
        RETURNING token_hash`,
-      [now, tokenHash, email],
+      [now, tokenHash, email, EMAIL_VERIFICATION_PURPOSE],
     );
 
     return Boolean(result.rowCount);
@@ -169,10 +173,11 @@ export async function consumeSpecialistApplicationEmailVerification({
        SET used_at = ?
        WHERE token_hash = ?
          AND lower(email) = lower(?)
+         AND purpose = ?
          AND used_at IS NULL
          AND expires_at > ?`,
     )
-    .run(now, tokenHash, email, now) as { changes?: number };
+    .run(now, tokenHash, email, EMAIL_VERIFICATION_PURPOSE, now) as { changes?: number };
 
   return (result.changes ?? 0) > 0;
 }
