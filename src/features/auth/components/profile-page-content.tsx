@@ -57,8 +57,8 @@ export function ProfilePrimaryColumn({
   return (
     <div className="flex w-full min-w-0 flex-col gap-2">
       <section className="surface-elevated overflow-hidden rounded-[28px]">
-        <div className="relative p-4 min-[480px]:p-5">
-          <div className={`absolute right-4 z-20 min-[480px]:right-5 ${profileActionsTopClassName}`}>
+        <div className="relative p-6">
+          <div className={`absolute right-6 z-20 ${profileActionsTopClassName}`}>
             <ProfileHeaderActions
               avatarSeed={user.id}
               avatarSourceUrl={user.avatarSourceUrl}

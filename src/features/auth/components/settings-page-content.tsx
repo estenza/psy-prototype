@@ -418,14 +418,14 @@ export function SettingsPageContent({
 
             {activeAccountSubsectionId === "account_info" ? (
               <section className={settingsEmbeddedPanelClassName}>
-                <header className="px-5 pt-5">
+                <header className="px-6 pt-6">
                   <SettingsCardTitle
                     backHref="/settings/account"
                     title="Учетная запись"
                   />
                 </header>
 
-                <div className="px-5 py-5">
+                <div className="px-6 py-6">
                   <div className="max-w-[420px]">
                     <AuthField
                       name="settings-email"
@@ -446,14 +446,14 @@ export function SettingsPageContent({
 
             {activeAccountSubsectionId === "deactivate_account" ? (
               <section className={settingsEmbeddedPanelClassName}>
-                <header className="px-5 pt-5">
+                <header className="px-6 pt-6">
                   <SettingsCardTitle
                     backHref="/settings/account"
                     title="Отключение аккаунта"
                   />
                 </header>
 
-                <div className="px-5 py-5">
+                <div className="px-6 py-6">
                   <p className="max-w-[620px] type-caption text-[var(--label-tertiary)]">
                     Отключение аккаунта скрывает ваш аккаунт, ваши посты и комментарии от других пользователей.
                     Аккаунт и его данные можно будет восстановить в течение 30 дней после отключения.
