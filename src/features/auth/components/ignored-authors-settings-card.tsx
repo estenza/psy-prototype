@@ -20,6 +20,7 @@ type IgnoredAuthorsSettingsCardProps = {
   embedded?: boolean;
   initialBlockedAuthors: BlockedAuthorSummary[];
   initialIgnoredAuthors: IgnoredAuthorSummary[];
+  mode: "blocked" | "ignored";
 };
 
 type ManagedAuthor = {
@@ -34,7 +35,7 @@ type AuthorListSectionProps<TAuthor extends ManagedAuthor> = {
   description: string;
   emptyText: string;
   onRemove: (author: TAuthor) => void;
-  title: string;
+  title?: string;
 };
 
 function AuthorListSection<TAuthor extends ManagedAuthor>({
@@ -48,10 +49,12 @@ function AuthorListSection<TAuthor extends ManagedAuthor>({
   return (
     <section>
       <div>
-        <h5 className="type-body-medium text-[var(--label-primary)]">
-          {title}
-        </h5>
-        <p className="mt-1 type-caption text-[var(--label-secondary)]">
+        {title ? (
+          <h5 className="type-body-medium text-[var(--label-primary)]">
+            {title}
+          </h5>
+        ) : null}
+        <p className={`${title ? "mt-1 " : ""}type-caption text-[var(--label-secondary)]`}>
           {description}
         </p>
       </div>
@@ -100,9 +103,15 @@ export function IgnoredAuthorsSettingsCard({
   embedded = false,
   initialBlockedAuthors,
   initialIgnoredAuthors,
+  mode,
 }: IgnoredAuthorsSettingsCardProps) {
   const [ignoredAuthors, setIgnoredAuthors] = useState(initialIgnoredAuthors);
   const [blockedAuthors, setBlockedAuthors] = useState(initialBlockedAuthors);
+  const isIgnoredMode = mode === "ignored";
+  const title = isIgnoredMode ? "Игнорируемые" : "Черный список";
+  const description = isIgnoredMode
+    ? "Управляйте авторами, чьи посты вы не хотите видеть в ленте."
+    : "Управляйте авторами, взаимодействие с которыми вы хотите ограничить.";
 
   function handleUnignore(author: IgnoredAuthorSummary) {
     setIgnoredAuthors((current) => current.filter((item) => item.id !== author.id));
@@ -168,36 +177,34 @@ export function IgnoredAuthorsSettingsCard({
                 </Link>
               ) : null}
               <h4 className="type-h4 min-w-0 font-semibold text-[var(--label-primary)]">
-                Игнорируемые и черный список
+                {title}
               </h4>
             </div>
             <p className="mt-2 type-caption text-[var(--label-secondary)]">
-              Управляйте авторами, чьи посты и взаимодействия вы хотите ограничить.
+              {description}
             </p>
           </div>
         </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-5">
-        <AuthorListSection
-          actionLabel="Не игнорировать"
-          authors={ignoredAuthors}
-          description="Посты этих авторов не будут появляться в вашей ленте. Авторы об этом не узнают."
-          emptyText="Список игнорируемых пуст"
-          onRemove={handleUnignore}
-          title="Игнорируемые"
-        />
-
-        <div className="mt-8">
+        {isIgnoredMode ? (
+          <AuthorListSection
+            actionLabel="Не игнорировать"
+            authors={ignoredAuthors}
+            description="Посты этих авторов не будут появляться в вашей ленте. Авторы об этом не узнают."
+            emptyText="Список игнорируемых пуст"
+            onRemove={handleUnignore}
+          />
+        ) : (
           <AuthorListSection
             actionLabel="Убрать"
             authors={blockedAuthors}
             description="Посты авторов из черного списка не будут появляться в вашей ленте."
             emptyText="Черный список пуст"
             onRemove={handleUnblock}
-            title="Черный список"
           />
-        </div>
+        )}
       </div>
     </section>
   );

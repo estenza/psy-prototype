@@ -60,10 +60,16 @@ export const PRIVACY_AND_SAFETY_SUBSECTIONS = [
     title: "Контент, который вы видите",
   },
   {
-    description: "Авторы, которых вы игнорируете или добавили в черный список.",
-    id: "ignored_and_blocked",
-    href: "/settings/ignored_and_blocked",
-    title: "Игнорируемые и черный список",
+    description: "Авторы, чьи посты не будут появляться в вашей ленте.",
+    id: "ignored_authors",
+    href: "/settings/ignored_authors",
+    title: "Игнорируемые",
+  },
+  {
+    description: "Авторы, взаимодействие с которыми вы хотите ограничить.",
+    id: "blocked_authors",
+    href: "/settings/blocked_authors",
+    title: "Черный список",
   },
   {
     description: "Кто может писать вам в личные сообщения.",
@@ -78,5 +84,11 @@ export type PrivacyAndSafetySubsectionId = (typeof PRIVACY_AND_SAFETY_SUBSECTION
 export function findPrivacyAndSafetySubsection(
   subsectionId: string | null | undefined,
 ) {
+  if (subsectionId === "ignored_and_blocked") {
+    return PRIVACY_AND_SAFETY_SUBSECTIONS.find((subsection) => (
+      subsection.id === "ignored_authors"
+    )) ?? null;
+  }
+
   return PRIVACY_AND_SAFETY_SUBSECTIONS.find((subsection) => subsection.id === subsectionId) ?? null;
 }

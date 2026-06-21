@@ -135,7 +135,7 @@ function PrivacyAndSafetySubsectionIcon({
 }: {
   subsectionId: PrivacyAndSafetySubsectionId;
 }) {
-  if (subsectionId === "ignored_and_blocked") {
+  if (subsectionId === "ignored_authors" || subsectionId === "blocked_authors") {
     return <IgnoreAuthorIcon />;
   }
 
@@ -500,13 +500,25 @@ export function SettingsPageContent({
               <PrivacyAndSafetySubsectionList embedded title={activeSection.title} />
             ) : null}
 
-            {activePrivacyAndSafetySubsectionId === "ignored_and_blocked" ? (
+            {activePrivacyAndSafetySubsectionId === "ignored_authors" ? (
               <IgnoredAuthorsSettingsCard
                 backHref="/settings/privacy_and_safety"
                 className={settingsEmbeddedPanelClassName}
                 embedded
                 initialBlockedAuthors={blockedAuthors}
                 initialIgnoredAuthors={ignoredAuthors}
+                mode="ignored"
+              />
+            ) : null}
+
+            {activePrivacyAndSafetySubsectionId === "blocked_authors" ? (
+              <IgnoredAuthorsSettingsCard
+                backHref="/settings/privacy_and_safety"
+                className={settingsEmbeddedPanelClassName}
+                embedded
+                initialBlockedAuthors={blockedAuthors}
+                initialIgnoredAuthors={ignoredAuthors}
+                mode="blocked"
               />
             ) : null}
 
