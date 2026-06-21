@@ -17,7 +17,7 @@ export function CommentsHeader({
 }: CommentsHeaderProps) {
   return (
     <div className="flex items-center justify-between gap-4 px-1 pt-5">
-      <h4 className="type-h4 font-bold text-label-primary">
+      <h4 className="type-h4 font-semibold text-label-primary">
         {formatCommentCount(totalCount)}
       </h4>
 

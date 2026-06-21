@@ -25,7 +25,7 @@ export function DraftsOverviewCard() {
   const draftTitle = draft?.title.trim() || "Без названия";
 
   return (
-    <section className="surface-elevated rounded-[28px] p-6">
+    <section className="surface-elevated rounded-[28px] p-5">
       <div className="flex flex-col gap-3">
         <h2 className="type-h2 font-semibold text-[var(--label-primary)]">
           Локальные черновики

@@ -7,28 +7,23 @@ import {
   markPublishedPostForHighlight,
   markPublishedPostToast,
 } from "@/features/feed/lib/published-posts";
+import {
+  POST_CONTENT_TYPES,
+  POST_MUTATION_SOURCES,
+  POST_ROUTE_ERROR_CODES,
+} from "@/features/feed/constants/post-mutation";
 import type {
   PostMutationResponse,
   PostRouteErrorResponse,
 } from "@/features/feed/types";
 
-function escapeHtml(value: string) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
+export class SpecialistEmailInUserFlowError extends Error {
+  readonly code = POST_ROUTE_ERROR_CODES.specialistEmailInUserFlow;
 
-function textToHtml(value: string) {
-  const normalizedValue = value.trim();
-
-  if (!normalizedValue) {
-    return "";
+  constructor(message: string) {
+    super(message);
+    this.name = "SpecialistEmailInUserFlowError";
   }
-
-  return `<p>${escapeHtml(normalizedValue).replace(/\n/g, "<br />")}</p>`;
 }
 
 export async function publishStoredTopicDraftAfterAuth() {
@@ -44,8 +39,11 @@ export async function publishStoredTopicDraftAfterAuth() {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      content: textToHtml(draft.content),
+      content: draft.content,
+      contentType: POST_CONTENT_TYPES.userTopic,
       intent: draft.intent,
+      source: POST_MUTATION_SOURCES.guestTopicFlow,
+      subtopic: draft.subtopics[0] ?? null,
       title: draft.title,
       topic: draft.topic,
     }),
@@ -55,6 +53,12 @@ export async function publishStoredTopicDraftAfterAuth() {
 
   if (!response.ok) {
     const errorPayload = payload as PostRouteErrorResponse;
+
+    if (errorPayload.code === POST_ROUTE_ERROR_CODES.specialistEmailInUserFlow) {
+      throw new SpecialistEmailInUserFlowError(
+        errorPayload.error ?? "Этот email привязан к профилю специалиста.",
+      );
+    }
 
     throw new Error(errorPayload.error ?? "Не удалось опубликовать пост");
   }

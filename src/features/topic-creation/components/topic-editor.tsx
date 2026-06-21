@@ -1,41 +1,41 @@
 "use client";
 
-import data from "@emoji-mart/data";
-import Picker from "@emoji-mart/react";
 import { FieldError, ScrollShadow } from "@heroui/react";
-import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { createPortal } from "react-dom";
 import Image from "@tiptap/extension-image";
 import Link from "@tiptap/extension-link";
 import StarterKit from "@tiptap/starter-kit";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useAppTheme } from "@/components/theme/app-theme-provider";
 import { HoverTooltip } from "@/components/ui/hover-tooltip";
 import {
   TopicEditorBoldIcon,
   TopicEditorBulletListIcon,
-  TopicEditorEmojiIcon,
+  TopicEditorCaptionIcon,
+  TopicEditorHeadingIcon,
   TopicEditorImageIcon,
   TopicEditorLinkIcon,
   TopicEditorOrderedListIcon,
   TopicEditorQuoteIcon,
-  TopicEditorSpoilerIcon,
-  TopicEditorStrikethroughIcon,
+  TopicEditorSubheadingIcon,
+  TopicEditorThirdLevelHeadingIcon,
   TopicEditorVideoIcon,
 } from "@/features/topic-creation/components/topic-creation-icons";
+import { CaptionMark } from "@/features/topic-creation/extensions/caption-mark";
 import { EmbeddedMedia } from "@/features/topic-creation/extensions/embedded-media";
-import { SpoilerMark } from "@/features/topic-creation/extensions/spoiler-mark";
 import { hasTopicBodyContent } from "@/features/topic-creation/lib/draft-storage";
 
 type TopicEditorProps = {
   content: string;
+  enableHeadings?: boolean;
   errorMessage?: string;
   invalid?: boolean;
+  minHeightClassName?: string;
   onBlur?: () => void;
   onChange: (nextContent: string) => void;
   placeholder: string;
+  scrollStorageKey?: string;
+  shouldRestoreScroll?: boolean;
 };
 
 type ToolbarButtonProps = {
@@ -54,6 +54,255 @@ function normalizeUrl(url: string) {
   return `https://${url}`;
 }
 
+type PastedInlineMark = "caption" | "em" | "strong";
+
+function getInlineStyleMarks(element: HTMLElement) {
+  const marks: PastedInlineMark[] = [];
+  const fontWeight = element.style.fontWeight;
+  const fontStyle = element.style.fontStyle;
+
+  if (element.dataset.caption === "true") {
+    marks.push("caption");
+  }
+
+  if (/^(bold(er)?|[5-9]\d{2,})$/i.test(fontWeight)) {
+    marks.push("strong");
+  }
+
+  if (fontStyle === "italic") {
+    marks.push("em");
+  }
+
+  return marks;
+}
+
+function createInlineMarkElement(ownerDocument: Document, mark: PastedInlineMark) {
+  if (mark === "caption") {
+    const wrapper = ownerDocument.createElement("span");
+    wrapper.dataset.caption = "true";
+    return wrapper;
+  }
+
+  return ownerDocument.createElement(mark);
+}
+
+function replaceElementWithMarkedContent(element: HTMLElement, marks: PastedInlineMark[]) {
+  const ownerDocument = element.ownerDocument;
+  const wrappers = marks.map((mark) => createInlineMarkElement(ownerDocument, mark));
+
+  if (wrappers.length === 0) {
+    element.replaceWith(...Array.from(element.childNodes));
+    return;
+  }
+
+  wrappers.forEach((wrapper, index) => {
+    const nextWrapper = wrappers[index + 1];
+
+    if (nextWrapper) {
+      wrapper.appendChild(nextWrapper);
+    }
+  });
+
+  const rootWrapper = wrappers[0];
+  const targetWrapper = wrappers[wrappers.length - 1];
+
+  while (element.firstChild) {
+    targetWrapper.appendChild(element.firstChild);
+  }
+
+  element.replaceWith(rootWrapper);
+}
+
+function isIgnorableWhitespaceNode(node: Node) {
+  return node.nodeType === Node.TEXT_NODE && !node.textContent?.trim();
+}
+
+function isElementTag(element: Element, tags: string[]) {
+  return tags.includes(element.tagName.toLowerCase());
+}
+
+function hasDirectBlockChildren(element: HTMLElement) {
+  const blockTags = [
+    "blockquote",
+    "div",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "li",
+    "ol",
+    "p",
+    "pre",
+    "section",
+    "ul",
+  ];
+
+  return Array.from(element.children).some((child) => (
+    isElementTag(child, blockTags)
+  ));
+}
+
+function convertElementToParagraph(element: HTMLElement) {
+  const paragraph = element.ownerDocument.createElement("p");
+
+  while (element.firstChild) {
+    paragraph.appendChild(element.firstChild);
+  }
+
+  if (!paragraph.textContent?.trim() && paragraph.childNodes.length === 0) {
+    paragraph.appendChild(element.ownerDocument.createElement("br"));
+  }
+
+  element.replaceWith(paragraph);
+}
+
+function unwrapElement(element: HTMLElement) {
+  element.replaceWith(...Array.from(element.childNodes));
+}
+
+function normalizePastedBlockElements(
+  root: HTMLElement,
+  { allowHeadings }: { allowHeadings: boolean },
+) {
+  const paragraphLikeTags = [
+    "div",
+    "pre",
+    "section",
+  ];
+  const headingTags = ["h1", "h2", "h3", "h4", "h5", "h6"];
+  const paragraphLikeSelector = [
+    ...paragraphLikeTags,
+    ...headingTags,
+  ].join(",");
+
+  Array.from(root.querySelectorAll(paragraphLikeSelector))
+    .reverse()
+    .forEach((element) => {
+      if (!(element instanceof HTMLElement)) {
+        return;
+      }
+
+      if (hasDirectBlockChildren(element)) {
+        unwrapElement(element);
+        return;
+      }
+
+      if (allowHeadings && isElementTag(element, headingTags)) {
+        const normalizedHeading = element.ownerDocument.createElement(
+          element.tagName.toLowerCase() === "h1"
+            ? "h1"
+            : element.tagName.toLowerCase() === "h2"
+              ? "h2"
+              : "h3",
+        );
+
+        while (element.firstChild) {
+          normalizedHeading.appendChild(element.firstChild);
+        }
+
+        element.replaceWith(normalizedHeading);
+        return;
+      }
+
+      convertElementToParagraph(element);
+    });
+}
+
+function splitParagraphAtConsecutiveBreaks(paragraph: HTMLParagraphElement) {
+  const groups: Node[][] = [[]];
+  let pendingBreaks: HTMLBRElement[] = [];
+
+  Array.from(paragraph.childNodes).forEach((childNode) => {
+    if (childNode instanceof HTMLBRElement) {
+      pendingBreaks.push(childNode);
+      return;
+    }
+
+    if (pendingBreaks.length > 0 && isIgnorableWhitespaceNode(childNode)) {
+      return;
+    }
+
+    if (pendingBreaks.length >= 2) {
+      groups.push([]);
+    } else if (pendingBreaks.length === 1) {
+      groups[groups.length - 1].push(pendingBreaks[0]);
+    }
+
+    pendingBreaks = [];
+    groups[groups.length - 1].push(childNode);
+  });
+
+  if (pendingBreaks.length === 1) {
+    groups[groups.length - 1].push(pendingBreaks[0]);
+  } else if (pendingBreaks.length >= 2) {
+    groups.push([]);
+  }
+
+  if (groups.length <= 1) {
+    return;
+  }
+
+  const normalizedParagraphs = groups
+    .map((group) => {
+      const nextParagraph = paragraph.ownerDocument.createElement("p");
+
+      group.forEach((node) => {
+        nextParagraph.appendChild(node);
+      });
+
+      return nextParagraph;
+    })
+    .filter((nextParagraph) => (
+      nextParagraph.textContent?.trim()
+      || Array.from(nextParagraph.childNodes).some((node) => (
+        node instanceof HTMLElement && node.tagName.toLowerCase() !== "br"
+      ))
+    ));
+
+  paragraph.replaceWith(...normalizedParagraphs);
+}
+
+function normalizePastedParagraphBreaks(root: HTMLElement) {
+  root.querySelectorAll("p").forEach((paragraph) => {
+    splitParagraphAtConsecutiveBreaks(paragraph);
+  });
+}
+
+function normalizePastedHtml(
+  html: string,
+  { allowHeadings }: { allowHeadings: boolean },
+) {
+  if (!html.trim() || typeof window === "undefined") {
+    return html;
+  }
+
+  const parsedDocument = new DOMParser().parseFromString(html, "text/html");
+
+  parsedDocument.body.querySelectorAll("meta, script, style").forEach((element) => {
+    element.remove();
+  });
+
+  normalizePastedBlockElements(parsedDocument.body, { allowHeadings });
+
+  parsedDocument.body.querySelectorAll("span, font").forEach((element) => {
+    if (!(element instanceof HTMLElement)) {
+      return;
+    }
+
+    replaceElementWithMarkedContent(element, getInlineStyleMarks(element));
+  });
+
+  normalizePastedParagraphBreaks(parsedDocument.body);
+
+  return parsedDocument.body.innerHTML;
+}
+
+function normalizeVisibleHtmlEntities(html: string) {
+  return html.replace(/&amp;(?:nbsp|#160|#x0*a0);/gi, "\u00A0");
+}
+
 function ToolbarButton({
   active = false,
   disabled = false,
@@ -63,41 +312,37 @@ function ToolbarButton({
 }: ToolbarButtonProps) {
   return (
     <HoverTooltip label={label}>
-      <Button
+      <button
         type="button"
-        isIconOnly
-        variant="quaternary"
-        size="sm"
-        isDisabled={disabled}
+        disabled={disabled}
         onClick={onClick}
         aria-label={label}
-        className={`rounded-[10px] bg-transparent text-[var(--label-tertiary)] transition-colors hover:bg-transparent hover:text-[var(--accent-primary)] data-[hovered=true]:bg-transparent data-[hovered=true]:text-[var(--accent-primary)] ${
-          active
-            ? "text-[var(--accent-primary)]"
-            : ""
-        }`}
+        aria-pressed={active || undefined}
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-transparent text-[var(--label-tertiary)] transition-colors hover:bg-transparent hover:text-[var(--accent-primary)] data-[hovered=true]:bg-transparent data-[hovered=true]:text-[var(--accent-primary)] ${
+          disabled ? "cursor-default opacity-40" : ""
+        }`.trim()}
       >
         <span className="inline-flex items-center justify-center">{icon}</span>
-      </Button>
+      </button>
     </HoverTooltip>
   );
 }
 
 export function TopicEditor({
   content,
+  enableHeadings = false,
   errorMessage = "Добавьте текст темы, чтобы людям было на что откликнуться.",
   invalid = false,
+  minHeightClassName = "min-h-[112px]",
   onBlur,
   onChange,
   placeholder,
+  scrollStorageKey,
+  shouldRestoreScroll = false,
 }: TopicEditorProps) {
-  const { theme } = useAppTheme();
   const isEditorEmpty = !hasTopicBodyContent(content);
-  const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
-  const emojiPickerRef = useRef<HTMLDivElement | null>(null);
-  const emojiPickerPortalRef = useRef<HTMLDivElement | null>(null);
-  const emojiTriggerRef = useRef<HTMLDivElement | null>(null);
-  const emojiPickerDidEnterRef = useRef(false);
+  const contentScrollRef = useRef<HTMLDivElement | null>(null);
+  const hasRestoredContentScrollRef = useRef(false);
   const pendingPasteScrollPositionRef = useRef<{
     x: number;
     y: number;
@@ -120,12 +365,15 @@ export function TopicEditor({
 
   const editor = useEditor(
     {
-      content,
+      content: normalizeVisibleHtmlEntities(content),
       immediatelyRender: false,
       editorProps: {
         attributes: {
-          class: "min-h-[112px] px-4 pb-5 pt-2 type-body",
+          class: `${minHeightClassName} px-4 pb-5 pt-2 type-body`,
         },
+        transformPastedHTML: (html) => normalizePastedHtml(html, {
+          allowHeadings: enableHeadings,
+        }),
         handleDOMEvents: {
           paste: () => {
             pendingPasteScrollPositionRef.current = {
@@ -151,8 +399,9 @@ export function TopicEditor({
           codeBlock: false,
           dropcursor: false,
           gapcursor: false,
-          heading: false,
+          heading: enableHeadings ? { levels: [1, 2, 3] } : false,
           horizontalRule: false,
+          strike: false,
         }),
         Link.configure({
           autolink: false,
@@ -160,7 +409,7 @@ export function TopicEditor({
           openOnClick: false,
         }),
         Image,
-        SpoilerMark,
+        CaptionMark,
         EmbeddedMedia,
       ],
       onBlur() {
@@ -174,7 +423,7 @@ export function TopicEditor({
         }
       },
     },
-    [placeholder],
+    [enableHeadings, minHeightClassName, placeholder],
   );
 
   useEffect(() => {
@@ -182,264 +431,75 @@ export function TopicEditor({
       return;
     }
 
-    if (editor.getHTML() !== content) {
-      editor.commands.setContent(content || "", { emitUpdate: false });
+    const normalizedContent = normalizeVisibleHtmlEntities(content);
+
+    if (editor.getHTML() !== normalizedContent) {
+      editor.commands.setContent(normalizedContent || "", { emitUpdate: false });
     }
   }, [content, editor]);
 
-  useEffect(() => {
-    if (!isEmojiPickerOpen) {
-      emojiPickerDidEnterRef.current = false;
+  useLayoutEffect(() => {
+    if (
+      !shouldRestoreScroll
+      || !scrollStorageKey
+      || hasRestoredContentScrollRef.current
+      || typeof window === "undefined"
+    ) {
       return;
     }
 
-    let frameId = 0;
-    let cleanupScrollListener: (() => void) | undefined;
-    let cleanupScrollObserver: (() => void) | undefined;
+    const rawScrollTop = window.sessionStorage.getItem(scrollStorageKey);
+    const savedScrollTop = rawScrollTop ? Number.parseInt(rawScrollTop, 10) : 0;
 
-    function ensureScrollShadowStyles(shadowRoot: ShadowRoot) {
-      if (shadowRoot.querySelector('style[data-codex-emoji-scroll-shadow="true"]')) {
-        return;
-      }
-
-      const styleElement = document.createElement("style");
-
-      styleElement.setAttribute("data-codex-emoji-scroll-shadow", "true");
-      styleElement.textContent = `
-        :host {
-          display: block !important;
-          height: 100% !important;
-          min-height: 0 !important;
-          max-height: 100% !important;
-        }
-
-        #root {
-          display: flex !important;
-          flex-direction: column !important;
-          height: 100% !important;
-          min-height: 0 !important;
-          max-height: 100% !important;
-          overflow: hidden !important;
-        }
-
-        .scroll {
-          --scroll-shadow-size: 56px;
-          height: auto !important;
-          min-height: 0 !important;
-          max-height: none !important;
-          flex: 1 1 auto !important;
-        }
-
-        .scroll[data-top-scroll="true"] {
-          mask-image: linear-gradient(0deg, #000 calc(100% - var(--scroll-shadow-size)), transparent);
-          -webkit-mask-image: linear-gradient(0deg, #000 calc(100% - var(--scroll-shadow-size)), transparent);
-        }
-
-        .scroll[data-bottom-scroll="true"] {
-          mask-image: linear-gradient(180deg, #000 calc(100% - var(--scroll-shadow-size)), transparent);
-          -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - var(--scroll-shadow-size)), transparent);
-        }
-
-        .scroll[data-top-bottom-scroll="true"] {
-          mask-image: linear-gradient(
-            #000,
-            #000,
-            transparent 0,
-            #000 var(--scroll-shadow-size),
-            #000 calc(100% - var(--scroll-shadow-size)),
-            transparent
-          );
-          -webkit-mask-image: linear-gradient(
-            #000,
-            #000,
-            transparent 0,
-            #000 var(--scroll-shadow-size),
-            #000 calc(100% - var(--scroll-shadow-size)),
-            transparent
-          );
-        }
-      `;
-
-      shadowRoot.appendChild(styleElement);
+    if (!Number.isFinite(savedScrollTop) || savedScrollTop <= 0) {
+      hasRestoredContentScrollRef.current = true;
+      return;
     }
 
-    function updateScrollShadow(scrollElement: HTMLElement) {
-      const hasScrollBefore = scrollElement.scrollTop > 0;
-      const hasScrollAfter =
-        scrollElement.scrollTop + scrollElement.clientHeight < scrollElement.scrollHeight - 1;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const scrollElement = contentScrollRef.current;
 
-      delete scrollElement.dataset.topScroll;
-      delete scrollElement.dataset.bottomScroll;
-      delete scrollElement.dataset.topBottomScroll;
+        if (!scrollElement) {
+          return;
+        }
 
-      if (hasScrollBefore && hasScrollAfter) {
-        scrollElement.dataset.topBottomScroll = "true";
-        return;
-      }
+        scrollElement.scrollTop = Math.min(
+          savedScrollTop,
+          Math.max(scrollElement.scrollHeight - scrollElement.clientHeight, 0),
+        );
+        hasRestoredContentScrollRef.current = true;
+      });
+    });
+  }, [content, scrollStorageKey, shouldRestoreScroll]);
 
-      scrollElement.dataset.topScroll = String(hasScrollBefore);
-      scrollElement.dataset.bottomScroll = String(hasScrollAfter);
+  useEffect(() => {
+    if (!scrollStorageKey || typeof window === "undefined") {
+      return;
     }
 
-    function positionEmojiPicker() {
-      const triggerElement = emojiTriggerRef.current;
-      const portalElement = emojiPickerPortalRef.current;
-      const pickerHost = emojiPickerRef.current?.firstElementChild as HTMLElement | null;
-      const shadowRoot = pickerHost?.shadowRoot ?? null;
-      const rootElement = shadowRoot?.querySelector("#root") as HTMLElement | null;
-      const scrollElement = shadowRoot?.querySelector(".scroll") as HTMLElement | null;
+    const scrollElement = contentScrollRef.current;
 
-      if (!triggerElement || !portalElement || !pickerHost) {
-        frameId = requestAnimationFrame(positionEmojiPicker);
-        return;
-      }
+    if (!scrollElement) {
+      return;
+    }
 
-      const gap = 8;
-      const margin = 12;
-      const minHeight = 160;
-      const maxViewportHeight = window.innerHeight - margin * 2;
-      const maxPickerHeight = 320;
-      const preferredWidth = 352;
-      const triggerRect = triggerElement.getBoundingClientRect();
-      const scrollX = window.scrollX;
-      const scrollY = window.scrollY;
-      const spaceBelow = window.innerHeight - triggerRect.bottom - gap - margin;
-      const spaceAbove = triggerRect.top - gap - margin;
-      const openAbove = spaceAbove >= minHeight || spaceAbove >= spaceBelow;
-      const availableHeight = openAbove ? spaceAbove : spaceBelow;
-      const safeAvailableHeight = Math.max(availableHeight, 0);
-      const preferredClampedHeight = Math.min(
-        maxPickerHeight,
-        maxViewportHeight,
-        safeAvailableHeight || maxViewportHeight,
+    function saveScrollPosition() {
+      window.sessionStorage.setItem(
+        scrollStorageKey as string,
+        String(scrollElement?.scrollTop ?? 0),
       );
-      const minimumFittingHeight = Math.min(minHeight, safeAvailableHeight || maxViewportHeight);
-      const height = Math.max(preferredClampedHeight, minimumFittingHeight);
-      const width = Math.min(preferredWidth, window.innerWidth - margin * 2);
-      const centeredLeft = triggerRect.left + triggerRect.width / 2 - width / 2;
-      const left = Math.min(
-        Math.max(centeredLeft, margin),
-        window.innerWidth - width - margin,
-      );
-      const unclampedTop = openAbove
-        ? triggerRect.top - gap - height
-        : triggerRect.bottom + gap;
-      const top = Math.min(
-        Math.max(unclampedTop, margin),
-        window.innerHeight - height - margin,
-      );
-
-      portalElement.style.left = `${left + scrollX}px`;
-      portalElement.style.top = `${top + scrollY}px`;
-      portalElement.style.width = `${width}px`;
-      portalElement.style.minWidth = `${width}px`;
-      portalElement.style.maxWidth = `${width}px`;
-      portalElement.style.height = `${height}px`;
-      portalElement.style.minHeight = `${height}px`;
-      portalElement.style.maxHeight = `${height}px`;
-      portalElement.style.overflow = "hidden";
-      portalElement.style.borderRadius = "16px";
-      portalElement.style.boxShadow = "var(--shadow-overlay)";
-      portalElement.style.transition =
-        "opacity 150ms var(--ease-smooth), transform 150ms var(--ease-smooth)";
-      portalElement.style.willChange = "opacity, transform";
-      portalElement.style.transformOrigin = openAbove ? "bottom center" : "top center";
-
-      pickerHost.style.setProperty("display", "block", "important");
-      pickerHost.style.setProperty("width", "100%", "important");
-      pickerHost.style.setProperty("min-width", "100%", "important");
-      pickerHost.style.setProperty("max-width", "100%", "important");
-      pickerHost.style.setProperty("height", `${height}px`, "important");
-      pickerHost.style.setProperty("min-height", "0", "important");
-      pickerHost.style.setProperty("max-height", `${height}px`, "important");
-      pickerHost.style.setProperty("overflow", "hidden", "important");
-
-      if (rootElement) {
-        rootElement.style.setProperty("display", "flex", "important");
-        rootElement.style.setProperty("flex-direction", "column", "important");
-        rootElement.style.setProperty("height", `${height}px`, "important");
-        rootElement.style.setProperty("min-height", "0", "important");
-        rootElement.style.setProperty("max-height", `${height}px`, "important");
-        rootElement.style.setProperty("overflow", "hidden", "important");
-      }
-
-      if (scrollElement) {
-        scrollElement.style.setProperty("height", "auto", "important");
-        scrollElement.style.setProperty("min-height", "0", "important");
-        scrollElement.style.setProperty("max-height", "none", "important");
-        scrollElement.style.setProperty("flex", "1 1 auto", "important");
-        scrollElement.style.setProperty("overflow-y", "auto", "important");
-        scrollElement.style.setProperty("overflow-x", "hidden", "important");
-      }
-
-      if (shadowRoot && (!rootElement || !scrollElement)) {
-        frameId = requestAnimationFrame(positionEmojiPicker);
-      }
-
-      if (!emojiPickerDidEnterRef.current) {
-        portalElement.style.opacity = "0";
-        portalElement.style.transform = openAbove
-          ? "translateY(4px) scale(0.9)"
-          : "translateY(-4px) scale(0.9)";
-        portalElement.style.visibility = "visible";
-
-        requestAnimationFrame(() => {
-          const currentPortalElement = emojiPickerPortalRef.current;
-
-          if (!currentPortalElement) {
-            return;
-          }
-
-          currentPortalElement.style.opacity = "1";
-          currentPortalElement.style.transform = "translateY(0) scale(1)";
-          emojiPickerDidEnterRef.current = true;
-        });
-      } else {
-        portalElement.style.opacity = "1";
-        portalElement.style.transform = "translateY(0) scale(1)";
-        portalElement.style.visibility = "visible";
-      }
-
-      if (shadowRoot) {
-        ensureScrollShadowStyles(shadowRoot);
-      }
-
-      if (scrollElement && !cleanupScrollListener) {
-        const handleScroll = () => updateScrollShadow(scrollElement);
-        const resizeObserver = new ResizeObserver(handleScroll);
-
-        scrollElement.addEventListener("scroll", handleScroll, { passive: true });
-        resizeObserver.observe(scrollElement);
-
-        cleanupScrollListener = () => {
-          scrollElement.removeEventListener("scroll", handleScroll);
-        };
-        cleanupScrollObserver = () => {
-          resizeObserver.disconnect();
-        };
-      }
-
-      if (scrollElement) {
-        updateScrollShadow(scrollElement);
-      }
     }
 
-    function schedulePositionUpdate() {
-      cancelAnimationFrame(frameId);
-      frameId = requestAnimationFrame(positionEmojiPicker);
-    }
-
-    schedulePositionUpdate();
-
-    window.addEventListener("resize", schedulePositionUpdate);
+    scrollElement.addEventListener("scroll", saveScrollPosition, { passive: true });
+    window.addEventListener("beforeunload", saveScrollPosition);
 
     return () => {
-      cancelAnimationFrame(frameId);
-      cleanupScrollListener?.();
-      cleanupScrollObserver?.();
-      window.removeEventListener("resize", schedulePositionUpdate);
+      saveScrollPosition();
+      scrollElement.removeEventListener("scroll", saveScrollPosition);
+      window.removeEventListener("beforeunload", saveScrollPosition);
     };
-  }, [isEmojiPickerOpen]);
+  }, [scrollStorageKey]);
 
   function handleLink() {
     if (!editor) {
@@ -513,55 +573,8 @@ export function TopicEditor({
     }
   }
 
-  function handleEmojiSelect(selection: { native?: string } | null | undefined) {
-    if (!editor) {
-      return;
-    }
-
-    const emoji = selection?.native;
-
-    if (!emoji) {
-      return;
-    }
-
-    editor.chain().focus().insertContent(emoji).run();
-    setIsEmojiPickerOpen(false);
-  }
-
-  const emojiPickerPortal =
-    typeof document !== "undefined" && isEmojiPickerOpen
-      ? createPortal(
-          <div
-            ref={emojiPickerPortalRef}
-            className="absolute z-[200]"
-            style={{
-              left: 0,
-              top: 0,
-              opacity: 0,
-              transform: "translateY(0) scale(1)",
-              visibility: "hidden",
-            }}
-          >
-            <div ref={emojiPickerRef}>
-              <Picker
-                data={data}
-                icons="solid"
-                locale="ru"
-                previewPosition="none"
-                skinTonePosition="none"
-                theme={theme}
-                onEmojiSelect={handleEmojiSelect}
-                onClickOutside={() => setIsEmojiPickerOpen(false)}
-              />
-            </div>
-          </div>,
-          document.body,
-        )
-      : null;
-
   return (
-    <>
-      <div className="space-y-3">
+    <div className="space-y-3">
       <div
         className="topic-editor-shell relative overflow-visible rounded-[16px]"
         data-invalid={invalid || undefined}
@@ -570,81 +583,100 @@ export function TopicEditor({
           orientation="horizontal"
           hideScrollBar
           size={48}
-          className="px-2 py-2"
+          className="topic-editor-toolbar px-2 py-2"
         >
           <div className="flex w-max min-w-full flex-nowrap items-center gap-0 min-[480px]:w-auto min-[480px]:min-w-0 min-[480px]:flex-wrap">
             <ToolbarButton
               label="Жирный"
               icon={<TopicEditorBoldIcon />}
-              disabled={editor ? !editor.can().chain().focus().toggleBold().run() : false}
+              disabled={!editor || !editor.can().chain().focus().toggleBold().run()}
               active={editor?.isActive("bold")}
               onClick={() => editor?.chain().focus().toggleBold().run()}
             />
             <ToolbarButton
-              label="Зачеркнутый"
-              icon={<TopicEditorStrikethroughIcon />}
-              disabled={editor ? !editor.can().chain().focus().toggleStrike().run() : false}
-              active={editor?.isActive("strike")}
-              onClick={() => editor?.chain().focus().toggleStrike().run()}
+              label="Caption"
+              icon={<TopicEditorCaptionIcon />}
+              disabled={!editor}
+              active={editor?.isActive("caption")}
+              onClick={() => editor?.chain().focus().toggleCaption().run()}
             />
+            {enableHeadings ? (
+              <>
+                <ToolbarButton
+                  label="Заголовок"
+                  icon={<TopicEditorHeadingIcon />}
+                  disabled={!editor}
+                  active={editor?.isActive("heading", { level: 1 })}
+                  onClick={() => editor?.chain().focus().toggleHeading({ level: 1 }).run()}
+                />
+                <ToolbarButton
+                  label="Подзаголовок"
+                  icon={<TopicEditorSubheadingIcon />}
+                  disabled={!editor}
+                  active={editor?.isActive("heading", { level: 2 })}
+                  onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
+                />
+                <ToolbarButton
+                  label="Заголовок 3"
+                  icon={<TopicEditorThirdLevelHeadingIcon />}
+                  disabled={!editor}
+                  active={editor?.isActive("heading", { level: 3 })}
+                  onClick={() => editor?.chain().focus().toggleHeading({ level: 3 }).run()}
+                />
+              </>
+            ) : null}
             <ToolbarButton
               label="Цитата"
               icon={<TopicEditorQuoteIcon />}
+              disabled={!editor}
               active={editor?.isActive("blockquote")}
               onClick={() => editor?.chain().focus().toggleBlockquote().run()}
             />
             <ToolbarButton
               label="Ссылка"
               icon={<TopicEditorLinkIcon />}
+              disabled={!editor}
               active={editor?.isActive("link")}
               onClick={handleLink}
             />
-            <div ref={emojiTriggerRef} className="relative">
-              <div aria-label="Эмодзи">
-                <ToolbarButton
-                  label="Эмодзи"
-                  icon={<TopicEditorEmojiIcon />}
-                  active={isEmojiPickerOpen}
-                  onClick={() => setIsEmojiPickerOpen((currentValue) => !currentValue)}
-                />
-              </div>
-            </div>
             <ToolbarButton
               label="Изображение"
               icon={<TopicEditorImageIcon />}
+              disabled={!editor}
               onClick={handleImage}
             />
             <ToolbarButton
               label="Видео"
               icon={<TopicEditorVideoIcon />}
+              disabled={!editor}
               onClick={handleVideo}
-            />
-            <ToolbarButton
-              label="Спойлер"
-              icon={<TopicEditorSpoilerIcon />}
-              active={editor?.isActive("spoiler")}
-              onClick={() => editor?.chain().focus().toggleSpoiler().run()}
             />
             <ToolbarButton
               label="Нумерованный список"
               icon={<TopicEditorOrderedListIcon />}
+              disabled={!editor}
               active={editor?.isActive("orderedList")}
               onClick={() => editor?.chain().focus().toggleOrderedList().run()}
             />
             <ToolbarButton
               label="Маркированный список"
               icon={<TopicEditorBulletListIcon />}
+              disabled={!editor}
               active={editor?.isActive("bulletList")}
               onClick={() => editor?.chain().focus().toggleBulletList().run()}
             />
           </div>
         </ScrollShadow>
 
-        <div className="topic-editor-content relative">
+        <div
+          ref={contentScrollRef}
+          data-allow-native-wheel="true"
+          className="topic-editor-content relative max-h-[480px] overflow-y-auto overscroll-contain"
+        >
           {isEditorEmpty ? (
             <p
               aria-hidden="true"
-              className="pointer-events-none absolute left-4 top-2 select-none type-body text-[var(--field-placeholder)]"
+              className="pointer-events-none absolute left-4 top-2 select-none type-body text-[var(--label-quaternary)]"
             >
               {placeholder}
             </p>
@@ -654,7 +686,7 @@ export function TopicEditor({
           ) : (
             <div
               aria-hidden="true"
-              className="ProseMirror min-h-[112px] px-4 pb-5 pt-2 type-body"
+              className={`ProseMirror ${minHeightClassName} px-4 pb-5 pt-2 type-body`}
             >
               {content ? (
                 <div dangerouslySetInnerHTML={{ __html: content }} />
@@ -666,7 +698,5 @@ export function TopicEditor({
 
       {invalid ? <FieldError>{errorMessage}</FieldError> : null}
       </div>
-      {emojiPickerPortal}
-    </>
   );
 }

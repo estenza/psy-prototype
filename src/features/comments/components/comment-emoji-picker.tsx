@@ -363,7 +363,7 @@ export function CommentEmojiPicker({ onSelect }: CommentEmojiPickerProps) {
                       aria-label={emoji.label}
                       title={emoji.label}
                       onClick={() => handleEmojiClick(emoji)}
-                      className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[24px] leading-none transition-colors hover:bg-[var(--color-accent-soft)]"
+                      className="flex h-9 w-9 items-center justify-center rounded-[10px] text-[24px] leading-none transition-colors hover:bg-[var(--accent-primary-soft)]"
                     >
                       <span aria-hidden>{emoji.native}</span>
                     </button>

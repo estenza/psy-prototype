@@ -117,6 +117,16 @@ function normalizeTelegramUrl(value: string) {
   return `https://t.me/${channel}/${postId}`;
 }
 
+function getTelegramEmbedUrl(value: string) {
+  const normalizedUrl = normalizeTelegramUrl(value);
+
+  if (!normalizedUrl) {
+    return null;
+  }
+
+  return `${normalizedUrl}?embed=1`;
+}
+
 function extractTelegramSource(value: string) {
   const telegramPost = readHtmlAttribute(value, "data-telegram-post");
 
@@ -415,7 +425,29 @@ export const EmbeddedMedia = Node.create({
       ];
     }
 
-    if (kind === "telegram" || kind === "instagram" || kind === "tiktok") {
+    if (kind === "telegram") {
+      const embedSource = getTelegramEmbedUrl(src);
+
+      return [
+        "div",
+        mergeAttributes(HTMLAttributes, {
+          "data-embedded-media": "true",
+          "data-kind": kind,
+          "data-src": src,
+        }),
+        [
+          "iframe",
+          {
+            loading: "lazy",
+            referrerpolicy: "strict-origin-when-cross-origin",
+            src: embedSource ?? src,
+            title: "Пост в Telegram",
+          },
+        ],
+      ];
+    }
+
+    if (kind === "instagram" || kind === "tiktok") {
       return [
         "div",
         mergeAttributes(HTMLAttributes, {

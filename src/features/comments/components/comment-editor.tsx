@@ -13,7 +13,6 @@ import {
   TopicEditorEmojiIcon,
   TopicEditorImageIcon,
   TopicEditorQuoteIcon,
-  TopicEditorStrikethroughIcon,
   TopicEditorVideoIcon,
 } from "@/features/topic-creation/components/topic-creation-icons";
 import { EmbeddedMedia } from "@/features/topic-creation/extensions/embedded-media";
@@ -53,17 +52,13 @@ const COMMENT_EDITOR_IMAGE_ACCEPT = Object.entries(COMMENT_IMAGE_UPLOAD_ACCEPT)
   .join(",");
 
 function getCommentEditorToolbarItemClassName({
-  active = false,
   disabled = false,
 }: {
-  active?: boolean;
   disabled?: boolean;
 }) {
-  return `flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-transparent text-[var(--label-tertiary)] transition-colors ${
-    active
-      ? "text-[var(--accent-primary)]"
-      : "hover:bg-transparent hover:text-[var(--accent-primary)] data-[hovered=true]:bg-transparent data-[hovered=true]:text-[var(--accent-primary)]"
-  } ${disabled ? "cursor-default opacity-40" : ""}`.trim();
+  return `flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-transparent text-[var(--label-tertiary)] transition-colors hover:bg-transparent hover:text-[var(--accent-primary)] data-[hovered=true]:bg-transparent data-[hovered=true]:text-[var(--accent-primary)] ${
+    disabled ? "cursor-default opacity-40" : ""
+  }`.trim();
 }
 
 function CommentEditorToolbarButton({
@@ -77,9 +72,10 @@ function CommentEditorToolbarButton({
     <button
       type="button"
       aria-label={ariaLabel}
+      aria-pressed={active || undefined}
       disabled={disabled}
       onClick={onClick}
-      className={getCommentEditorToolbarItemClassName({ active, disabled })}
+      className={getCommentEditorToolbarItemClassName({ disabled })}
     >
       <span className="inline-flex items-center justify-center">{children}</span>
     </button>
@@ -129,6 +125,7 @@ export function CommentEditor({
           horizontalRule: false,
           listItem: false,
           orderedList: false,
+          strike: false,
         }),
         Placeholder.configure({
           placeholder,
@@ -459,16 +456,6 @@ export function CommentEditor({
                     <TopicEditorBoldIcon />
                   </CommentEditorToolbarButton>
                 </HoverTooltip>
-                <HoverTooltip label="Зачеркнутый">
-                  <CommentEditorToolbarButton
-                    ariaLabel="Зачеркнутый"
-                    active={editor?.isActive("strike")}
-                    disabled={disabled || !editor?.can().chain().focus().toggleStrike().run()}
-                    onClick={() => editor?.chain().focus().toggleStrike().run()}
-                  >
-                    <TopicEditorStrikethroughIcon />
-                  </CommentEditorToolbarButton>
-                </HoverTooltip>
                 <HoverTooltip label="Цитата">
                   <CommentEditorToolbarButton
                     ariaLabel="Цитата"
@@ -493,16 +480,10 @@ export function CommentEditor({
 
                         openEmojiPicker();
                       }}
-                      className={getCommentEditorToolbarItemClassName({
-                        active: isEmojiPickerOpen,
-                        disabled,
-                      })}
+                      aria-pressed={isEmojiPickerOpen || undefined}
+                      className={getCommentEditorToolbarItemClassName({ disabled })}
                     >
-                      <span
-                        className={`inline-flex items-center justify-center ${
-                          isEmojiPickerOpen ? "text-[var(--accent-primary)]" : ""
-                        }`.trim()}
-                      >
+                      <span className="inline-flex items-center justify-center">
                         <TopicEditorEmojiIcon />
                       </span>
                     </button>

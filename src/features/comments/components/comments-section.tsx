@@ -259,8 +259,12 @@ export function CommentsSection({
               void runIfAuthorized(() => voteComment(commentId, type));
             }}
             onBlock={blockCommentAuthor}
-            onReport={(commentId, reason) =>
-              runIfAuthorized(() => reportComment(commentId, reason)).then(() => undefined)
+            onReport={(commentId, payload) =>
+              runIfAuthorized(
+                () => reportComment(commentId, payload),
+                undefined,
+                { methodTitle: "Войдите, чтобы отправить жалобу" },
+              ).then(() => undefined)
             }
             highlightedCommentIds={activeHighlightedCommentIds}
             readOnlyLike={readOnly}

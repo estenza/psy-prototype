@@ -15,7 +15,10 @@ import type {
   CreateCommentPayload,
   CreateCommentResult,
 } from "@/features/comments/types";
-import type { ContentReportReason } from "@/features/reports/types";
+import type {
+  ContentReportResponse,
+  CreateContentReportPayload,
+} from "@/features/reports/types";
 
 type FeedbackState = {
   kind: "error" | "info" | "success";
@@ -166,7 +169,10 @@ export function useComments(pageId: string) {
     }
   }
 
-  async function reportComment(commentId: string, reason: ContentReportReason) {
+  async function reportComment(
+    commentId: string,
+    payload: Pick<CreateContentReportPayload, "details" | "reason">,
+  ) {
     try {
       const response = await fetch(`/api/comments/${commentId}/report`, {
         method: "POST",
@@ -174,18 +180,25 @@ export function useComments(pageId: string) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          reason,
+          details: payload.details ?? null,
+          reason: payload.reason,
         }),
       });
 
-      const payload = await readJsonResponse<CommentActionResult>(response);
+      const responsePayload = await readJsonResponse<
+        CommentActionResult & ContentReportResponse
+      >(response);
 
       if (!response.ok) {
-        throw new Error(payload.error ?? "Не удалось пожаловаться на комментарий.");
+        throw new Error(responsePayload.error ?? "Не удалось пожаловаться на комментарий.");
       }
 
-      await loadComments(sort);
-      toast.success("Жалоба отправлена");
+      if (responsePayload.duplicate) {
+        toast.warning("Вы уже отправляли жалобу на этот материал.");
+        return;
+      }
+
+      toast.success("Жалоба отправлена. Мы посмотрим материал.");
     } catch (actionError) {
       throw new Error(
         actionError instanceof Error

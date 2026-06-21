@@ -2,14 +2,19 @@
 
 import { memo, useEffect, useRef } from "react";
 import { buildProfilePathFromNickname } from "@/features/auth/lib/profile";
+import { addPostHeadingIds } from "@/features/feed/lib/post-table-of-contents";
 
 type CommentRichContentProps = {
+  headingIdPrefix?: string;
+  isClamped?: boolean;
   html: string;
 };
 
 const COMMENT_MENTION_PATTERN = /@\[([^[\]|]+)(?:\|([^[\]|]+))?(?:\|([^[\]|]+))?\]/g;
 const COMMENT_EMBEDDED_IFRAME_PATTERN =
   /<div\s+data-embedded-media="true"\s+data-kind="iframe">\s*<iframe\b[^>]*\ssrc="([^"]+)"[^>]*><\/iframe>\s*<\/div>/gi;
+const COMMENT_TELEGRAM_EMBED_PATTERN =
+  /<div\s+data-embedded-media="true"\s+data-kind="telegram"\s+data-src="([^"]+)"\s*>[\s\S]*?<\/div>/gi;
 const INSTAGRAM_EMBEDS_SRC = "https://www.instagram.com/embed.js";
 const TELEGRAM_WIDGETS_SRC = "https://telegram.org/js/telegram-widget.js?22";
 const TWITTER_WIDGETS_SRC = "https://platform.twitter.com/widgets.js";
@@ -101,6 +106,10 @@ function normalizeTelegramSource(source: string) {
   }
 }
 
+function getTelegramIframeSource(post: string) {
+  return `https://t.me/${post}?embed=1`;
+}
+
 function normalizeInstagramSource(source: string) {
   try {
     const url = new URL(source);
@@ -174,8 +183,9 @@ function renderTelegramPlaceholder(source: string) {
   }
 
   const safeSource = escapeHtmlAttribute(telegram.source);
+  const safeIframeSource = escapeHtmlAttribute(getTelegramIframeSource(telegram.post));
 
-  return `<div data-embedded-media="true" data-kind="telegram" data-src="${safeSource}"><a href="${safeSource}" rel="nofollow noreferrer noopener" target="_blank">Открыть пост в Telegram</a></div>`;
+  return `<div data-embedded-media="true" data-kind="telegram" data-src="${safeSource}"><iframe data-telegram-embed="true" src="${safeIframeSource}" title="Пост в Telegram" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe><a class="sr-only" href="${safeSource}" rel="nofollow noreferrer noopener" target="_blank">Открыть пост в Telegram</a></div>`;
 }
 
 function renderInstagramPlaceholder(source: string) {
@@ -206,8 +216,16 @@ function renderEmbeddedFallbackLink(source: string) {
   return `<p><a href="${source}" rel="nofollow noreferrer noopener" target="_blank">${source}</a></p>`;
 }
 
+function normalizeVisibleHtmlEntities(html: string) {
+  return html.replace(/&amp;(?:nbsp|#160|#x0*a0);/gi, "\u00A0");
+}
+
 function decorateCommentHtml(html: string) {
-  return html
+  return normalizeVisibleHtmlEntities(html)
+    .replace(
+      COMMENT_TELEGRAM_EMBED_PATTERN,
+      (_match, source: string) => renderTelegramPlaceholder(source),
+    )
     .replace(
       COMMENT_EMBEDDED_IFRAME_PATTERN,
       (match, source: string) => {
@@ -370,8 +388,9 @@ function mountTelegramEmbed(embedElement: HTMLElement) {
     return;
   }
 
-  const fallbackHtml = embedElement.innerHTML;
   embedElement.dataset.telegramMounted = "true";
+
+  const fallbackHtml = embedElement.innerHTML;
   embedElement.innerHTML = "";
 
   const script = document.createElement("script");
@@ -465,9 +484,15 @@ function mountTwitterEmbed(embedElement: HTMLElement) {
 }
 
 function CommentRichContentComponent({
+  headingIdPrefix,
   html,
+  isClamped = false,
 }: CommentRichContentProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const htmlWithHeadingIds = headingIdPrefix
+    ? addPostHeadingIds(html, headingIdPrefix)
+    : html;
+  const decoratedHtml = decorateCommentHtml(htmlWithHeadingIds);
 
   useEffect(() => {
     const rootElement = rootRef.current;
@@ -506,14 +531,15 @@ function CommentRichContentComponent({
     }
 
     tweetElements.forEach(mountTwitterEmbed);
-  }, [html]);
+  }, [decoratedHtml]);
 
   return (
     <div
       ref={rootRef}
+      data-clamped={isClamped || undefined}
       className="comment-rich-content text-label-primary w-full type-body"
       dangerouslySetInnerHTML={{
-        __html: decorateCommentHtml(html),
+        __html: decoratedHtml,
       }}
     />
   );

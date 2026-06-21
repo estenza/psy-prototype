@@ -2,7 +2,7 @@
 
 import { CommentItem, shouldRenderCommentNode } from "@/features/comments/components/comment-item";
 import type { CommentNode, CommentsViewer } from "@/features/comments/types";
-import type { ContentReportReason } from "@/features/reports/types";
+import type { CreateContentReportPayload } from "@/features/reports/types";
 
 type CommentListProps = {
   comments: CommentNode[];
@@ -17,7 +17,10 @@ type CommentListProps = {
   onSubmitReply: (body: string, parentId: string) => Promise<boolean>;
   onVote: (commentId: string, type: "up" | "down" | null) => void;
   onBlock: (commentId: string) => void;
-  onReport: (commentId: string, reason: ContentReportReason) => Promise<void> | void;
+  onReport: (
+    commentId: string,
+    payload: Pick<CreateContentReportPayload, "details" | "reason">,
+  ) => Promise<void> | void;
   highlightedCommentIds?: string[];
   readOnlyLike?: boolean;
   showActions?: boolean;

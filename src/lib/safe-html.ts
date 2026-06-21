@@ -10,6 +10,73 @@ export function escapeHtml(value: string) {
     .replace(/'/g, "&#39;");
 }
 
+function decodeTextEntity(value: string) {
+  const normalizedName = value.toLowerCase();
+
+  if (normalizedName === "nbsp") {
+    return "\u00A0";
+  }
+
+  if (normalizedName === "amp") {
+    return "&";
+  }
+
+  if (normalizedName === "lt") {
+    return "<";
+  }
+
+  if (normalizedName === "gt") {
+    return ">";
+  }
+
+  if (normalizedName === "quot") {
+    return '"';
+  }
+
+  if (normalizedName === "apos" || normalizedName === "#39") {
+    return "'";
+  }
+
+  function decodeCodePoint(codePoint: number) {
+    return Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10FFFF
+      ? String.fromCodePoint(codePoint)
+      : `&${value};`;
+  }
+
+  if (/^#\d+$/.test(normalizedName)) {
+    const codePoint = Number.parseInt(normalizedName.slice(1), 10);
+
+    return decodeCodePoint(codePoint);
+  }
+
+  if (/^#x[\da-f]+$/i.test(normalizedName)) {
+    const codePoint = Number.parseInt(normalizedName.slice(2), 16);
+
+    return decodeCodePoint(codePoint);
+  }
+
+  return `&${value};`;
+}
+
+function normalizeTextEntities(value: string) {
+  let normalizedValue = value;
+
+  for (let index = 0; index < 3; index += 1) {
+    const nextValue = normalizedValue.replace(
+      /&([a-z][a-z0-9]+|#\d+|#x[\da-f]+);/gi,
+      (_match, entity: string) => decodeTextEntity(entity),
+    );
+
+    if (nextValue === normalizedValue) {
+      break;
+    }
+
+    normalizedValue = nextValue;
+  }
+
+  return normalizedValue;
+}
+
 function readAttribute(tag: string, attributeName: string) {
   const match = tag.match(new RegExp(`\\s${attributeName}\\s*=\\s*(['"])(.*?)\\1`, "i"));
   return match?.[2]?.trim() ?? "";
@@ -225,12 +292,44 @@ function sanitizeRichHtmlTag(tag: string, { allowEmbeddedMedia }: { allowEmbedde
     return "</p>";
   }
 
+  if (/^<\s*h1\s*>$/i.test(tag)) {
+    return "<h1>";
+  }
+
+  if (/^<\s*\/\s*h1\s*>$/i.test(tag)) {
+    return "</h1>";
+  }
+
+  if (/^<\s*h2\s*>$/i.test(tag)) {
+    return "<h2>";
+  }
+
+  if (/^<\s*\/\s*h2\s*>$/i.test(tag)) {
+    return "</h2>";
+  }
+
+  if (/^<\s*h3\s*>$/i.test(tag)) {
+    return "<h3>";
+  }
+
+  if (/^<\s*\/\s*h3\s*>$/i.test(tag)) {
+    return "</h3>";
+  }
+
   if (/^<\s*(?:strong|b)\s*>$/i.test(tag)) {
     return "<strong>";
   }
 
   if (/^<\s*\/\s*(?:strong|b)\s*>$/i.test(tag)) {
     return "</strong>";
+  }
+
+  if (/^<\s*(?:em|i)\s*>$/i.test(tag)) {
+    return "<em>";
+  }
+
+  if (/^<\s*\/\s*(?:em|i)\s*>$/i.test(tag)) {
+    return "</em>";
   }
 
   if (/^<\s*(?:s|strike|del)\s*>$/i.test(tag)) {
@@ -259,6 +358,10 @@ function sanitizeRichHtmlTag(tag: string, { allowEmbeddedMedia }: { allowEmbedde
 
   if (/^<\s*span\b/i.test(tag) && /\sdata-spoiler\s*=\s*(['"])true\1/i.test(tag)) {
     return '<span data-spoiler="true">';
+  }
+
+  if (/^<\s*span\b/i.test(tag) && /\sdata-caption\s*=\s*(['"])true\1/i.test(tag)) {
+    return '<span data-caption="true">';
   }
 
   if (/^<\s*\/\s*span\s*>$/i.test(tag)) {
@@ -303,14 +406,14 @@ export function sanitizeRichHtml(
   for (const match of trimmedValue.matchAll(tagPattern)) {
     const currentIndex = match.index ?? 0;
 
-    sanitized += escapeHtml(trimmedValue.slice(lastIndex, currentIndex));
+    sanitized += escapeHtml(normalizeTextEntities(trimmedValue.slice(lastIndex, currentIndex)));
     sanitized += sanitizeRichHtmlTag(match[0], {
       allowEmbeddedMedia: Boolean(options.allowEmbeddedMedia),
     });
     lastIndex = currentIndex + match[0].length;
   }
 
-  sanitized += escapeHtml(trimmedValue.slice(lastIndex));
+  sanitized += escapeHtml(normalizeTextEntities(trimmedValue.slice(lastIndex)));
 
   return sanitized.trim();
 }

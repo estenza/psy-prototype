@@ -2,42 +2,42 @@ import { Mark, mergeAttributes } from "@tiptap/core";
 
 declare module "@tiptap/core" {
   interface Commands<ReturnType> {
-    spoiler: {
-      setSpoiler: () => ReturnType;
-      toggleSpoiler: () => ReturnType;
-      unsetSpoiler: () => ReturnType;
+    caption: {
+      setCaption: () => ReturnType;
+      toggleCaption: () => ReturnType;
+      unsetCaption: () => ReturnType;
     };
   }
 }
 
-export const SpoilerMark = Mark.create({
-  name: "spoiler",
+export const CaptionMark = Mark.create({
+  name: "caption",
 
   inclusive: true,
 
   parseHTML() {
-    return [{ tag: 'span[data-spoiler="true"]' }];
+    return [{ tag: 'span[data-caption="true"]' }];
   },
 
   renderHTML({ HTMLAttributes }) {
     return [
       "span",
-      mergeAttributes(HTMLAttributes, { "data-spoiler": "true" }),
+      mergeAttributes(HTMLAttributes, { "data-caption": "true" }),
       0,
     ];
   },
 
   addCommands() {
     return {
-      setSpoiler:
+      setCaption:
         () =>
         ({ commands }) =>
           commands.setMark(this.name),
-      toggleSpoiler:
+      toggleCaption:
         () =>
         ({ commands }) =>
           commands.toggleMark(this.name),
-      unsetSpoiler:
+      unsetCaption:
         () =>
         ({ commands }) =>
           commands.unsetMark(this.name),

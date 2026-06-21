@@ -21,7 +21,7 @@ import {
 import { buildPublicProfilePath } from "@/features/auth/lib/profile";
 import { formatReplyCount } from "@/features/comments/lib/comment-format";
 import type { CommentNode, CommentsViewer } from "@/features/comments/types";
-import type { ContentReportReason } from "@/features/reports/types";
+import type { CreateContentReportPayload } from "@/features/reports/types";
 
 type CommentItemProps = {
   comment: CommentNode;
@@ -37,7 +37,10 @@ type CommentItemProps = {
   onSubmitReply: (body: string, parentId: string) => Promise<boolean>;
   onVote: (commentId: string, type: "up" | "down" | null) => void;
   onBlock: (commentId: string) => void;
-  onReport: (commentId: string, reason: ContentReportReason) => Promise<void> | void;
+  onReport: (
+    commentId: string,
+    payload: Pick<CreateContentReportPayload, "details" | "reason">,
+  ) => Promise<void> | void;
   contextLink?: {
     href: string;
     label: string;
@@ -218,8 +221,8 @@ export function CommentItem({
   const hasHiddenReplies = hiddenRepliesCount > 0;
   const isHighlighted = highlightedCommentIds.includes(comment.id);
   const bodySurfaceClassName = showAvatar
-    ? "surface-card feed-card-surface relative w-fit max-w-[calc(100%-3rem)] flex-none rounded-[28px] pl-4 pr-6 py-4 group-hover:bg-[color-mix(in_oklab,var(--background-elevated)_96%,var(--default))]"
-    : "surface-card feed-card-surface relative w-full rounded-[28px] px-4 py-4 group-hover:bg-[color-mix(in_oklab,var(--background-elevated)_96%,var(--default))] min-[480px]:px-5 min-[480px]:px-6";
+    ? "surface-card feed-card-surface relative w-fit max-w-[calc(100%-3rem)] flex-none rounded-[28px] pl-4 pr-5 py-4 group-hover:bg-[color-mix(in_oklab,var(--background-elevated)_96%,var(--default))]"
+    : "surface-card feed-card-surface relative w-full rounded-[28px] px-4 py-4 group-hover:bg-[color-mix(in_oklab,var(--background-elevated)_96%,var(--default))] min-[480px]:px-5";
 
   function shouldIgnoreOpenEvent(target: EventTarget | null) {
     return target instanceof Element
@@ -426,7 +429,7 @@ export function CommentItem({
           <div className="min-w-0 pb-1 pl-1">
             <Link
               href={contextLink.href}
-              className="block max-w-full truncate rounded-none p-0 type-caption font-normal text-[var(--accent-primary)] no-underline transition-[text-decoration-color] duration-100 ease-out hover:underline focus-visible:underline decoration-[color:var(--accent-primary)] decoration-[2px] underline-offset-4"
+              className="app-link-underline block max-w-full truncate rounded-none p-0 type-caption font-normal text-[var(--accent-primary)]"
             >
               {contextLink.label}
             </Link>
@@ -455,7 +458,7 @@ export function CommentItem({
                 {profileHref ? (
                   <Link
                     href={profileHref}
-                    className="inline-flex min-w-0 items-center gap-1 rounded-none p-0 type-caption-medium text-[var(--label-primary)] no-underline transition-[text-decoration-color] duration-100 ease-out hover:underline focus-visible:underline decoration-[color:var(--underline-primary)] decoration-[2px] underline-offset-4"
+                    className="app-link-underline inline-flex min-w-0 items-center gap-1 rounded-none p-0 type-caption-medium text-[var(--label-primary)]"
                   >
                     <span className="min-w-0 truncate">{comment.author.name}</span>
                     {isVerifiedSpecialist ? <VerifiedSpecialistIcon size={16} /> : null}
@@ -492,7 +495,7 @@ export function CommentItem({
                   setIsEditing(true);
                 }}
                 onBlock={() => onBlock(comment.id)}
-                onReport={(reason) => onReport(comment.id, reason)}
+                onReport={(payload) => onReport(comment.id, payload)}
               />
             </div>
           ) : null}

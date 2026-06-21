@@ -9,6 +9,7 @@ import type {
 
 export const TOPIC_TITLE_MAX_LENGTH = 100;
 export const TOPIC_TITLE_WARNING_THRESHOLD = 20;
+export const SPECIALIST_POST_SUMMARY_MAX_LENGTH = 200;
 
 export const DEFAULT_TOPIC_FORMAT: TopicFormat = "opinions";
 
@@ -20,11 +21,13 @@ export const EMPTY_TOPIC_DRAFT_FIELDS: TopicDraftFields = {
 
 export const EMPTY_TOPIC_DRAFT: TopicDraft = {
   content: "",
+  coverImageUrl: null,
   editingPostId: null,
   fields: { ...EMPTY_TOPIC_DRAFT_FIELDS },
   format: DEFAULT_TOPIC_FORMAT,
   guestEmail: "",
   intent: "discussion",
+  summary: "",
   subtopics: [DEFAULT_POST_SUBTOPIC],
   topic: "emotions",
   title: "",

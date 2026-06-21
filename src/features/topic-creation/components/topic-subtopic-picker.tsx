@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { POST_TOPIC_SUBTOPICS } from "@/constants/post-taxonomy";
+import { DEFAULT_POST_SUBTOPIC, POST_TOPIC_SUBTOPICS } from "@/constants/post-taxonomy";
 import type { PostTopic } from "@/types/post-taxonomy";
 
 type TopicSubtopicPickerProps = {
@@ -17,7 +17,7 @@ const useIsomorphicLayoutEffect =
   typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function getChipClassName(isSelected: boolean) {
-  return `inline-flex min-h-8 max-w-full min-w-0 items-center rounded-full px-3.5 py-1.5 text-left type-caption font-normal whitespace-nowrap transition-[color,background-color] duration-200 ease-out ${
+  return `inline-flex min-h-8 max-w-full min-w-0 items-center rounded-full px-3.5 py-1.5 text-left type-caption-medium whitespace-nowrap transition-[color,background-color] duration-200 ease-out ${
     isSelected
       ? "bg-[color-mix(in_oklab,var(--accent-primary)_12%,transparent)] !text-[var(--accent-primary)] opacity-100 hover:bg-[color-mix(in_oklab,var(--accent-primary)_16%,transparent)] hover:!text-[var(--accent-primary)]"
       : "bg-[color-mix(in_oklab,var(--foreground)_5%,transparent)] text-[var(--label-secondary)] hover:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)]"
@@ -113,7 +113,12 @@ export function TopicSubtopicPicker({
   const [collapsedVisibleCount, setCollapsedVisibleCount] = useState(
     FALLBACK_COLLAPSED_VISIBLE_COUNT,
   );
-  const subtopics = useMemo(() => POST_TOPIC_SUBTOPICS[topic] ?? [], [topic]);
+  const subtopics = useMemo(
+    () => (POST_TOPIC_SUBTOPICS[topic] ?? []).filter(
+      (subtopic) => subtopic !== DEFAULT_POST_SUBTOPIC,
+    ),
+    [topic],
+  );
   const isExpanded = expansionState.topic === topic && expansionState.isExpanded;
   const visibleCount = Math.min(collapsedVisibleCount, subtopics.length);
   const hasOverflow = subtopics.length > visibleCount;
@@ -166,6 +171,7 @@ export function TopicSubtopicPicker({
 
   function toggleSubtopic(subtopic: string) {
     if (value === subtopic) {
+      onChange(DEFAULT_POST_SUBTOPIC);
       return;
     }
 

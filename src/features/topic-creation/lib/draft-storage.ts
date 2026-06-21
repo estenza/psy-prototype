@@ -2,6 +2,7 @@ import {
   DEFAULT_TOPIC_FORMAT,
   EMPTY_TOPIC_DRAFT,
   EMPTY_TOPIC_DRAFT_FIELDS,
+  SPECIALIST_POST_SUMMARY_MAX_LENGTH,
   TOPIC_FORMAT_META,
 } from "@/features/topic-creation/constants";
 import {
@@ -17,17 +18,43 @@ const TOPIC_DRAFT_STORAGE_KEY = "psy-prototype:create-topic:draft";
 const TOPIC_DRAFT_RESTORE_REQUEST_KEY =
   "psy-prototype:create-topic:draft-restore-request";
 
-function stripHtmlToText(content: string) {
-  if (!content.trim()) {
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function hasHtmlMarkup(content: string) {
+  return /<\/?[a-z][\s\S]*>/i.test(content);
+}
+
+function convertPlainTextToHtml(content: string) {
+  const paragraphs = content
+    .trim()
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+
+  return paragraphs
+    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, "<br />")}</p>`)
+    .join("");
+}
+
+function normalizeRichTextDraftContent(content: string) {
+  const trimmedContent = content.trim();
+
+  if (!trimmedContent) {
     return "";
   }
 
-  if (typeof window !== "undefined") {
-    const document = new DOMParser().parseFromString(content, "text/html");
-    return document.body.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  if (hasHtmlMarkup(trimmedContent)) {
+    return trimmedContent;
   }
 
-  return content.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return convertPlainTextToHtml(trimmedContent);
 }
 
 function normalizeStoredFormat(value: unknown, fallbackIntent?: unknown): TopicFormat {
@@ -85,17 +112,24 @@ function normalizeStoredFields(
 ): TopicDraftFields {
   if (value && typeof value === "object") {
     const candidate = value as Partial<Record<keyof TopicDraftFields, unknown>>;
+    const secondaryValue = typeof candidate.secondary === "string" ? candidate.secondary : "";
+    const tertiaryValue = typeof candidate.tertiary === "string" ? candidate.tertiary : "";
+
+    const secondaryContent = [secondaryValue, tertiaryValue]
+      .map((fieldValue) => fieldValue.trim())
+      .filter(Boolean)
+      .join("\n\n");
 
     return {
       primary: typeof candidate.primary === "string" ? candidate.primary : "",
-      secondary: typeof candidate.secondary === "string" ? candidate.secondary : "",
-      tertiary: typeof candidate.tertiary === "string" ? candidate.tertiary : "",
+      secondary: normalizeRichTextDraftContent(secondaryContent),
+      tertiary: "",
     };
   }
 
   return {
     primary: fallback.title?.trim() ?? "",
-    secondary: fallback.content ? stripHtmlToText(fallback.content) : "",
+    secondary: fallback.content ? normalizeRichTextDraftContent(fallback.content) : "",
     tertiary: "",
   };
 }
@@ -105,10 +139,17 @@ function buildDraftTitle(fields: TopicDraftFields) {
 }
 
 function buildDraftContent(fields: TopicDraftFields) {
-  return [fields.secondary, fields.tertiary]
-    .map((value) => value.trim())
-    .filter(Boolean)
-    .join("\n\n");
+  return fields.secondary.trim();
+}
+
+function normalizeStoredSummary(value: unknown) {
+  return typeof value === "string"
+    ? value.slice(0, SPECIALIST_POST_SUMMARY_MAX_LENGTH)
+    : "";
+}
+
+function normalizeStoredCoverImageUrl(value: unknown) {
+  return typeof value === "string" && value.trim() ? value : null;
 }
 
 export function createEmptyTopicDraft(): TopicDraft {
@@ -132,33 +173,46 @@ export function hasTopicBodyContent(content: string) {
 export function hasMeaningfulTopicDraft(
   draft:
     | Pick<TopicDraft, "fields">
-    | Pick<TopicDraft, "content" | "title">,
+    | Pick<TopicDraft, "content" | "coverImageUrl" | "summary" | "title">,
 ) {
   if ("fields" in draft) {
-    return Object.values(draft.fields).some((value) => value.trim().length > 0);
+    return (
+      draft.fields.primary.trim().length > 0
+      || hasTopicBodyContent(draft.fields.secondary)
+      || draft.fields.tertiary.trim().length > 0
+    );
   }
 
-  return draft.title.trim().length > 0 || draft.content.trim().length > 0;
+  return (
+    draft.title.trim().length > 0
+    || draft.summary.trim().length > 0
+    || Boolean(draft.coverImageUrl)
+    || draft.content.trim().length > 0
+  );
 }
 
 export function serializeTopicSnapshot(
   draft:
-    | Pick<TopicDraft, "fields" | "format" | "guestEmail" | "subtopics" | "topic">
-    | Pick<TopicDraft, "content" | "intent" | "title" | "topic">,
+    | Pick<TopicDraft, "coverImageUrl" | "fields" | "format" | "guestEmail" | "subtopics" | "summary" | "topic">
+    | Pick<TopicDraft, "content" | "coverImageUrl" | "intent" | "summary" | "title" | "topic">,
 ) {
   if ("fields" in draft) {
     return JSON.stringify({
+      coverImageUrl: draft.coverImageUrl,
       fields: draft.fields,
       format: draft.format,
       guestEmail: draft.guestEmail,
       subtopics: draft.subtopics,
+      summary: draft.summary,
       topic: draft.topic,
     });
   }
 
   return JSON.stringify({
     content: draft.content,
+    coverImageUrl: draft.coverImageUrl,
     intent: draft.intent,
+    summary: draft.summary,
     topic: draft.topic,
     title: draft.title,
   });
@@ -167,9 +221,11 @@ export function serializeTopicSnapshot(
 export function normalizeTopicDraft(
   draft: Partial<TopicDraft> & {
     content?: string;
+    coverImageUrl?: string | null;
     fields?: TopicDraftFields;
     format?: TopicFormat;
     intent?: PostIntent;
+    summary?: string;
     title?: string;
   },
 ): TopicDraft {
@@ -181,15 +237,19 @@ export function normalizeTopicDraft(
   const intent = normalizeStoredIntent(draft.intent, format);
   const title = buildDraftTitle(fields);
   const content = buildDraftContent(fields);
+  const coverImageUrl = normalizeStoredCoverImageUrl(draft.coverImageUrl);
+  const summary = normalizeStoredSummary(draft.summary);
   const topic = normalizeStoredTopic(draft.topic);
 
   return {
     content,
+    coverImageUrl,
     editingPostId: typeof draft.editingPostId === "string" ? draft.editingPostId : null,
     fields,
     format,
     guestEmail: typeof draft.guestEmail === "string" ? draft.guestEmail : "",
     intent,
+    summary,
     subtopics: normalizeStoredSubtopics(draft.subtopics, topic),
     topic,
     title,
@@ -222,6 +282,7 @@ export function readStoredTopicDraft(): TopicDraft | null {
 
     return normalizeTopicDraft({
       content: typeof draftRecord.content === "string" ? draftRecord.content : "",
+      coverImageUrl: normalizeStoredCoverImageUrl(draftRecord.coverImageUrl),
       editingPostId:
         typeof draftRecord.editingPostId === "string" ? draftRecord.editingPostId : null,
       fields: "fields" in draftRecord
@@ -234,6 +295,7 @@ export function readStoredTopicDraft(): TopicDraft | null {
       intent: "intent" in draftRecord
         ? (draftRecord.intent as PostIntent)
         : undefined,
+      summary: typeof draftRecord.summary === "string" ? draftRecord.summary : "",
       title: typeof draftRecord.title === "string" ? draftRecord.title : "",
       subtopics: "subtopics" in draftRecord
         ? (draftRecord.subtopics as string[])
@@ -249,10 +311,12 @@ export function readStoredTopicDraft(): TopicDraft | null {
 export function saveTopicDraft(
   draft: Partial<TopicDraft> & {
     content?: string;
+    coverImageUrl?: string | null;
     fields?: TopicDraftFields;
     format?: TopicFormat;
     guestEmail?: string;
     intent?: PostIntent;
+    summary?: string;
     subtopics?: string[];
     topic?: PostTopic | null;
     title?: string;
@@ -273,6 +337,20 @@ export function clearTopicDraft() {
   }
 
   window.localStorage.removeItem(TOPIC_DRAFT_STORAGE_KEY);
+}
+
+export function clearStoredTopicDraftGuestEmail() {
+  const draft = readStoredTopicDraft();
+
+  if (!draft) {
+    return;
+  }
+
+  saveTopicDraft({
+    ...draft,
+    guestEmail: "",
+    updatedAt: new Date().toISOString(),
+  });
 }
 
 export function requestTopicDraftRestore() {
