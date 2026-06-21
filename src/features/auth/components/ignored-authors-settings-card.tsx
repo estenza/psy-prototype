@@ -54,7 +54,7 @@ function AuthorListSection<TAuthor extends ManagedAuthor>({
             {title}
           </h5>
         ) : null}
-        <p className={`${title ? "mt-1 " : ""}type-caption text-[var(--label-secondary)]`}>
+        <p className={`${title ? "mt-1 " : ""}type-caption text-[var(--label-tertiary)]`}>
           {description}
         </p>
       </div>

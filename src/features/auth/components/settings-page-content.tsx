@@ -239,7 +239,7 @@ function AccountSubsectionList({
                 <span className="type-body-medium block">
                   {subsection.title}
                 </span>
-                <span className="mt-1 block type-caption text-[var(--label-secondary)]">
+                <span className="mt-1 block type-caption text-[var(--label-tertiary)]">
                   {subsection.description}
                 </span>
               </span>
@@ -284,7 +284,7 @@ function PrivacyAndSafetySubsectionList({
                 <span className="type-body-medium block">
                   {subsection.title}
                 </span>
-                <span className="mt-1 block type-caption text-[var(--label-secondary)]">
+                <span className="mt-1 block type-caption text-[var(--label-tertiary)]">
                   {subsection.description}
                 </span>
               </span>
