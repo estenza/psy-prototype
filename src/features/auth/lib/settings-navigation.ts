@@ -71,12 +71,6 @@ export const PRIVACY_AND_SAFETY_SUBSECTIONS = [
     href: "/settings/blocked_authors",
     title: "Черный список",
   },
-  {
-    description: "Кто может писать вам в личные сообщения.",
-    id: "chat",
-    href: "/settings/chat",
-    title: "Чат",
-  },
 ] as const;
 
 export type PrivacyAndSafetySubsectionId = (typeof PRIVACY_AND_SAFETY_SUBSECTIONS)[number]["id"];

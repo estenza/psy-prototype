@@ -92,31 +92,6 @@ function ChevronRightIcon() {
   );
 }
 
-function PrivacyChatIcon() {
-  return (
-    <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" aria-hidden="true">
-      <path
-        d="M6 8C6.55228 8 7 8.44772 7 9C7 9.55228 6.55228 10 6 10C5.44772 10 5 9.55228 5 9C5 8.44772 5.44772 8 6 8Z"
-        fill="currentColor"
-      />
-      <path
-        d="M10 8C10.5523 8 11 8.44772 11 9C11 9.55228 10.5523 10 10 10C9.44772 10 9 9.55228 9 9C9 8.44772 9.44772 8 10 8Z"
-        fill="currentColor"
-      />
-      <path
-        d="M14 8C14.5523 8 15 8.44772 15 9C15 9.55228 14.5523 10 14 10C13.4477 10 13 9.55228 13 9C13 8.44772 13.4477 8 14 8Z"
-        fill="currentColor"
-      />
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M14 2.41602C16.6234 2.41602 18.75 4.54364 18.75 7.16699V10.6934C18.7497 13.3165 16.6232 15.4434 14 15.4434H6.02734C5.85672 15.4434 5.69072 15.5016 5.55762 15.6084L2.46973 18.0859C2.24484 18.2662 1.93568 18.3013 1.67578 18.1768C1.416 18.0521 1.25037 17.7891 1.25 17.501V7.16699C1.25 4.54364 3.37665 2.41602 6 2.41602H14ZM6 3.91699C4.20507 3.91699 2.75 5.37207 2.75 7.16699V15.9365L4.61914 14.4385C5.01845 14.1182 5.51547 13.9434 6.02734 13.9434H14C15.7947 13.9434 17.2497 12.488 17.25 10.6934V7.16699C17.25 5.37207 15.7949 3.91699 14 3.91699H6Z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
-
 function PrivacyContentIcon() {
   return (
     <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" aria-hidden="true">
@@ -141,10 +116,6 @@ function PrivacyAndSafetySubsectionIcon({
 
   if (subsectionId === "ignored_authors") {
     return <IgnoreAuthorIcon />;
-  }
-
-  if (subsectionId === "chat") {
-    return <PrivacyChatIcon />;
   }
 
   return <PrivacyContentIcon />;
@@ -523,14 +494,6 @@ export function SettingsPageContent({
                 initialBlockedAuthors={blockedAuthors}
                 initialIgnoredAuthors={ignoredAuthors}
                 mode="blocked"
-              />
-            ) : null}
-
-            {activePrivacyAndSafetySubsectionId === "chat" ? (
-              <SettingsPlaceholderCard
-                backHref="/settings/privacy_and_safety"
-                embedded
-                title="Чат"
               />
             ) : null}
 
