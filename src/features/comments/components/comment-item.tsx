@@ -221,8 +221,8 @@ export function CommentItem({
   const hasHiddenReplies = hiddenRepliesCount > 0;
   const isHighlighted = highlightedCommentIds.includes(comment.id);
   const bodySurfaceClassName = showAvatar
-    ? "surface-card feed-card-surface relative w-fit max-w-[calc(100%-3rem)] flex-none rounded-[28px] pl-4 pr-5 py-5 group-hover:bg-[color-mix(in_oklab,var(--background-elevated)_96%,var(--default))]"
-    : "surface-card feed-card-surface relative w-full rounded-[28px] px-4 py-5 group-hover:bg-[color-mix(in_oklab,var(--background-elevated)_96%,var(--default))] min-[480px]:px-5";
+    ? "surface-card feed-card-surface relative w-fit max-w-[calc(100%-3rem)] flex-none rounded-[28px] p-6 group-hover:bg-[color-mix(in_oklab,var(--background-elevated)_96%,var(--default))]"
+    : "surface-card feed-card-surface relative w-full rounded-[28px] p-6 group-hover:bg-[color-mix(in_oklab,var(--background-elevated)_96%,var(--default))]";
 
   function shouldIgnoreOpenEvent(target: EventTarget | null) {
     return target instanceof Element

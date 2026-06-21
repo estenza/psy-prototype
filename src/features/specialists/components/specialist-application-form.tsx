@@ -188,7 +188,7 @@ export function SpecialistApplicationForm() {
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
-      className="surface-elevated grid w-full gap-6 rounded-[28px] p-5"
+      className="surface-elevated grid w-full gap-6 rounded-[28px] p-6"
     >
       <h2 className="type-h4 font-semibold text-[var(--label-primary)]">
         Представьтесь

@@ -103,7 +103,7 @@ export function AuthRequiredModal({
       ) : (
       <Modal.Dialog
         aria-labelledby="auth-modal-title"
-        className="modal-surface surface-elevated relative w-full max-w-[420px] px-5 py-5"
+        className="modal-surface surface-elevated relative w-full max-w-[420px] p-6"
       >
         <button
           type="button"

@@ -27,7 +27,7 @@ export function ThemePreferenceCard({
   const { setTheme, themePreference } = useAppTheme();
 
   return (
-    <section className={`${embedded ? "p-5" : "surface-elevated rounded-[28px] p-5"} ${className}`.trim()}>
+    <section className={`${embedded ? "p-6" : "surface-elevated rounded-[28px] p-6"} ${className}`.trim()}>
       {title ? (
         <h4 className="type-h4 mb-5 font-semibold text-[var(--label-primary)]">
           {title}

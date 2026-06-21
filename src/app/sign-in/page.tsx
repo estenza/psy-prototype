@@ -69,7 +69,7 @@ export default async function SignInPage({
 
   return (
     <AuthFlowModalPageShell nextPath={nextPath}>
-      <div className="modal-surface surface-elevated relative w-full max-w-[420px] px-5 py-5">
+      <div className="modal-surface surface-elevated relative w-full max-w-[420px] p-6">
         <Link
           href={nextPath}
           aria-label="Закрыть"

@@ -22,7 +22,7 @@ export function ProfileAboutSection({ description }: { description: string }) {
   const shouldClamp = description.length > 320;
 
   return (
-    <section className="surface-elevated rounded-[28px] p-5">
+    <section className="surface-elevated rounded-[28px] p-6">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         О психологе
       </h4>
@@ -232,7 +232,7 @@ export function ProfileEducationSection({
     : education;
 
   return (
-    <section className="surface-elevated rounded-[28px] p-5">
+    <section className="surface-elevated rounded-[28px] p-6">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         Образование
       </h4>
@@ -296,7 +296,7 @@ export function ProfileContactsSection({
   }
 
   return (
-    <section className="surface-elevated rounded-[28px] p-5">
+    <section className="surface-elevated rounded-[28px] p-6">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         Контакты
       </h4>
@@ -344,7 +344,7 @@ function TherapyMethodItem({ specialty }: { specialty: string }) {
 
 export function ProfileTherapyMethodsSection({ specialties }: { specialties: string[] }) {
   return (
-    <section className="surface-elevated grid gap-5 rounded-[28px] p-5">
+    <section className="surface-elevated grid gap-5 rounded-[28px] p-6">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         Метод терапии
       </h4>
@@ -359,7 +359,7 @@ export function ProfileTherapyMethodsSection({ specialties }: { specialties: str
 
 export function ProfileWorkTopicsSection({ workTopics }: { workTopics: string[] }) {
   return (
-    <section className="surface-elevated grid gap-5 rounded-[28px] p-5">
+    <section className="surface-elevated grid gap-5 rounded-[28px] p-6">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         Работает с темами
       </h4>

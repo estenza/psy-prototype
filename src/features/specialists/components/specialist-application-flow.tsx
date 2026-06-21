@@ -1753,7 +1753,7 @@ function ContactConfirmationStep({
   resendCooldown: number;
 }) {
   return (
-    <section className="surface-elevated mx-auto grid min-h-[560px] w-full max-w-[640px] content-start gap-6 rounded-[28px] p-5 min-[720px]:p-10">
+    <section className="surface-elevated mx-auto grid min-h-[560px] w-full max-w-[640px] content-start gap-6 rounded-[28px] p-6 min-[720px]:p-10">
       <div className="grid gap-3">
         <h2 className="type-h2 font-semibold text-[var(--label-primary)]">
           Подтвердите электронную почту

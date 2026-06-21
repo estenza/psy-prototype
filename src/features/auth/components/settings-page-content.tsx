@@ -200,7 +200,7 @@ function SettingsPlaceholderCard({
   title: string;
 }) {
   return (
-    <section className={embedded ? "p-5" : "surface-elevated rounded-[28px] p-5"}>
+    <section className={embedded ? "p-6" : "surface-elevated rounded-[28px] p-6"}>
       <SettingsCardTitle backHref={backHref} title={title} />
       <div className="mt-5 rounded-[20px] bg-[var(--fill-control-subtle)] px-4 py-4 text-[14px] text-[var(--label-secondary)]">
         Содержимое подраздела появится здесь.

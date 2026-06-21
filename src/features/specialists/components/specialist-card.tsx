@@ -126,7 +126,7 @@ export function SpecialistCard({
         surface === "elevated"
           ? "surface-elevated feed-card-surface"
           : "feed-card-surface bg-transparent",
-        "group grid min-h-full gap-4 overflow-hidden rounded-[28px] px-5 py-5 transition-colors min-[560px]:grid-cols-[128px_minmax(0,1fr)] min-[560px]:gap-5",
+        "group grid min-h-full gap-4 overflow-hidden rounded-[28px] p-6 transition-colors min-[560px]:grid-cols-[128px_minmax(0,1fr)] min-[560px]:gap-5",
         className,
       )}
     >

@@ -217,7 +217,7 @@ function TopicCreationFormPlaceholder() {
   return (
     <div
       aria-hidden="true"
-      className="surface-card grid gap-5 rounded-[28px] p-3 min-[480px]:p-5"
+      className="surface-card grid gap-5 rounded-[28px] p-6"
     >
       <div className="grid gap-3">
         <div className="surface-secondary h-16 w-full max-w-[320px] rounded-[18px]" />
@@ -645,7 +645,7 @@ export function CreateTopicScreen() {
               {hasInitializedDraft ? (
                 <form
                   onSubmit={handleSubmit}
-                  className="surface-card flex flex-col gap-6 rounded-[28px] p-3 min-[480px]:p-5"
+                  className="surface-card flex flex-col gap-6 rounded-[28px] p-6"
                 >
                   <div className="grid gap-3">
                     <TopicPicker value={topic ?? "emotions"} onChange={updateTopic} />

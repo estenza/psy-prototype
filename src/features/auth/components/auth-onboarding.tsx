@@ -272,7 +272,7 @@ export function AuthOnboarding({
   }, [currentStep, isSubmitting, shouldSkipRoleSelection, submitTo]);
 
   return (
-    <div className="modal-surface surface-elevated pointer-events-auto relative w-full max-w-[420px] px-5 py-5">
+    <div className="modal-surface surface-elevated pointer-events-auto relative w-full max-w-[420px] p-6">
       <button
         type="button"
         aria-label="Закрыть"

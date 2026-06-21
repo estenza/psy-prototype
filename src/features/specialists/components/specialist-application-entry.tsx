@@ -116,14 +116,14 @@ const PLACEMENT_STEPS = [
 ] as const;
 
 const INFO_TILE_CLASS_NAME =
-  "surface-elevated grid content-start items-start gap-2 rounded-[28px] p-5";
+  "surface-elevated grid content-start items-start gap-2 rounded-[28px] p-6";
 
 const STEP_MARKER_CLASS_NAME =
   "z-10 grid size-8 place-items-center rounded-full bg-[var(--accent-primary-soft)] type-caption font-semibold text-[var(--accent-primary)]";
 
 function SpecialistApplicationIntroCard() {
   return (
-    <section className="surface-elevated grid gap-5 rounded-[28px] p-5 min-[720px]:p-6">
+    <section className="surface-elevated grid gap-5 rounded-[28px] p-6">
       <div className="grid gap-3">
         <h2 className="type-h3 font-semibold text-[var(--label-primary)]">
           Разместите анкету специалиста на «внутри.»
@@ -223,7 +223,7 @@ function SpecialistApplicationPlacementStepsSection() {
         Как проходит размещение
       </h2>
 
-      <div className="surface-elevated rounded-[28px] p-5">
+      <div className="surface-elevated rounded-[28px] p-6">
         <ol className="grid gap-0">
           {PLACEMENT_STEPS.map((step, index) => (
             <li key={step.title} className="grid grid-cols-[32px_minmax(0,1fr)] gap-4">

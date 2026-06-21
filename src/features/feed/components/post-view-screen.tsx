@@ -447,7 +447,7 @@ export function PostViewScreen({
               <div className="space-y-2 pb-8 min-[480px]:space-y-4 min-[480px]:pb-12">
                 <div
                   ref={viewTrackerRef}
-                  className="surface-card px-3 py-5 min-[480px]:px-5"
+                  className="surface-card p-6"
                 >
                   <CardPostItem
                     post={detailedPost}
@@ -465,7 +465,7 @@ export function PostViewScreen({
                 </div>
 
                 <div
-                  className={`surface-card feed-card-surface px-3 pt-0 min-[480px]:px-5 ${
+                  className={`surface-card feed-card-surface px-6 pt-0 ${
                     hasComments ? "pb-8" : "pb-0"
                   }`.trim()}
                 >

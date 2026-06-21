@@ -28,7 +28,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
           </header>
 
           <div className="flex flex-1 items-center justify-center px-5 pb-10">
-            <section className="surface-elevated w-full max-w-[520px] rounded-[28px] px-5 py-12 text-center">
+            <section className="surface-elevated w-full max-w-[520px] rounded-[28px] px-6 py-12 text-center">
               <h1 className="type-h4 font-semibold text-[var(--label-primary)]">
                 Что-то пошло не так
               </h1>
