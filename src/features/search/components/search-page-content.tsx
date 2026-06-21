@@ -626,7 +626,7 @@ export function SearchPageContent({
 
   return (
     <div className="grid gap-0 px-2 pb-6 min-[480px]:px-0 min-[480px]:pb-8">
-      <section className="surface-elevated relative rounded-[28px] p-4 min-[480px]:p-5">
+      <section className="surface-elevated relative rounded-[28px] p-5">
         <div
           className="relative z-20"
           onBlurCapture={(event) => {
@@ -699,12 +699,12 @@ export function SearchPageContent({
       </section>
 
       {shouldShowDefaultState ? (
-        <section className="surface-elevated mt-3 rounded-[28px] p-4 min-[480px]:p-5">
+        <section className="surface-elevated mt-3 rounded-[28px] p-5">
           <DiscoveryState onSelectQuery={(nextQuery) => submitSearch(nextQuery)} />
         </section>
       ) : null}
       {isLoading ? (
-        <section className="surface-elevated mt-3 rounded-[28px] p-4 min-[480px]:p-5">
+        <section className="surface-elevated mt-3 rounded-[28px] p-5">
           <div className="flex items-center gap-2 type-body text-[var(--label-tertiary)]">
             <Spinner color="current" size="sm" />
             <span>Ищем…</span>
@@ -712,7 +712,7 @@ export function SearchPageContent({
         </section>
       ) : null}
       {error ? (
-        <section className="surface-elevated mt-3 rounded-[28px] p-4 min-[480px]:p-5">
+        <section className="surface-elevated mt-3 rounded-[28px] p-5">
           <div className="type-body text-[var(--danger)]">
             {error}
           </div>
@@ -726,7 +726,7 @@ export function SearchPageContent({
         />
       ) : null}
       {!isLoading && !error && normalizedSubmittedQuery.length >= 2 && results && !hasResults(results) ? (
-        <section className="surface-elevated mt-3 rounded-[28px] p-4 min-[480px]:p-5">
+        <section className="surface-elevated mt-3 rounded-[28px] p-5">
           <EmptyState onSelectQuery={(nextQuery) => submitSearch(nextQuery)} />
         </section>
       ) : null}

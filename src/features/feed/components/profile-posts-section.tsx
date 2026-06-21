@@ -86,7 +86,7 @@ export function ProfilePostsSection({
                   }}
                 >
                   <div
-                    className={`surface-card feed-card-surface relative px-3 py-4 min-[480px]:px-5 ${
+                    className={`surface-card feed-card-surface relative px-3 py-5 min-[480px]:px-5 ${
                       isHighlighted ? "feed-post-flash" : ""
                     }`}
                   >
