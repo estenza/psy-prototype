@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { AppHeader } from "@/components/layout/app-header";
 import { DesktopAppShell } from "@/components/layout/desktop-app-shell";
-import { buttonClassName } from "@/components/ui/button-styles";
 import { ContentPlaceholder } from "@/components/ui/content-placeholder";
 
 type AppErrorScreenProps = {
@@ -12,21 +10,6 @@ type AppErrorScreenProps = {
   description: ReactNode;
   title: ReactNode;
 };
-
-export function HomeLinkButton({ children = "На главную" }: { children?: ReactNode }) {
-  return (
-    <Link
-      href="/"
-      className={buttonClassName({
-        className: "type-caption-medium",
-        size: "m",
-        variant: "quaternary",
-      })}
-    >
-      {children}
-    </Link>
-  );
-}
 
 export function AppErrorScreen({
   action,
@@ -49,7 +32,7 @@ export function AppErrorScreen({
               titleAs="h1"
               title={title}
               description={description}
-              action={action ?? <HomeLinkButton />}
+              action={action}
             />
           </section>
         </DesktopAppShell>

@@ -14,9 +14,14 @@ import type { FeedPageInfo, Post } from "@/features/feed/types";
 type FeedSectionProps = {
   initialPageInfo?: FeedPageInfo;
   initialPosts: Post[];
+  serverError?: boolean;
 };
 
-export function FeedSection({ initialPageInfo, initialPosts }: FeedSectionProps) {
+export function FeedSection({
+  initialPageInfo,
+  initialPosts,
+  serverError = false,
+}: FeedSectionProps) {
   const router = useRouter();
   const {
     activeTopic,
@@ -48,7 +53,23 @@ export function FeedSection({ initialPageInfo, initialPosts }: FeedSectionProps)
 
       <div className="px-0 min-[480px]:pb-12">
         <div className="space-y-2 min-[480px]:space-y-3 min-[480px]:space-y-4">
-          {feed.length > 0 ? (
+          {serverError ? (
+            <ContentPlaceholder
+              title="Не получилось загрузить публикации"
+              description="Попробуйте ещё раз"
+              action={(
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  onClick={() => router.refresh()}
+                  className="type-caption-medium px-6"
+                >
+                  Попробовать снова
+                </Button>
+              )}
+            />
+          ) : feed.length > 0 ? (
             feed.map((post) => {
               const isHighlighted = post.id === highlightedPostId;
 

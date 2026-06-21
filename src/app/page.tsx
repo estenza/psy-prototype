@@ -18,7 +18,11 @@ export default async function Home() {
     redirect(canAccessAdminConsole(currentUser) ? "/admin/users" : "/sign-in");
   }
 
-  const postsPage = await listFeedPosts(currentUser);
+  const postsPage = await listFeedPosts(currentUser).catch((error) => {
+    console.error("[home/list-feed-posts]", error);
+
+    return null;
+  });
 
   return (
     <div className="surface-primary text-label-primary min-h-[100svh] min-[480px]:min-h-dvh">
@@ -30,8 +34,9 @@ export default async function Home() {
           fitCenterToContent
         >
           <FeedSection
-            initialPageInfo={postsPage.pageInfo}
-            initialPosts={postsPage.posts}
+            initialPageInfo={postsPage?.pageInfo}
+            initialPosts={postsPage?.posts ?? []}
+            serverError={!postsPage}
           />
         </DesktopAppShell>
       </div>

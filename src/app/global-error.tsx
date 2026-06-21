@@ -35,7 +35,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
               <p className="mx-auto mt-3 max-w-[400px] type-caption text-[var(--label-tertiary)]">
                 Не получилось запустить приложение. Попробуйте обновить страницу
               </p>
-              <div className="mt-6 flex flex-col items-center gap-2">
+              <div className="mt-6 flex justify-center">
                 <button
                   type="button"
                   className={buttonClassName({
@@ -47,16 +47,6 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
                 >
                   Попробовать снова
                 </button>
-                <Link
-                  href="/"
-                  className={buttonClassName({
-                    className: "type-caption-medium",
-                    size: "m",
-                    variant: "quaternary",
-                  })}
-                >
-                  На главную
-                </Link>
               </div>
             </section>
           </div>

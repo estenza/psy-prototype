@@ -4,7 +4,11 @@ import { SpecialistsDirectory } from "@/features/specialists/components/speciali
 import { listVerifiedSpecialists } from "@/features/specialists/lib/specialists-directory";
 
 export default async function PsychologistsPage() {
-  const specialists = await listVerifiedSpecialists();
+  const specialists = await listVerifiedSpecialists().catch((error) => {
+    console.error("[psychologists/list-verified-specialists]", error);
+
+    return null;
+  });
 
   return (
     <AccountSectionShell
@@ -12,7 +16,10 @@ export default async function PsychologistsPage() {
       header={<HistoryPageHeader title="Психологи" />}
       contentClassName="flex w-full min-w-0 flex-col gap-0"
     >
-      <SpecialistsDirectory specialists={specialists} />
+      <SpecialistsDirectory
+        specialists={specialists ?? []}
+        serverError={!specialists}
+      />
     </AccountSectionShell>
   );
 }
