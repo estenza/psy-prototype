@@ -103,7 +103,7 @@ export function PasswordResetRequestForm({
                 Локальный preview:{" "}
                 <a
                   href={debugResetUrl}
-                  className="font-semibold underline underline-offset-4"
+                  className="app-link-underline-always font-semibold"
                 >
                   открыть ссылку для сброса
                 </a>
@@ -128,7 +128,7 @@ export function PasswordResetRequestForm({
         Вспомнили пароль?{" "}
         <Link
           href="/sign-in"
-          className="font-semibold text-[var(--label-primary)] underline decoration-[var(--underline-primary)] underline-offset-4"
+          className="app-link-underline-always font-semibold text-[var(--label-primary)]"
         >
           Вернуться ко входу
         </Link>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { dispatchAuthStateChanged } from "@/features/auth/hooks/use-current-user";
+import { clearTopicDraft } from "@/features/topic-creation/lib/draft-storage";
 
 export function SettingsSignOutButton() {
   const router = useRouter();
@@ -16,6 +17,7 @@ export function SettingsSignOutButton() {
       await fetch("/api/auth/sign-out", {
         method: "POST",
       });
+      clearTopicDraft();
       dispatchAuthStateChanged();
       router.refresh();
       router.push("/");

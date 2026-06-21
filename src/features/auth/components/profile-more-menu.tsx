@@ -16,6 +16,15 @@ import {
   requestIgnoreAuthor,
   showIgnoredAuthorToast,
 } from "@/features/feed/lib/ignored-author-client";
+import {
+  requestBlockAuthor,
+  showBlockedAuthorToast,
+} from "@/features/feed/lib/blocked-author-client";
+import { ContentReportDialog } from "@/features/reports/components/content-report-dialog";
+import type {
+  ContentReportResponse,
+  CreateContentReportPayload,
+} from "@/features/reports/types";
 import { copyTextToClipboard } from "@/lib/copy-to-clipboard";
 
 type ProfileMoreMenuProps = {
@@ -27,7 +36,7 @@ type ProfileMoreMenuProps = {
 
 type ProfileMenuItem = {
   icon: ReactNode;
-  id: "copy-link" | "ignore" | "report" | "telegram";
+  id: "block" | "copy-link" | "ignore" | "report" | "telegram";
   label: string;
   onSelect: () => void | Promise<void>;
 };
@@ -40,6 +49,9 @@ export function ProfileMoreMenu({
 }: ProfileMoreMenuProps) {
   const { runIfAuthorized } = useAuthRequiredAction();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
+  const [isReportSubmitting, setIsReportSubmitting] = useState(false);
+  const [reportErrorMessage, setReportErrorMessage] = useState<string | null>(null);
 
   const getProfileUrl = useCallback(() => {
     return new URL(profilePath, window.location.origin).toString();
@@ -113,36 +125,121 @@ export function ProfileMoreMenu({
         },
       },
       {
+        id: "block",
+        label: "В черный список",
+        icon: <IgnoreAuthorIcon />,
+        onSelect: () => {
+          void runIfAuthorized(async () => {
+            await requestBlockAuthor(userId);
+            showBlockedAuthorToast({
+              authorHandle: userHandle,
+              blockedUserId: userId,
+            });
+          }).catch((error: unknown) => {
+            const message = error instanceof Error
+              ? error.message
+              : "Не удалось обновить черный список.";
+            toast.danger(message);
+          });
+        },
+      },
+      {
         id: "report",
         label: "Пожаловаться",
         icon: <FlagIcon />,
         onSelect: () => {
-          void runIfAuthorized(() => {
-            toast.success("Жалоба отправлена.");
-          });
+          void runIfAuthorized(
+            () => {
+              setReportErrorMessage(null);
+              setIsReportDialogOpen(true);
+            },
+            undefined,
+            { methodTitle: "Войдите, чтобы отправить жалобу" },
+          );
         },
       },
       ...shareItems,
     ];
   }, [runIfAuthorized, shareItems, userHandle, userId, viewerIsOwner]);
 
+  async function handleReportSubmit(
+    payload: Pick<CreateContentReportPayload, "details" | "reason">,
+  ) {
+    setIsReportSubmitting(true);
+    setReportErrorMessage(null);
+
+    try {
+      const response = await fetch("/api/reports", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          details: payload.details ?? null,
+          reason: payload.reason,
+          targetId: userId,
+          targetType: "specialist_profile",
+        }),
+      });
+      const responsePayload = (await response.json().catch(() => null)) as
+        | (ContentReportResponse & { error?: string })
+        | null;
+
+      if (!response.ok) {
+        throw new Error(responsePayload?.error ?? "Не удалось отправить жалобу.");
+      }
+
+      setIsReportDialogOpen(false);
+
+      if (responsePayload?.duplicate) {
+        toast.warning("Вы уже отправляли жалобу на этот материал.");
+        return;
+      }
+
+      toast.success("Жалоба отправлена. Мы посмотрим материал.");
+    } catch (error) {
+      setReportErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Не удалось отправить жалобу.",
+      );
+    } finally {
+      setIsReportSubmitting(false);
+    }
+  }
+
   return (
-    <div className="pointer-events-auto relative z-30 shrink-0">
-      <ResponsiveActionMenu
-        ariaLabel="Меню профиля"
-        isOpen={isMenuOpen}
-        onOpenChange={setIsMenuOpen}
-        items={items}
-        popoverClassName="min-w-[220px]"
-        renderTrigger={({ isOpen, isMobile, open }) => (
-          <MoreMenuButton
-            ariaLabel="Еще"
-            aria-expanded={isOpen}
-            isTooltipDisabled={isOpen}
-            onPress={isMobile ? open : undefined}
-          />
-        )}
-      />
-    </div>
+    <>
+      <div className="pointer-events-auto relative z-30 shrink-0">
+        <ResponsiveActionMenu
+          ariaLabel="Меню профиля"
+          isOpen={isMenuOpen}
+          onOpenChange={setIsMenuOpen}
+          items={items}
+          popoverClassName="min-w-[220px]"
+          renderTrigger={({ isOpen, isMobile, open }) => (
+            <MoreMenuButton
+              ariaLabel="Еще"
+              aria-expanded={isOpen}
+              isTooltipDisabled={isOpen}
+              onPress={isMobile ? open : undefined}
+            />
+          )}
+        />
+      </div>
+
+      {isReportDialogOpen ? (
+        <ContentReportDialog
+          ariaLabel="Пожаловаться на профиль"
+          errorMessage={reportErrorMessage}
+          isSubmitting={isReportSubmitting}
+          onClose={() => {
+            setIsReportDialogOpen(false);
+            setReportErrorMessage(null);
+          }}
+          onSubmit={handleReportSubmit}
+        />
+      ) : null}
+    </>
   );
 }

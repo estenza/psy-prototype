@@ -103,7 +103,7 @@ export function AuthRequiredModal({
       ) : (
       <Modal.Dialog
         aria-labelledby="auth-modal-title"
-        className="modal-surface surface-elevated relative w-full max-w-[420px] px-5 py-6 min-[480px]:px-6"
+        className="modal-surface surface-elevated relative w-full max-w-[420px] px-5 py-5"
       >
         <button
           type="button"
@@ -123,6 +123,7 @@ export function AuthRequiredModal({
           methodTitle={methodTitle}
           nextHref={nextHref}
           onAuthenticated={handleAuthenticated}
+          onSessionChanged={onAuthStateChanged}
           titleAs="h2"
         />
       </Modal.Dialog>

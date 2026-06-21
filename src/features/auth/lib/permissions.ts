@@ -34,5 +34,3 @@ export function canUsePublicActivity(actor: SessionUser | null | undefined) {
 export function canReplyAsSpecialist(actor: SessionUser | null) {
   return isVerifiedSpecialist(actor);
 }
-
-export const canReplyAsPsychologist = canReplyAsSpecialist;

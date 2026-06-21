@@ -15,8 +15,6 @@ import {
 import { ImageUploadCropField } from "@/features/media/components/image-upload-crop-field";
 import type { AuthErrorResponse, CurrentUserResponse } from "@/features/auth/types";
 
-const PROFILE_COVER_OUTPUT_WIDTH = 1280;
-const PROFILE_COVER_OUTPUT_HEIGHT = 400;
 const PROFILE_AVATAR_OUTPUT_SIZE = 512;
 const PROFILE_NAME_MAX_LENGTH = 40;
 const PROFILE_DESCRIPTION_MAX_LENGTH = 150;
@@ -28,9 +26,7 @@ type ProfileEditModalProps = {
   displayName: string;
   isOpen: boolean;
   onClose: () => void;
-  profileCoverUrl: string | null;
   profileDescription: string | null;
-  showProfileCover: boolean;
 };
 
 type ProfileUpdateResponse = (CurrentUserResponse & { error?: string }) | AuthErrorResponse;
@@ -55,9 +51,7 @@ export function ProfileEditModal({
   displayName,
   isOpen,
   onClose,
-  profileCoverUrl,
   profileDescription,
-  showProfileCover,
 }: ProfileEditModalProps) {
   const router = useRouter();
   void avatarSeed;
@@ -66,8 +60,6 @@ export function ProfileEditModal({
     avatarSourceUrl ?? avatarUrl,
   );
   const [avatarWasChanged, setAvatarWasChanged] = useState(false);
-  const [coverCrop, setCoverCrop] = useState<ImageCropValue>(DEFAULT_IMAGE_CROP_VALUE);
-  const [coverSourceImage, setCoverSourceImage] = useState<string | null>(profileCoverUrl);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<"displayName" | "profileDescription", string>>>({});
   const [formError, setFormError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -79,8 +71,6 @@ export function ProfileEditModal({
       return;
     }
 
-    setCoverCrop(DEFAULT_IMAGE_CROP_VALUE);
-    setCoverSourceImage(profileCoverUrl);
     setAvatarCrop(DEFAULT_IMAGE_CROP_VALUE);
     setAvatarSourceImage(avatarSourceUrl ?? avatarUrl);
     setAvatarWasChanged(false);
@@ -93,9 +83,25 @@ export function ProfileEditModal({
     avatarUrl,
     displayName,
     isOpen,
-    profileCoverUrl,
     profileDescription,
   ]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    const originalBodyOverflow = document.body.style.overflow;
+    const originalDocumentOverflow = document.documentElement.style.overflow;
+
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = originalBodyOverflow;
+      document.documentElement.style.overflow = originalDocumentOverflow;
+    };
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
@@ -129,14 +135,6 @@ export function ProfileEditModal({
     setFormError("");
 
     try {
-      const nextCoverUrl = coverSourceImage
-        ? await buildCroppedImageDataUrl({
-            crop: coverCrop,
-            outputHeight: PROFILE_COVER_OUTPUT_HEIGHT,
-            outputWidth: PROFILE_COVER_OUTPUT_WIDTH,
-            sourceImage: coverSourceImage,
-          })
-        : null;
       const nextAvatarUrl = avatarWasChanged && avatarSourceImage
         ? await buildCroppedImageDataUrl({
             crop: avatarCrop,
@@ -159,7 +157,6 @@ export function ProfileEditModal({
               }
             : {}),
           displayName: trimmedName,
-          ...(showProfileCover ? { profileCoverUrl: nextCoverUrl } : {}),
           profileDescription: description.trim() || null,
         }),
       });
@@ -193,19 +190,20 @@ export function ProfileEditModal({
       isOpen
       variant="opaque"
       isDismissable={!isSaving}
+      data-allow-native-wheel="true"
       className="fixed inset-0 z-[240]"
       onClick={(event) => {
         if (event.target !== event.currentTarget) return;
         if (!isSaving) onClose();
       }}
     >
-      <Modal.Container scroll="outside" className="!p-3 min-[480px]:!p-4">
+      <Modal.Container className="flex min-h-dvh items-center justify-center !p-3 min-[480px]:!p-4">
         <Modal.Dialog
           aria-label="Изменить профиль"
-          className="modal-surface w-full max-w-[720px] overflow-hidden p-0"
+          className="modal-surface flex max-h-[calc(100dvh-32px)] w-full max-w-[720px] flex-col overflow-hidden p-0"
         >
-          <Modal.Body className="p-0">
-            <header className="relative px-5 pb-2 pt-5 min-[480px]:px-6">
+          <Modal.Body className="flex min-h-0 flex-col p-0">
+            <header className="relative shrink-0 px-5 pb-2 pt-5 min-[480px]:px-6">
               <h2 className="type-h2 min-w-0 pr-12 font-semibold text-[var(--label-primary)]">
                 Изменить профиль
               </h2>
@@ -225,30 +223,7 @@ export function ProfileEditModal({
               </button>
             </header>
 
-            <div className="grid gap-6 px-5 py-5 min-[480px]:px-6">
-              {showProfileCover ? (
-                <ImageUploadCropField
-                  aspectRatio="16:5"
-                  helperText="Обложка будет выглядывать из-за карточки профиля."
-                  isHeaderHidden
-                  label="Cover-photo"
-                  outputHeight={PROFILE_COVER_OUTPUT_HEIGHT}
-                  outputWidth={PROFILE_COVER_OUTPUT_WIDTH}
-                  previewVariant="cover-overlay"
-                  sourceImage={coverSourceImage}
-                  uploadLabel="Загрузить cover-photo"
-                  value={coverCrop}
-                  onClear={() => {
-                    setCoverSourceImage(null);
-                    setCoverCrop(DEFAULT_IMAGE_CROP_VALUE);
-                  }}
-                  onSourceImageChange={(nextImage) => {
-                    setCoverSourceImage(nextImage);
-                  }}
-                  onValueChange={setCoverCrop}
-                />
-              ) : null}
-
+            <div className="grid min-h-0 flex-1 gap-6 overflow-y-auto px-5 py-5 min-[480px]:px-6">
               <ImageUploadCropField
                 aspectRatio="1:1"
                 helperText=""
@@ -305,7 +280,7 @@ export function ProfileEditModal({
               ) : null}
             </div>
 
-            <footer className="flex justify-end px-5 pb-5 pt-1 min-[480px]:px-6">
+            <footer className="flex shrink-0 justify-end px-5 pb-5 pt-1 min-[480px]:px-6">
               <Button
                 type="button"
                 variant="primary"

@@ -50,7 +50,7 @@ export function AuthStatus({
         aria-label="Войти"
         onClick={() => openAuthModal()}
         className={buttonClassName({
-          className: "flex-none bg-transparent text-[var(--label-primary)] hover:bg-[var(--color-accent-soft)] hover:text-[var(--accent-primary)]",
+          className: "flex-none bg-transparent text-[var(--label-primary)] hover:bg-[var(--accent-primary-soft)] hover:text-[var(--accent-primary)]",
           isIconOnly: true,
           size: "sm",
           variant: "quaternary",

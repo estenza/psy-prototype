@@ -8,7 +8,7 @@ type ProfileTextLinkProps = Omit<ComponentPropsWithoutRef<typeof NextLink>, "cla
 };
 
 export const profileTextLinkClassName =
-  "pointer-events-auto rounded-none p-0 no-underline transition-[text-decoration-color] duration-100 ease-out hover:underline focus-visible:underline decoration-[color:var(--underline-primary)] decoration-[2px] underline-offset-4";
+  "app-link-underline pointer-events-auto rounded-none p-0";
 
 export function ProfileTextLink({
   children,

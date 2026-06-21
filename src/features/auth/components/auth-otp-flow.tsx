@@ -7,7 +7,14 @@ import { Button } from "@/components/ui/button";
 import { AuthField } from "@/features/auth/components/auth-field";
 import { YandexIdButton } from "@/features/auth/components/yandex-id-button";
 import { buildPostAuthRedirectPath } from "@/features/auth/lib/profile";
-import { publishStoredTopicDraftAfterAuth } from "@/features/topic-creation/lib/publish-stored-topic-draft";
+import {
+  SpecialistEmailInUserFlowError,
+  publishStoredTopicDraftAfterAuth,
+} from "@/features/topic-creation/lib/publish-stored-topic-draft";
+import {
+  clearStoredTopicDraftGuestEmail,
+  requestTopicDraftRestore,
+} from "@/features/topic-creation/lib/draft-storage";
 import type {
   AuthErrorResponse,
   AuthMessageResponse,
@@ -20,10 +27,11 @@ type AuthOtpFlowProps = {
   methodTitle?: string;
   nextHref: string;
   onAuthenticated?: (user: AuthUser) => Promise<void> | void;
+  onSessionChanged?: () => Promise<unknown> | unknown;
   titleAs?: "h1" | "h2";
 };
 
-type FlowStep = "method" | "email" | "otp";
+type FlowStep = "method" | "email" | "otp" | "specialist-choice";
 type OtpPurpose = "sign-in";
 
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -33,6 +41,7 @@ export function AuthOtpFlow({
   methodTitle = "Войти",
   nextHref,
   onAuthenticated,
+  onSessionChanged,
   titleAs = "h2",
 }: AuthOtpFlowProps) {
   const [step, setStep] = useState<FlowStep>(initialEmail.trim() ? "email" : "method");
@@ -40,6 +49,11 @@ export function AuthOtpFlow({
   const [emailError, setEmailError] = useState("");
   const [otp, setOtp] = useState("");
   const [otpError, setOtpError] = useState("");
+  const [specialistFlowUser, setSpecialistFlowUser] = useState<AuthUser | null>(null);
+  const [specialistFlowAction, setSpecialistFlowAction] = useState<
+    "email" | "specialist" | null
+  >(null);
+  const [specialistFlowError, setSpecialistFlowError] = useState("");
   const [debugOtpCode, setDebugOtpCode] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -156,8 +170,22 @@ export function AuthOtpFlow({
       }
 
       if (isPublishingFlow) {
-        await publishStoredTopicDraftAfterAuth();
-        window.location.replace("/");
+        try {
+          await publishStoredTopicDraftAfterAuth();
+          window.location.replace("/");
+          return;
+        } catch (error) {
+          if (error instanceof SpecialistEmailInUserFlowError) {
+            await onSessionChanged?.();
+            setSpecialistFlowUser(payload.user);
+            setSpecialistFlowError("");
+            setOtp("");
+            setStep("specialist-choice");
+            return;
+          }
+
+          throw error;
+        }
         return;
       }
 
@@ -172,6 +200,69 @@ export function AuthOtpFlow({
       setOtpError("Не удалось проверить код. Попробуйте ещё раз.");
       setOtp("");
     } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleWriteAsSpecialist() {
+    if (!specialistFlowUser || isSubmitting) {
+      return;
+    }
+
+    setSpecialistFlowError("");
+    setSpecialistFlowAction("specialist");
+    setIsSubmitting(true);
+
+    try {
+      requestTopicDraftRestore();
+
+      if (onAuthenticated) {
+        await onAuthenticated(specialistFlowUser);
+        return;
+      }
+
+      const redirectPath = buildPostAuthRedirectPath(specialistFlowUser, nextHref);
+      window.location.replace(redirectPath);
+    } catch {
+      setSpecialistFlowError("Не удалось открыть редактор. Попробуйте ещё раз.");
+    } finally {
+      setSpecialistFlowAction(null);
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleUseDifferentEmail() {
+    if (isSubmitting) {
+      return;
+    }
+
+    setSpecialistFlowError("");
+    setSpecialistFlowAction("email");
+    setIsSubmitting(true);
+
+    try {
+      clearStoredTopicDraftGuestEmail();
+      requestTopicDraftRestore();
+
+      const response = await fetch("/api/auth/sign-out", {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error("Не удалось выйти из профиля специалиста.");
+      }
+
+      await onSessionChanged?.();
+      setEmail("");
+      setEmailError("");
+      setOtp("");
+      setOtpError("");
+      setSpecialistFlowUser(null);
+      setStep("email");
+    } catch {
+      setSpecialistFlowError("Не удалось сменить email. Попробуйте ещё раз.");
+    } finally {
+      setSpecialistFlowAction(null);
       setIsSubmitting(false);
     }
   }
@@ -359,13 +450,61 @@ export function AuthOtpFlow({
             ) : (
               <button
                 type="button"
-                className="type-caption font-semibold text-[var(--label-primary)] underline decoration-[var(--underline-primary)] underline-offset-4 disabled:opacity-50"
+                className="app-link-underline-always type-caption font-semibold text-[var(--label-primary)] disabled:opacity-50"
                 onClick={handleResend}
                 disabled={isSubmitting}
               >
                 Отправить снова
               </button>
             )}
+          </div>
+        </div>
+      )}
+
+      {step === "specialist-choice" && (
+        <div>
+          <div className="pr-10">
+            <TitleTag className="type-h1 font-bold text-[var(--label-primary)]">
+              Это профиль специалиста
+            </TitleTag>
+          </div>
+          <p className="type-body mt-3 text-[var(--label-secondary)]">
+            Этот email привязан к профилю специалиста. Через эту форму публикуются пользовательские темы. Вы можете написать материал от имени специалиста или использовать другой email.
+          </p>
+
+          {specialistFlowError ? (
+            <p className="type-caption mt-4 text-[var(--danger)]">
+              {specialistFlowError}
+            </p>
+          ) : null}
+
+          <div className="mt-6 flex flex-col gap-3">
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              className="w-full"
+              disabled={isSubmitting}
+              isLoading={specialistFlowAction === "specialist"}
+              onClick={() => {
+                void handleWriteAsSpecialist();
+              }}
+            >
+              Написать как специалист
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              className="w-full"
+              disabled={isSubmitting}
+              isLoading={specialistFlowAction === "email"}
+              onClick={() => {
+                void handleUseDifferentEmail();
+              }}
+            >
+              Использовать другой email
+            </Button>
           </div>
         </div>
       )}

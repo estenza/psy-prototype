@@ -272,7 +272,7 @@ export function AuthOnboarding({
   }, [currentStep, isSubmitting, shouldSkipRoleSelection, submitTo]);
 
   return (
-    <div className="modal-surface surface-elevated pointer-events-auto relative w-full max-w-[420px] px-5 py-6 min-[480px]:px-6">
+    <div className="modal-surface surface-elevated pointer-events-auto relative w-full max-w-[420px] px-5 py-5">
       <button
         type="button"
         aria-label="Закрыть"
@@ -388,7 +388,7 @@ export function AuthOnboarding({
           }}
         >
           <div>
-            <h1 className="type-h1 font-bold text-[var(--label-primary)]">
+            <h1 className="type-h1 pr-12 font-bold text-[var(--label-primary)]">
               Как вас будут видеть другие?
             </h1>
           </div>
@@ -396,7 +396,7 @@ export function AuthOnboarding({
           <TextField
             aria-label="Имя или псевдоним"
             isInvalid={Boolean(fieldErrors.nickname)}
-            className="flex flex-col gap-2"
+            className="flex w-full flex-col gap-2"
           >
             <Input
               id="onboarding-display-name"
@@ -433,7 +433,7 @@ export function AuthOnboarding({
             type="button"
             variant="secondary"
             size="md"
-              className="w-full"
+            className="w-full"
             disabled={isSubmitting || isGeneratingName}
             onClick={() => {
               void generateAnotherDisplayName();
@@ -446,12 +446,16 @@ export function AuthOnboarding({
             type="submit"
             variant="primary"
             size="md"
-              className="w-full"
+            className="w-full"
             disabled={isSubmitting || isGeneratingName}
             isLoading={isSubmitting}
           >
-            Войти
+            Продолжить с этим
           </Button>
+
+          <p className="type-caption text-left text-label-tertiary">
+            Отображаемое имя можно будет поменять позже в любой момент
+          </p>
         </form>
       ) : null}
 

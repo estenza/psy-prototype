@@ -18,6 +18,7 @@ type AuthorInlineProps = {
   name: string;
   meta: string;
   compactMeta?: string;
+  caption?: ReactNode;
   afterMeta?: ReactNode;
   avatarSize?: "comment-md" | "comment-sm" | "header" | "lg" | "md" | "sm";
   isVerifiedSpecialist?: boolean;
@@ -29,6 +30,9 @@ type AuthorInlineProps = {
   nameHref?: string | null;
   className?: string;
   metaRowClassName?: string;
+  nameStackClassName?: string;
+  nameMetaLineClassName?: string;
+  captionClassName?: string;
   nameClassName?: string;
   handleClassName?: string;
   metaClassName?: string;
@@ -45,6 +49,7 @@ export function AuthorInline({
   name,
   meta,
   compactMeta,
+  caption,
   afterMeta,
   avatarSize = "comment-md",
   isVerifiedSpecialist,
@@ -56,6 +61,9 @@ export function AuthorInline({
   nameHref,
   className = "",
   metaRowClassName = "flex min-h-9 min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5",
+  nameStackClassName = "grid min-w-0 gap-0.5",
+  nameMetaLineClassName = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5",
+  captionClassName = "text-label-tertiary text-[12px] leading-4",
   nameClassName = "text-label-primary relative z-10 max-w-full break-words type-caption-medium",
   handleClassName = "text-label-tertiary max-w-full break-words type-caption",
   metaClassName = "text-label-tertiary flex shrink-0 items-center gap-1.5 type-caption",
@@ -88,6 +96,42 @@ export function AuthorInline({
       {shouldShowVerifiedBadge ? <VerifiedSpecialistIcon size={16} /> : null}
     </span>
   );
+  const nameNode = resolvedNameHref && id && !shouldUseDrawerLinks ? (
+    <AuthorProfilePopover
+      ariaLabel={`Показать профиль ${name}`}
+      triggerClassName={`${profileTextLinkClassName} inline-flex items-center appearance-none border-0 bg-transparent text-left font-inherit ${nameClassName}`.trim()}
+      user={{
+        ...profileCard,
+        profileHref: resolvedNameHref,
+      }}
+    >
+      {nameContent}
+    </AuthorProfilePopover>
+  ) : resolvedNameHref ? (
+    <ProfileTextLink
+      href={resolvedNameHref}
+      className={nameClassName}
+    >
+      {nameContent}
+    </ProfileTextLink>
+  ) : (
+    <span className={nameClassName}>
+      {nameContent}
+    </span>
+  );
+  const metaNode = (
+    <div className={metaClassName}>
+      <span aria-hidden="true">•</span>
+      {compactMeta ? (
+        <>
+          <span className="min-[480px]:hidden">{compactMeta}</span>
+          <span className="hidden min-[480px]:inline">{meta}</span>
+        </>
+      ) : (
+        <span>{meta}</span>
+      )}
+    </div>
+  );
 
   return (
     <div className={`flex min-w-0 items-center gap-3 ${className}`.trim()}>
@@ -104,41 +148,22 @@ export function AuthorInline({
       />
 
       <div className={metaRowClassName}>
-        {resolvedNameHref && id && !shouldUseDrawerLinks ? (
-          <AuthorProfilePopover
-            ariaLabel={`Показать профиль ${name}`}
-            triggerClassName={`${profileTextLinkClassName} inline-flex items-center appearance-none border-0 bg-transparent text-left font-inherit ${nameClassName}`.trim()}
-            user={{
-              ...profileCard,
-              profileHref: resolvedNameHref,
-            }}
-          >
-            {nameContent}
-          </AuthorProfilePopover>
-        ) : resolvedNameHref ? (
-          <ProfileTextLink
-            href={resolvedNameHref}
-            className={nameClassName}
-          >
-            {nameContent}
-          </ProfileTextLink>
+        {caption ? (
+          <div className={nameStackClassName}>
+            <div className={nameMetaLineClassName}>
+              <div className="min-w-0">{nameNode}</div>
+              {metaNode}
+              {afterMeta}
+            </div>
+            <span className={captionClassName}>{caption}</span>
+          </div>
         ) : (
-          <span className={nameClassName}>
-            {nameContent}
-          </span>
+          <>
+            {nameNode}
+            {metaNode}
+            {afterMeta}
+          </>
         )}
-        <div className={metaClassName}>
-          <span aria-hidden="true">•</span>
-          {compactMeta ? (
-            <>
-              <span className="min-[480px]:hidden">{compactMeta}</span>
-              <span className="hidden min-[480px]:inline">{meta}</span>
-            </>
-          ) : (
-            <span>{meta}</span>
-          )}
-        </div>
-        {afterMeta}
       </div>
     </div>
   );

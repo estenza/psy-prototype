@@ -51,6 +51,26 @@ type SendPasswordResetEmailResult = {
   debugResetUrl?: string;
 };
 
+type SendSpecialistApplicationRejectionEmailInput = {
+  applicationUrl: string;
+  comment: string;
+  firstName: string;
+  toEmail: string;
+};
+
+type SendSpecialistApplicationApprovalEmailInput = {
+  firstName: string;
+  preferredContactLabel: string;
+  toEmail: string;
+};
+
+function escapeTelegramHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
+}
+
 function getSmtpConfig() {
   const host = process.env.AUTH_SMTP_HOST?.trim() || "";
   const port = Number.parseInt(process.env.AUTH_SMTP_PORT?.trim() || "", 10);
@@ -197,4 +217,124 @@ export async function sendPasswordResetEmail({
   });
 
   return {};
+}
+
+export async function sendSpecialistApplicationRejectionEmail({
+  applicationUrl,
+  comment,
+  firstName,
+  toEmail,
+}: SendSpecialistApplicationRejectionEmailInput) {
+  const config = getSmtpConfig();
+  const greeting = firstName.trim()
+    ? `Добрый день, ${firstName.trim()}.`
+    : "Добрый день.";
+  const text = [
+    greeting,
+    "",
+    "Спасибо за заявку на размещение анкеты на «внутри».",
+    "",
+    `Мы посмотрели информацию и пока не готовы опубликовать анкету. Причина: ${comment}.`,
+    "",
+    `Если хотите, вы можете обновить данные и отправить заявку ещё раз: ${applicationUrl}.`,
+    "",
+    "Если что-то осталось непонятным, напишите нам в ответ на это письмо.",
+  ].join("\n");
+
+  if (isTelegramConfigured()) {
+    await sendViaTelegram([
+      `Письмо для: <code>${escapeTelegramHtml(toEmail)}</code>`,
+      "",
+      escapeTelegramHtml(text),
+    ].join("\n"));
+
+    return;
+  }
+
+  if (!isSmtpConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Specialist application rejection email transport is not configured.");
+    }
+
+    console.info("[specialist-application/rejection][preview]", {
+      applicationUrl,
+      comment,
+      firstName,
+      toEmail,
+    });
+
+    return;
+  }
+
+  await sendEmailViaSmtp({
+    from: config.from,
+    fromName: "внутри",
+    heloHost: config.heloHost,
+    host: config.host,
+    password: config.password,
+    port: config.port,
+    secure: config.secure,
+    subject: "По заявке психолога на внутри",
+    text,
+    to: toEmail,
+    username: config.username || undefined,
+  });
+}
+
+export async function sendSpecialistApplicationApprovalEmail({
+  firstName,
+  preferredContactLabel,
+  toEmail,
+}: SendSpecialistApplicationApprovalEmailInput) {
+  const config = getSmtpConfig();
+  const greeting = firstName.trim()
+    ? `Добрый день, ${firstName.trim()}.`
+    : "Добрый день.";
+  const text = [
+    greeting,
+    "",
+    "Спасибо за заявку на размещение анкеты на «внутри». Мы проверили анкету и документы — всё в порядке для следующего шага.",
+    "",
+    `В ближайшее время напишем вам в ${preferredContactLabel}, чтобы договориться о коротком звонке-знакомстве. После звонка обычно даём ответ сразу или в течение 24 часов.`,
+    "",
+    "Если появятся вопросы, просто ответьте на это письмо.",
+  ].join("\n");
+
+  if (isTelegramConfigured()) {
+    await sendViaTelegram([
+      `Письмо для: <code>${escapeTelegramHtml(toEmail)}</code>`,
+      "",
+      escapeTelegramHtml(text),
+    ].join("\n"));
+
+    return;
+  }
+
+  if (!isSmtpConfigured()) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Specialist application approval email transport is not configured.");
+    }
+
+    console.info("[specialist-application/approval][preview]", {
+      firstName,
+      preferredContactLabel,
+      toEmail,
+    });
+
+    return;
+  }
+
+  await sendEmailViaSmtp({
+    from: config.from,
+    fromName: "внутри",
+    heloHost: config.heloHost,
+    host: config.host,
+    password: config.password,
+    port: config.port,
+    secure: config.secure,
+    subject: "По заявке психолога на внутри",
+    text,
+    to: toEmail,
+    username: config.username || undefined,
+  });
 }

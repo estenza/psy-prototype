@@ -458,7 +458,7 @@ export function AuthorProfilePopover({
                 className="author-profile-name-link group type-body-medium text-label-primary inline-flex max-w-full items-center gap-1"
                 onClick={handleProfileLinkClick}
               >
-                <span className="author-profile-name-text min-w-0 truncate pb-px transition-shadow duration-100 ease-out">
+                <span className="author-profile-name-text min-w-0 truncate pb-px transition-[text-decoration-color] duration-100 ease-out">
                   {resolvedName}
                 </span>
                 {isVerifiedSpecialist ? <VerifiedSpecialistIcon /> : null}
@@ -493,7 +493,7 @@ export function AuthorProfilePopover({
             {resolvedSpecialties.map((specialty) => (
               <span
                 key={specialty}
-                className="rounded-full bg-[var(--color-accent-soft)] px-3 py-1 text-[14px] leading-4 text-[var(--accent-primary)]"
+                className="rounded-full bg-[var(--accent-primary-soft)] px-3 py-1 text-[14px] leading-4 text-[var(--accent-primary)]"
               >
                 {specialty}
               </span>

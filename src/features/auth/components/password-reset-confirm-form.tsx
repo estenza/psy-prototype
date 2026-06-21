@@ -105,7 +105,7 @@ export function PasswordResetConfirmForm({
           <p className="mt-2">
             <Link
               href="/forgot-password"
-              className="font-semibold underline underline-offset-4"
+              className="app-link-underline-always font-semibold"
             >
               Запросить новую ссылку
             </Link>
@@ -119,7 +119,7 @@ export function PasswordResetConfirmForm({
           <p className="mt-2">
             <Link
               href="/sign-in"
-              className="font-semibold underline underline-offset-4"
+              className="app-link-underline-always font-semibold"
             >
               Перейти ко входу
             </Link>
@@ -186,7 +186,7 @@ export function PasswordResetConfirmForm({
       <div className="type-caption mt-5 text-[var(--label-secondary)]">
         <Link
           href="/sign-in"
-          className="font-semibold text-[var(--label-primary)] underline decoration-[var(--underline-primary)] underline-offset-4"
+          className="app-link-underline-always font-semibold text-[var(--label-primary)]"
         >
           Вернуться ко входу
         </Link>

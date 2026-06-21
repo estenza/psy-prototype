@@ -188,7 +188,7 @@ function RepliesPanel({
           <div key={reply.id} className="flex min-w-0 flex-col gap-2">
             <Link
               href={replyHref}
-              className="mx-4 inline-flex max-w-full items-center gap-1 rounded-none p-0 type-caption-medium text-[var(--label-tertiary)] no-underline transition-[text-decoration-color] duration-100 ease-out hover:underline focus-visible:underline decoration-[color:var(--underline-primary)] decoration-[2px] underline-offset-4 min-[480px]:mx-5 min-[480px]:mx-6"
+              className="app-link-underline mx-4 inline-flex max-w-full items-center gap-1 rounded-none p-0 type-caption-medium text-[var(--label-tertiary)] min-[480px]:mx-5 min-[480px]:mx-6"
             >
               <span className="flex-none">
                 <ArrowTurnRightIcon />
@@ -337,7 +337,7 @@ export function ProfileActivityTabs({
         </div>
       </Tabs.Panel>
 
-      <Tabs.Panel className="pt-8 pb-24" key="replies" id="replies" style={panelMinHeightStyle}>
+      <Tabs.Panel className="pt-8 pb-12" key="replies" id="replies" style={panelMinHeightStyle}>
         <div ref={selectedKey === "replies" ? activePanelContentRef : undefined}>
           <RepliesPanel
             displayName={displayName}
