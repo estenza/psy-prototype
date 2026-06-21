@@ -341,7 +341,7 @@ export function MenuColumn({
                   {renderCreateTopicItem()}
                 </div>
               </nav>
-              <LegalInfo className="mt-auto hidden px-5 pb-2 pt-8 min-[1296px]:block" />
+              <LegalInfo className="mt-auto hidden px-5 pb-6 pt-8 min-[1296px]:block" />
             </div>
           )}
         </aside>

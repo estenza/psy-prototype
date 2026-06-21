@@ -659,7 +659,7 @@ export function AppHeader({
                 })}
               </nav>
 
-              <div className="mt-auto px-3 pb-2 pt-5">
+              <div className="mt-auto px-3 pb-6 pt-5">
                 <LegalInfo />
               </div>
             </div>
