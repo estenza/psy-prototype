@@ -1,6 +1,7 @@
 export type NavigationItemKey =
   | "forum"
   | "psychologists"
+  | "search"
   | "profile"
   | "bookmarks"
   | "drafts"

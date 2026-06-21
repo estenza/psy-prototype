@@ -5,11 +5,10 @@ type LegalInfoProps = {
 };
 
 const legalItems = [
-  { href: "/terms", label: "Условия" },
-  { href: "/privacy", label: "Конфиденциальность" },
-  { href: "/cookies", label: "Cookies" },
-  { href: "/community-guidelines", label: "Правила сообщества" },
-  { href: "/contacts", label: "Контакты" },
+  { href: "/legal/terms", label: "Пользовательское соглашение" },
+  { href: "/legal/personal-data", label: "Обработка персональных данных" },
+  { href: "/legal/community-guidelines", label: "Правила сообщества" },
+  { href: "/legal/contacts", label: "Контакты" },
 ] as const;
 
 export function LegalInfo({ className = "" }: LegalInfoProps) {
@@ -21,7 +20,7 @@ export function LegalInfo({ className = "" }: LegalInfoProps) {
           <Link
             key={item.href}
             href={item.href}
-            className="font-normal no-underline hover:underline focus-visible:underline decoration-[color:var(--underline-primary)] decoration-[2px] underline-offset-4"
+            className="app-link-underline app-link-underline-current font-normal"
           >
             {item.label}
           </Link>

@@ -5,6 +5,7 @@ export const DEFAULT_ACTIVE_SECTION: NavigationItemKey = "forum";
 export const navItems: readonly NavigationItem[] = [
   { name: "Главная", key: "forum", href: "/" },
   { name: "Психологи", key: "psychologists", href: "/psychologists" },
+  { name: "Поиск", key: "search", href: "/search" },
   { name: "Профиль", key: "profile", href: "/profile", requiresAuth: true },
   { name: "Закладки", key: "bookmarks", href: "/bookmarks", requiresAuth: true },
   { name: "Черновики", key: "drafts", href: "/drafts", requiresAuth: true },

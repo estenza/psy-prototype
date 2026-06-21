@@ -8,6 +8,7 @@ import type { MouseEvent } from "react";
 import type { ReactNode } from "react";
 import { NavIcon, NotificationIcon, PlusCircleIcon } from "@/components/ui/icons";
 import { AppBrand, AppBrandCompact } from "@/components/layout/app-brand";
+import { LegalInfo } from "@/components/layout/legal-info";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { HoverTooltip } from "@/components/ui/hover-tooltip";
 import { isNavigationItemCurrent } from "@/constants/navigation";
@@ -25,6 +26,18 @@ type MenuColumnProps = {
   hideContent?: boolean;
   customContent?: ReactNode;
 };
+
+function getNavigationAuthModalTitle(itemKey: NavigationItemKey) {
+  if (itemKey === "bookmarks") {
+    return "Войдите, чтобы сохранять интересное";
+  }
+
+  if (itemKey === "profile") {
+    return "Войдите, чтобы смотреть свой профиль";
+  }
+
+  return undefined;
+}
 
 export function MenuColumn({
   items,
@@ -50,7 +63,7 @@ export function MenuColumn({
     (!item.guestOnly || !user) && (item.key !== "settings" || user)
   ));
   const menuItemBaseClassName =
-    "app-menu-item w-14 min-w-14 justify-center gap-0 rounded-[1000px] min-[1296px]:w-full min-[1296px]:min-w-0 min-[1296px]:justify-start min-[1296px]:gap-4";
+    "app-menu-item w-[52px] min-w-[52px] justify-center gap-0 rounded-[1000px] min-[1296px]:w-full min-[1296px]:min-w-0 min-[1296px]:justify-start min-[1296px]:gap-4";
   const leadingItems = visibleItems.filter((item) => (
     item.key !== "profile"
     && item.key !== "settings"
@@ -69,7 +82,7 @@ export function MenuColumn({
     : "w-[calc(var(--app-shell-nav-compact-width)+16px)] min-w-[calc(var(--app-shell-nav-compact-width)+16px)] min-[1296px]:w-[var(--app-shell-nav-width)] min-[1296px]:min-w-[var(--app-shell-nav-width)]";
   const compactColumnWidthClassName = compactWidth === "narrow"
     ? "min-[480px]:w-[calc(var(--app-shell-nav-compact-width)+16px)] min-[1296px]:w-auto min-[1296px]:grow min-[1296px]:basis-auto"
-    : "min-[480px]:w-[max(calc(var(--app-shell-nav-compact-width)+16px),calc((100vw-var(--app-shell-primary-column-width))/2))] min-[1140px]:w-auto min-[1140px]:grow min-[1140px]:basis-auto";
+    : "min-[480px]:w-[max(calc(var(--app-shell-nav-compact-width)+16px),calc((100vw-var(--app-shell-primary-column-width))/2))] min-[480px]:grow-0 min-[480px]:basis-auto";
   const columnWidthClassName = customContent
     ? "min-[480px]:w-[248px]"
     : compactColumnWidthClassName;
@@ -82,7 +95,10 @@ export function MenuColumn({
 
     if (item.requiresAuth && !user) {
       event.preventDefault();
-      openAuthModal({ nextHref: href });
+      openAuthModal({
+        methodTitle: getNavigationAuthModalTitle(item.key),
+        nextHref: href,
+      });
       return;
     }
 
@@ -290,8 +306,7 @@ export function MenuColumn({
               {customContent}
             </div>
           ) : (
-            <nav
-              aria-label="Основная навигация"
+            <div
               data-testid="menuRail"
               className="surface-primary border-separator flex min-[480px]:h-full w-[calc(var(--app-shell-nav-compact-width)+16px)] min-[1296px]:w-[var(--app-shell-nav-width)] flex-col items-stretch gap-0 overflow-visible px-0 pb-4 pt-6"
             >
@@ -310,21 +325,24 @@ export function MenuColumn({
                 />
               </Link>
 
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-col gap-0">
-                  {leadingItems.map((item) => (
-                    <Fragment key={item.key}>
-                      {renderNavigationItem(item)}
-                      {item.key === "bookmarks" ? renderNotificationsItem() : null}
-                    </Fragment>
-                  ))}
-                  {profileItem ? renderNavigationItem(profileItem) : null}
-                  {settingsItem ? renderNavigationItem(settingsItem) : null}
-                  {psychologistsEntryItem ? renderNavigationItem(psychologistsEntryItem) : null}
+              <nav className="flex min-h-0 flex-1 flex-col gap-4" aria-label="Основная навигация">
+                <div className="flex flex-col gap-4">
+                  <div className="flex flex-col gap-0">
+                    {leadingItems.map((item) => (
+                      <Fragment key={item.key}>
+                        {renderNavigationItem(item)}
+                        {item.key === "bookmarks" ? renderNotificationsItem() : null}
+                      </Fragment>
+                    ))}
+                    {profileItem ? renderNavigationItem(profileItem) : null}
+                    {settingsItem ? renderNavigationItem(settingsItem) : null}
+                    {psychologistsEntryItem ? renderNavigationItem(psychologistsEntryItem) : null}
+                  </div>
+                  {renderCreateTopicItem()}
                 </div>
-                {renderCreateTopicItem()}
-              </div>
-            </nav>
+              </nav>
+              <LegalInfo className="mt-auto hidden px-5 pb-2 pt-8 min-[1296px]:block" />
+            </div>
           )}
         </aside>
       </div>

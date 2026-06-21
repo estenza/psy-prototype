@@ -1,8 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
+import { Golos_Text } from "next/font/google";
 import { AppToastProvider } from "@/components/feedback/app-toast-provider";
 import { AppI18nProvider } from "@/components/i18n/app-i18n-provider";
 import { EnvironmentAttributes } from "@/components/layout/environment-attributes";
+import { CookieConsentBanner } from "@/components/privacy/cookie-consent-banner";
+import {
+  COOKIE_CONSENT_COOKIE_NAME,
+  type CookieConsentValue,
+} from "@/components/privacy/cookie-consent-constants";
 import { AppThemeProvider } from "@/components/theme/app-theme-provider";
 import { RussianTypographyProvider } from "@/components/typography/russian-typography-provider";
 import { AuthRequiredProvider } from "@/features/auth/components/auth-required-provider";
@@ -16,6 +22,12 @@ const SITE_DESCRIPTION = "Психологическая платформа";
 const APP_LANGUAGE = "ru";
 const APP_LOCALE = "ru-RU";
 const publicAppUrl = buildPublicAppUrl();
+const golosText = Golos_Text({
+  display: "swap",
+  subsets: ["cyrillic", "latin"],
+  variable: "--font-golos-text",
+  weight: "variable",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL(publicAppUrl),
@@ -85,6 +97,11 @@ export default async function RootLayout({
   });
   const cookieStore = await cookies();
   const themeCookie = cookieStore.get(APP_THEME_COOKIE_NAME)?.value;
+  const cookieConsentValue = cookieStore.get(COOKIE_CONSENT_COOKIE_NAME)?.value;
+  const initialCookieConsent: CookieConsentValue | null =
+    cookieConsentValue === "accepted" || cookieConsentValue === "necessary"
+      ? cookieConsentValue
+      : null;
   const initialThemePreference =
     themeCookie === "dark" || themeCookie === "light" || themeCookie === "system"
       ? themeCookie
@@ -97,7 +114,7 @@ export default async function RootLayout({
       data-app-env={appEnvironment}
       data-theme={initialTheme}
       data-theme-preference={initialThemePreference}
-      className={initialTheme}
+      className={`${golosText.variable} ${initialTheme}`}
       suppressHydrationWarning
     >
       <head>
@@ -122,6 +139,7 @@ export default async function RootLayout({
             <div className="app-shell-layer">
               <AppToastProvider />
             </div>
+            <CookieConsentBanner initialConsent={initialCookieConsent} />
           </AppThemeProvider>
         </AppI18nProvider>
       </body>
