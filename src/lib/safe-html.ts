@@ -182,6 +182,39 @@ function getSafeTikTokSource(source: string) {
   }
 }
 
+function getSafeIframeSource(source: string) {
+  try {
+    const url = new URL(source);
+
+    if (!/^https?:$/i.test(url.protocol)) {
+      return null;
+    }
+
+    if (
+      (url.hostname === "www.youtube.com" || url.hostname === "youtube.com")
+      && url.pathname.startsWith("/embed/")
+    ) {
+      return url.toString();
+    }
+
+    if (url.hostname === "www.youtube-nocookie.com" && url.pathname.startsWith("/embed/")) {
+      return url.toString();
+    }
+
+    if (url.hostname === "player.vimeo.com" && url.pathname.startsWith("/video/")) {
+      return url.toString();
+    }
+
+    if (url.hostname === "music.yandex.ru" && url.pathname.startsWith("/iframe/")) {
+      return url.toString();
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 function sanitizeImageTag(tag: string) {
   const source = readAttribute(tag, "src");
 
@@ -254,12 +287,13 @@ function sanitizeEmbeddedMediaTag(tag: string) {
 
   if (/^<\s*iframe\b/i.test(tag)) {
     const source = readAttribute(tag, "src");
+    const safeSource = getSafeIframeSource(source);
 
-    if (!source || !SAFE_HTTP_URL_PATTERN.test(source)) {
+    if (!safeSource) {
       return "";
     }
 
-    return `<iframe src="${escapeHtml(source)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen="true" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    return `<iframe src="${escapeHtml(safeSource)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen="true" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
   }
 
   if (/^<\s*video\b/i.test(tag)) {

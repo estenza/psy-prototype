@@ -15,6 +15,7 @@ import {
   hashOtpCode,
   type OtpPurpose,
 } from "@/features/auth/lib/otp";
+import { consumeOtpSendRateLimit } from "@/features/auth/lib/otp-rate-limit";
 import { EMAIL_PATTERN } from "@/features/auth/constants";
 
 export const runtime = "nodejs";
@@ -56,6 +57,18 @@ export async function POST(request: NextRequest) {
     }
 
     await deleteExpiredOtpCodes();
+
+    const rateLimit = consumeOtpSendRateLimit({
+      email,
+      request,
+    });
+
+    if (!rateLimit.allowed) {
+      throw new AuthServiceError({
+        message: "Слишком много попыток. Попробуйте позже.",
+        status: 429,
+      });
+    }
 
     const code = generateOtpCode();
     const codeHash = hashOtpCode(code);

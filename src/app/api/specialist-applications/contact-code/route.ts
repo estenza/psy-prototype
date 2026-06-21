@@ -14,7 +14,9 @@ import {
   hashOtpCode,
   OTP_MAX_ATTEMPTS,
 } from "@/features/auth/lib/otp";
+import { consumeOtpSendRateLimit } from "@/features/auth/lib/otp-rate-limit";
 import { EMAIL_PATTERN } from "@/features/auth/constants";
+import { createSpecialistApplicationEmailVerification } from "@/features/specialists/lib/specialist-applications-repository";
 import type { AuthErrorResponse, AuthMessageResponse } from "@/features/auth/types";
 
 export const runtime = "nodejs";
@@ -62,6 +64,15 @@ export async function POST(request: NextRequest) {
     const code = payload.code?.trim() ?? "";
 
     if (!code) {
+      const rateLimit = consumeOtpSendRateLimit({
+        email,
+        request,
+      });
+
+      if (!rateLimit.allowed) {
+        return jsonError("Слишком много попыток. Попробуйте позже.", 429);
+      }
+
       const nextCode = generateOtpCode();
       const emailResult = await sendOTPEmail({
         code: nextCode,
@@ -111,10 +122,12 @@ export async function POST(request: NextRequest) {
     }
 
     await markOtpCodeAsUsed(otpRecord.id);
+    const verificationToken = await createSpecialistApplicationEmailVerification(email);
 
     return NextResponse.json<AuthMessageResponse>({
       ok: true,
       message: "Email подтвержден.",
+      verificationToken,
     });
   } catch (error) {
     console.error("[api/specialist-applications/contact-code]", error);

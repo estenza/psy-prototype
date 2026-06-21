@@ -58,10 +58,6 @@ function readHtmlAttribute(value: string, attributeName: string) {
   return match?.[2]?.trim() ?? "";
 }
 
-function hasIframeMarkup(value: string) {
-  return /<iframe\b/i.test(decodeHtmlEntities(value));
-}
-
 function normalizeTweetUrl(value: string) {
   const parsedUrl = getUrl(value);
 
@@ -274,10 +270,6 @@ function isDirectVideoUrl(url: URL) {
   return /\.(mp4|webm|ogg)$/i.test(url.pathname);
 }
 
-function isLikelyEmbedUrl(url: URL) {
-  return /\/(?:embed|iframe|player|widget)(?:\/|$)/i.test(url.pathname);
-}
-
 export function resolveEmbeddedMedia(url: string): ResolvedEmbeddedMedia | null {
   const tweetUrl = extractTweetSource(url);
 
@@ -303,7 +295,6 @@ export function resolveEmbeddedMedia(url: string): ResolvedEmbeddedMedia | null 
     return { kind: "tiktok", src: tiktokUrl };
   }
 
-  const isIframeMarkup = hasIframeMarkup(url);
   const normalizedUrl = normalizeEmbeddedMediaUrl(url);
   const parsedUrl = normalizedUrl ? getUrl(normalizedUrl) : null;
 
@@ -331,10 +322,6 @@ export function resolveEmbeddedMedia(url: string): ResolvedEmbeddedMedia | null 
 
   if (isDirectVideoUrl(parsedUrl)) {
     return { kind: "video", src: parsedUrl.toString() };
-  }
-
-  if (isIframeMarkup && isLikelyEmbedUrl(parsedUrl)) {
-    return { kind: "iframe", src: parsedUrl.toString() };
   }
 
   return null;

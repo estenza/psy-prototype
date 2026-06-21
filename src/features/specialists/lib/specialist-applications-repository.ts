@@ -1,6 +1,6 @@
 import "server-only";
 
-import { randomInt } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { execAuthPostgres, isPostgresAuthEnabled, queryAuthPostgres } from "@/lib/auth-postgres";
 import { getDatabase } from "@/lib/db";
 import type { SpecialistApplicationStatus } from "@/features/auth/types";
@@ -45,6 +45,8 @@ const PG_SPECIALIST_APPLICATION_COLUMNS = `
 
 const APPLICATION_ID_MIN = 10_000_000;
 const APPLICATION_ID_MAX = 100_000_000;
+const EMAIL_VERIFICATION_TOKEN_BYTES = 32;
+const EMAIL_VERIFICATION_TTL_SECONDS = 30 * 60;
 const ACTIVE_APPLICATION_STATUSES = ["pending_review", "pending_changes"] as const;
 
 function readJsonRecord(value: SpecialistApplicationRow["payload_json"]) {
@@ -76,6 +78,103 @@ function readRecord(value: unknown) {
   return value && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
     : {};
+}
+
+function hashEmailVerificationToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function buildEmailVerificationExpiresAt() {
+  return new Date(Date.now() + EMAIL_VERIFICATION_TTL_SECONDS * 1000).toISOString();
+}
+
+export async function createSpecialistApplicationEmailVerification(email: string) {
+  const token = randomBytes(EMAIL_VERIFICATION_TOKEN_BYTES).toString("base64url");
+  const tokenHash = hashEmailVerificationToken(token);
+  const expiresAt = buildEmailVerificationExpiresAt();
+  const createdAt = new Date().toISOString();
+
+  if (isPostgresAuthEnabled()) {
+    await queryAuthPostgres(
+      `DELETE FROM specialist_application_email_verifications
+       WHERE expires_at < NOW()
+          OR used_at IS NOT NULL`,
+    );
+    await queryAuthPostgres(
+      `INSERT INTO specialist_application_email_verifications (
+        token_hash,
+        email,
+        expires_at,
+        created_at
+      )
+      VALUES ($1, $2, $3, $4)`,
+      [tokenHash, email, expiresAt, createdAt],
+    );
+
+    return token;
+  }
+
+  const database = getDatabase();
+
+  database
+    .prepare(
+      `DELETE FROM specialist_application_email_verifications
+       WHERE expires_at < ?
+          OR used_at IS NOT NULL`,
+    )
+    .run(createdAt);
+  database
+    .prepare(
+      `INSERT INTO specialist_application_email_verifications (
+        token_hash,
+        email,
+        expires_at,
+        created_at
+      )
+      VALUES (?, ?, ?, ?)`,
+    )
+    .run(tokenHash, email, expiresAt, createdAt);
+
+  return token;
+}
+
+export async function consumeSpecialistApplicationEmailVerification({
+  email,
+  token,
+}: {
+  email: string;
+  token: string;
+}) {
+  const tokenHash = hashEmailVerificationToken(token);
+  const now = new Date().toISOString();
+
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<{ token_hash: string }>(
+      `UPDATE specialist_application_email_verifications
+       SET used_at = $1
+       WHERE token_hash = $2
+         AND lower(email) = lower($3)
+         AND used_at IS NULL
+         AND expires_at > $1
+       RETURNING token_hash`,
+      [now, tokenHash, email],
+    );
+
+    return Boolean(result.rowCount);
+  }
+
+  const result = getDatabase()
+    .prepare(
+      `UPDATE specialist_application_email_verifications
+       SET used_at = ?
+       WHERE token_hash = ?
+         AND lower(email) = lower(?)
+         AND used_at IS NULL
+         AND expires_at > ?`,
+    )
+    .run(now, tokenHash, email, now) as { changes?: number };
+
+  return (result.changes ?? 0) > 0;
 }
 
 function buildApplicantName(payload: Record<string, unknown>, email: string) {

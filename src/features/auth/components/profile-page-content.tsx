@@ -116,23 +116,23 @@ export function ProfilePrimaryColumn({
         </div>
       </section>
 
-      {user.role === "specialist" && profileDescription ? (
+      {isVerifiedSpecialist && profileDescription ? (
         <ProfileAboutSection description={profileDescription} />
       ) : null}
 
-      {user.role === "specialist" ? (
+      {isVerifiedSpecialist ? (
         <ProfileEducationSection education={user.education} />
       ) : null}
 
-      {user.specialties.length > 0 ? (
+      {isVerifiedSpecialist && user.specialties.length > 0 ? (
         <ProfileTherapyMethodsSection specialties={user.specialties} />
       ) : null}
 
-      {user.role === "specialist" ? (
+      {isVerifiedSpecialist ? (
         <ProfileWorkTopicsSection workTopics={user.workTopics} />
       ) : null}
 
-      {user.role === "specialist" ? (
+      {isVerifiedSpecialist ? (
         <ProfileContactsSection
           specialistTelegramUrl={user.specialistTelegramUrl}
           specialistMaxUrl={user.specialistMaxUrl}

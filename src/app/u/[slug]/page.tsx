@@ -79,12 +79,14 @@ export async function generateMetadata({
 
   const appUrl = buildPublicAppUrl();
   const title = `${profileUser.displayName} · внутри`;
+  const canShowSpecialistPublicDetails = profileUser.role !== "specialist"
+    || profileUser.specialistStatus === "verified";
   const description =
-    profileUser.profileDescription?.trim()
+    (canShowSpecialistPublicDetails ? profileUser.profileDescription?.trim() : "")
     || `Профиль ${profileUser.displayName} на психологической платформе внутри.`;
   const canonicalUrl = buildAbsoluteAppUrl(canonicalProfilePath);
   const imageUrl = resolveMetadataImageUrl(
-    profileUser.avatarCardUrl || profileUser.avatarUrl,
+    canShowSpecialistPublicDetails ? profileUser.avatarCardUrl || profileUser.avatarUrl : null,
     appUrl,
   );
 

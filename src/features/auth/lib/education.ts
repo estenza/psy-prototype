@@ -9,6 +9,16 @@ export const SPECIALIST_EDUCATION_MAX_ITEMS = 12;
 export const SPECIALIST_EDUCATION_YEAR_MAX_LENGTH = 32;
 export const SPECIALIST_EDUCATION_INSTITUTION_MAX_LENGTH = 360;
 export const SPECIALIST_EDUCATION_STUDYING_NOW_VALUE = "Учится сейчас";
+export const SPECIALIST_DOCUMENT_MAX_SIZE_BYTES = 10 * 1024 * 1024;
+export const SPECIALIST_DOCUMENT_MAX_ITEMS_PER_EDUCATION = 4;
+const SPECIALIST_DOCUMENT_URL_MAX_LENGTH = 14 * 1024 * 1024;
+const SPECIALIST_DOCUMENT_MIME_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+]);
+const SAFE_DOCUMENT_DATA_URL_PATTERN = /^data:(?:application\/pdf|image\/(?:jpeg|png));base64,/i;
+const SAFE_DOCUMENT_PREVIEW_URL_PATTERN = /^(?:https?:\/\/|data:image\/(?:jpeg|png);base64,)/i;
 const SPECIALIST_DOCUMENT_STATUSES = new Set<SpecialistDocumentStatus>([
   "pending_review",
   "verified",
@@ -40,6 +50,36 @@ function normalizeDocumentStatus(value: unknown) {
     : "pending_review";
 }
 
+function isSafeDocumentUrl(value: string, mimeType: string) {
+  if (!value || value.length > SPECIALIST_DOCUMENT_URL_MAX_LENGTH) {
+    return false;
+  }
+
+  if (/^https?:\/\//i.test(value)) {
+    return true;
+  }
+
+  if (!SAFE_DOCUMENT_DATA_URL_PATTERN.test(value)) {
+    return false;
+  }
+
+  return value.toLowerCase().startsWith(`data:${mimeType.toLowerCase()};base64,`);
+}
+
+function normalizeDocumentPreviewUrl(value: unknown) {
+  const previewUrl = typeof value === "string" ? value.trim() : "";
+
+  if (
+    !previewUrl
+    || previewUrl.length > SPECIALIST_DOCUMENT_URL_MAX_LENGTH
+    || !SAFE_DOCUMENT_PREVIEW_URL_PATTERN.test(previewUrl)
+  ) {
+    return undefined;
+  }
+
+  return previewUrl;
+}
+
 function normalizeSpecialistDocument(value: unknown): SpecialistAttachedDocument | null {
   if (!value || typeof value !== "object") {
     return null;
@@ -48,14 +88,20 @@ function normalizeSpecialistDocument(value: unknown): SpecialistAttachedDocument
   const record = value as Record<string, unknown>;
   const id = normalizeOptionalProfileText(record.id);
   const name = normalizeOptionalProfileText(record.name);
-  const mimeType = normalizeOptionalProfileText(record.mimeType);
-  const previewUrl = typeof record.previewUrl === "string" ? record.previewUrl.trim() : "";
+  const mimeType = normalizeOptionalProfileText(record.mimeType).toLowerCase();
+  const previewUrl = normalizeDocumentPreviewUrl(record.previewUrl);
   const url = typeof record.url === "string" ? record.url.trim() : "";
   const size = typeof record.size === "number" && Number.isFinite(record.size)
     ? Math.max(0, Math.round(record.size))
     : 0;
 
-  if (!id || !name || !mimeType || !url) {
+  if (
+    !id
+    || !name
+    || !SPECIALIST_DOCUMENT_MIME_TYPES.has(mimeType)
+    || !isSafeDocumentUrl(url, mimeType)
+    || size > SPECIALIST_DOCUMENT_MAX_SIZE_BYTES
+  ) {
     return null;
   }
 
@@ -63,7 +109,7 @@ function normalizeSpecialistDocument(value: unknown): SpecialistAttachedDocument
     id,
     name,
     mimeType,
-    previewUrl: previewUrl || undefined,
+    previewUrl,
     size,
     status: normalizeDocumentStatus(record.status),
     url,
@@ -118,6 +164,7 @@ export function normalizeSpecialistEducation(
     const institution = normalizeOptionalProfileText(itemRecord.institution);
     const documents = Array.isArray(itemRecord.documents)
       ? itemRecord.documents
+          .slice(0, SPECIALIST_DOCUMENT_MAX_ITEMS_PER_EDUCATION)
           .map(normalizeSpecialistDocument)
           .filter((document): document is SpecialistAttachedDocument => Boolean(document))
       : [];

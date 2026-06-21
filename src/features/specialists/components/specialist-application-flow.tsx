@@ -151,6 +151,7 @@ export type SpecialistApplicationDraft = {
   clientAvailability: "" | "yes" | "no" | "waitlist";
   consultSinceYear: string;
   contactVerified: boolean;
+  contactVerificationToken: string;
   contacts: Record<ContactKey, ContactDraft>;
   duration: string;
   email: string;
@@ -402,6 +403,7 @@ export function createInitialDraft(): SpecialistApplicationDraft {
     clientAvailability: "",
     consultSinceYear: "",
     contactVerified: false,
+    contactVerificationToken: "",
     contacts: {
       email: createContactDraft(),
       social: createContactDraft(),
@@ -1099,6 +1101,7 @@ function isStepComplete(screen: ApplicationStepId, draft: SpecialistApplicationD
     case "questionnaire":
       return Boolean(
         draft.contactVerified
+        && draft.contactVerificationToken.trim()
         && draft.email.trim()
         && EMAIL_PATTERN.test(draft.email.trim())
         && draft.firstName.trim()
@@ -1206,7 +1209,7 @@ export function getSpecialistApplicationResumeScreen(
   draft: SpecialistApplicationDraft,
   storedScreen: FlowScreen | null,
 ) {
-  if (!draft.contactVerified) {
+  if (!draft.contactVerified || !draft.contactVerificationToken.trim()) {
     return "contact";
   }
 
@@ -1989,13 +1992,14 @@ export function SpecialistApplicationFlow() {
       !isReady
       || screen !== "contact"
       || !draft.contactVerified
+      || !draft.contactVerificationToken.trim()
     ) {
       return;
     }
 
     commitScreen("questionnaire");
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft.contactVerified, isReady, screen]);
+  }, [draft.contactVerified, draft.contactVerificationToken, isReady, screen]);
 
   useEffect(() => {
     const targetId = pendingScrollTargetRef.current;
@@ -2281,7 +2285,9 @@ export function SpecialistApplicationFlow() {
           email: draftRef.current.email.trim(),
         }),
       });
-      const payload = (await response.json()) as AdminManagedUserErrorResponse;
+      const payload = (await response.json()) as AdminManagedUserErrorResponse & {
+        verificationToken?: string;
+      };
 
       if (!response.ok) {
         setContactCodeError(payload.error ?? "Не удалось проверить код.");
@@ -2289,9 +2295,16 @@ export function SpecialistApplicationFlow() {
         return;
       }
 
+      if (!payload.verificationToken?.trim()) {
+        setContactCodeError("Не удалось подтвердить email. Запросите новый код.");
+        setContactCode("");
+        return;
+      }
+
       const nextDraft = {
         ...draftRef.current,
         contactVerified: true,
+        contactVerificationToken: payload.verificationToken,
       };
 
       await wait(CONTACT_VERIFICATION_SUCCESS_DELAY_MS);
@@ -2400,6 +2413,7 @@ export function SpecialistApplicationFlow() {
           avatarUrl,
           education: buildEducationPayload(currentDraft),
           email: currentDraft.email.trim(),
+          emailVerificationToken: currentDraft.contactVerificationToken,
           firstName: currentDraft.firstName.trim(),
           lastName: currentDraft.lastName.trim(),
           patronymic: currentDraft.patronymic.trim(),

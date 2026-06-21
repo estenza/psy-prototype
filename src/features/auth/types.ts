@@ -145,6 +145,7 @@ export type AuthMessageResponse = {
   message: string;
   debugOtpCode?: string;
   debugResetUrl?: string;
+  verificationToken?: string;
 };
 
 export type AuthFieldErrorName =

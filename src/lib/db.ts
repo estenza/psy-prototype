@@ -245,6 +245,21 @@ function createSpecialistApplicationsTable(database: DatabaseSync) {
   `);
 }
 
+function createSpecialistApplicationEmailVerificationsTable(database: DatabaseSync) {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS specialist_application_email_verifications (
+      token_hash TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS specialist_application_email_verifications_email_idx
+      ON specialist_application_email_verifications (email, expires_at DESC);
+  `);
+}
+
 function ensureSpecialistApplicationsTableColumns(database: DatabaseSync) {
   const columns = new Set(
     readTableColumns(database, "specialist_applications").map((column) => column.name),
@@ -1355,6 +1370,7 @@ function initializeDatabase(database: DatabaseSync) {
   ensureUsersTableColumns(database);
   repairSpecialistModeratorFlags(database);
   createSpecialistApplicationsTable(database);
+  createSpecialistApplicationEmailVerificationsTable(database);
   migrateSpecialistApplicationsRejectedStatus(database);
   ensureSpecialistApplicationsTableColumns(database);
   repairPendingSpecialistApplicationRecords(database);
