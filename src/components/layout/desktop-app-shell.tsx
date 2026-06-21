@@ -99,7 +99,7 @@ function BackToTopButton({
       const scrollHeight = scrollContainer?.scrollHeight ?? document.documentElement.scrollHeight;
       const clientHeight = scrollContainer?.clientHeight ?? window.innerHeight;
       const maxScrollTop = Math.max(scrollHeight - clientHeight, 0);
-      const nextIsVisible = maxScrollTop > 0 && scrollTop >= maxScrollTop * 0.5;
+      const nextIsVisible = maxScrollTop > 0 && scrollTop >= maxScrollTop * 0.15;
 
       setIsVisible((currentIsVisible) => (
         currentIsVisible === nextIsVisible ? currentIsVisible : nextIsVisible
