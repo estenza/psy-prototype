@@ -158,7 +158,7 @@ export function CardPostItem({
 
       <div className="flex flex-col gap-2">
         <div className="flex flex-col gap-2 px-0.5">
-          <h3 className="type-h3 pointer-events-auto font-semibold text-label-primary">
+          <h3 className="app-link-underline type-h3 pointer-events-auto w-fit max-w-full font-semibold text-label-primary">
             {post.content.title}
           </h3>
 

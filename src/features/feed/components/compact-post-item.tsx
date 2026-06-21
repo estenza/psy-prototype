@@ -71,7 +71,7 @@ export function CompactPostItem({
       <div className="grid gap-3 min-[480px]:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
           <div className="flex flex-col gap-2 px-0.5">
-            <h3 className="type-h3 font-semibold text-label-primary">
+            <h3 className="app-link-underline type-h3 pointer-events-auto w-fit max-w-full font-semibold text-label-primary">
               {post.content.title}
             </h3>
 
