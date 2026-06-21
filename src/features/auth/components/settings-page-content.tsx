@@ -253,7 +253,7 @@ function AccountSubsectionList({
 }) {
   return (
     <section className={embedded ? `flex flex-col ${settingsEmbeddedPanelClassName}` : `surface-elevated flex flex-col overflow-hidden rounded-[28px] ${settingsPrimaryCardHeightClassName}`}>
-      <header className="px-5 pb-2 pt-5">
+      <header className="px-5 pb-5 pt-5">
         <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
           {title}
         </h4>
@@ -298,7 +298,7 @@ function PrivacyAndSafetySubsectionList({
 }) {
   return (
     <section className={embedded ? `flex flex-col ${settingsEmbeddedPanelClassName}` : `surface-elevated flex flex-col overflow-hidden rounded-[28px] ${settingsPrimaryCardHeightClassName}`}>
-      <header className="px-5 pb-2 pt-5">
+      <header className="px-5 pb-5 pt-5">
         <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
           {title}
         </h4>
