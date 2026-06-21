@@ -5,7 +5,10 @@ import { AdminSpecialistApplicationDetails } from "@/features/admin/components/a
 import { requireModeratorPageAccess } from "@/features/admin/lib/admin-access";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 import { getUncheckedAdminReportsCounts } from "@/features/reports/lib/reports-service";
-import { getSpecialistApplicationById } from "@/features/specialists/lib/specialist-applications-repository";
+import {
+  countNewSpecialistApplications,
+  getSpecialistApplicationById,
+} from "@/features/specialists/lib/specialist-applications-repository";
 
 export default async function AdminApplicationDetailsPage({
   params,
@@ -28,20 +31,27 @@ export default async function AdminApplicationDetailsPage({
 
   await requireModeratorPageAccess();
 
-  const [application, uncheckedReportsCounts] = await Promise.all([
-    getSpecialistApplicationById(applicationId),
-    getUncheckedAdminReportsCounts(),
-  ]);
+  const application = await getSpecialistApplicationById(applicationId);
 
   if (!application) {
     notFound();
   }
 
+  const [newApplicationsCount, uncheckedReportsCounts] = await Promise.all([
+    countNewSpecialistApplications(),
+    getUncheckedAdminReportsCounts(),
+  ]);
+  const visibleNewApplicationsCount = application.viewedAt
+    ? newApplicationsCount
+    : Math.max(0, newApplicationsCount - 1);
+
   return (
     <AdminConsoleShell
       contentClassName="min-w-[1040px]"
       currentUser={currentUser}
+      newApplicationsCount={visibleNewApplicationsCount}
       selectedHref="/admin/applications"
+      title=""
       uncheckedReportsCounts={uncheckedReportsCounts}
     >
       <AdminSpecialistApplicationDetails application={application} />

@@ -4,7 +4,9 @@ import { getDatabase } from "@/lib/db";
 import { isPostgresAuthEnabled, queryAuthPostgres } from "@/lib/auth-postgres";
 import { buildPublicProfilePath, sanitizeProfileText } from "@/features/auth/lib/profile";
 import { parseSpecialistEducationJson } from "@/features/auth/lib/education";
+import type { SpecialistEducationItem } from "@/features/auth/types";
 import type { SpecialistGender } from "@/features/auth/types";
+import { parseSpecialistWorkTopicsJson } from "@/features/specialists/lib/specialist-work-topics";
 import { normalizeTherapeuticApproaches } from "@/features/specialists/lib/therapeutic-approaches";
 import type { SpecialistDirectoryProfile } from "@/features/specialists/types";
 
@@ -17,8 +19,10 @@ type SpecialistDirectoryRow = {
   avatar_source_url: string | null;
   avatar_card_url: string | null;
   education_json: string | null;
+  profile_description: string | null;
   specialties_json: string | null;
   specialist_gender: SpecialistGender | null;
+  work_topics_json: string | null;
 };
 
 function parseSpecialties(value: string | null | undefined) {
@@ -53,9 +57,9 @@ function readEducationYear(value: string) {
   return Math.min(...years);
 }
 
-function deriveExperienceYears(educationJson: string | null | undefined) {
+function deriveExperienceYears(educationItems: SpecialistEducationItem[]) {
   const currentYear = new Date().getFullYear();
-  const educationYears = parseSpecialistEducationJson(educationJson)
+  const educationYears = educationItems
     .map((item) => readEducationYear(item.year))
     .filter((year): year is number => year !== null && year <= currentYear);
 
@@ -73,6 +77,17 @@ function buildSpecialistName(row: SpecialistDirectoryRow) {
     .join(" ") || row.display_name;
 }
 
+function hasVerifiedDiploma(educationItems: SpecialistEducationItem[]) {
+  return educationItems.some((item) => (
+    item.kind !== "supervision"
+    && item.documents?.some((document) => document.status === "verified")
+  ));
+}
+
+function hasSupervision(educationItems: SpecialistEducationItem[]) {
+  return educationItems.some((item) => item.kind === "supervision");
+}
+
 function mapSpecialist(row: SpecialistDirectoryRow): SpecialistDirectoryProfile | null {
   const displayName = buildSpecialistName(row);
   const profileHref = buildPublicProfilePath({
@@ -85,6 +100,7 @@ function mapSpecialist(row: SpecialistDirectoryRow): SpecialistDirectoryProfile 
   }
 
   const approaches = parseSpecialties(row.specialties_json);
+  const education = parseSpecialistEducationJson(row.education_json);
 
   return {
     id: row.id,
@@ -92,11 +108,17 @@ function mapSpecialist(row: SpecialistDirectoryRow): SpecialistDirectoryProfile 
     firstName: row.first_name,
     lastName: row.last_name,
     photoUrl: row.avatar_card_url || row.avatar_url || row.avatar_source_url,
+    profileDescription: sanitizeProfileText(row.profile_description),
     profileHref,
     primaryApproach: approaches[0] ?? null,
     approaches,
-    experienceYears: deriveExperienceYears(row.education_json),
+    experienceYears: deriveExperienceYears(education),
     gender: row.specialist_gender,
+    hasSupervision: hasSupervision(education),
+    hasVerifiedDiploma: hasVerifiedDiploma(education),
+    reviewsCount: null,
+    workFormatLabel: null,
+    workTopics: parseSpecialistWorkTopicsJson(row.work_topics_json),
   };
 }
 
@@ -112,8 +134,10 @@ export async function listVerifiedSpecialists() {
         avatar_source_url,
         avatar_card_url,
         education_json,
+        profile_description,
         specialties_json,
-        specialist_gender
+        specialist_gender,
+        work_topics_json
       FROM users
       WHERE role = 'specialist'
         AND specialist_status = 'verified'
@@ -137,8 +161,10 @@ export async function listVerifiedSpecialists() {
         avatar_source_url,
         avatar_card_url,
         education_json,
+        profile_description,
         specialties_json,
-        specialist_gender
+        specialist_gender,
+        work_topics_json
       FROM users
       WHERE role = 'specialist'
         AND specialist_status = 'verified'

@@ -1,10 +1,12 @@
 "use client";
 
+import { Modal } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { TextareaField } from "@/components/ui/field-control";
 import type { SpecialistApplicationStatus } from "@/features/auth/types";
 
 type ApplicationAction = "approve" | "delete" | "reject";
@@ -54,10 +56,11 @@ export function AdminSpecialistApplicationActions({
   const router = useRouter();
   const [activeAction, setActiveAction] = useState<ApplicationAction | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [rejectionComment, setRejectionComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const activeActionCopy = activeAction ? ACTION_COPY[activeAction] : null;
 
-  async function submitAction(action: ApplicationAction) {
+  async function submitAction(action: ApplicationAction, comment?: string) {
     const actionCopy = ACTION_COPY[action];
     const response = await fetch(`/api/admin/applications/${applicationId}`, {
       method: actionCopy.method,
@@ -65,7 +68,7 @@ export function AdminSpecialistApplicationActions({
         ? { "Content-Type": "application/json" }
         : undefined,
       body: actionCopy.method === "PATCH"
-        ? JSON.stringify({ action })
+        ? JSON.stringify({ action, comment })
         : undefined,
     });
     const payload = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -106,6 +109,35 @@ export function AdminSpecialistApplicationActions({
     }
   }
 
+  async function handleRejectConfirm() {
+    const normalizedComment = rejectionComment.trim();
+
+    if (!normalizedComment) {
+      setErrorMessage("Укажите причину отклонения.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+
+    try {
+      await submitAction("reject", normalizedComment);
+      toast.success(ACTION_COPY.reject.successMessage);
+      setActiveAction(null);
+      setRejectionComment("");
+      router.push("/admin/applications");
+      router.refresh();
+    } catch (error) {
+      const resolvedErrorMessage =
+        error instanceof Error ? error.message : "Не удалось отклонить заявку.";
+
+      setErrorMessage(resolvedErrorMessage);
+      toast.danger(resolvedErrorMessage);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <>
       <div className="mx-auto flex w-full max-w-[640px] flex-wrap items-center justify-between gap-3">
@@ -113,6 +145,7 @@ export function AdminSpecialistApplicationActions({
           type="button"
           variant="quaternary"
           size="md"
+          className="-ml-5"
           disabled={isSubmitting}
           onPress={() => {
             setErrorMessage(null);
@@ -130,6 +163,7 @@ export function AdminSpecialistApplicationActions({
             disabled={isSubmitting || status === "rejected"}
             onPress={() => {
               setErrorMessage(null);
+              setRejectionComment("");
               setActiveAction("reject");
             }}
           >
@@ -151,7 +185,82 @@ export function AdminSpecialistApplicationActions({
         </div>
       </div>
 
-      {activeActionCopy ? (
+      {activeAction === "reject" ? (
+        <Modal.Backdrop
+          isOpen
+          variant="opaque"
+          isDismissable={!isSubmitting}
+          onClick={(event) => {
+            const target = event.target instanceof HTMLElement ? event.target : null;
+            if (target?.closest('[data-slot="modal-dialog"]')) return;
+            if (!isSubmitting) {
+              setActiveAction(null);
+              setErrorMessage(null);
+              setRejectionComment("");
+            }
+          }}
+          className="fixed inset-0 z-[320]"
+        >
+          <Modal.Container scroll="outside" className="!p-4">
+            <Modal.Dialog
+              aria-label="Отклонить заявку"
+              className="modal-surface w-full max-w-[460px] p-5"
+            >
+              <Modal.Body className="p-0">
+                <h3 className="type-h3 font-bold text-[var(--label-primary)]">
+                  Отклонить заявку
+                </h3>
+                <div className="mt-4">
+                  <TextareaField
+                    autoResize={false}
+                    disabled={isSubmitting}
+                    error={errorMessage ?? undefined}
+                    minHeightClassName="min-h-[128px]"
+                    rows={5}
+                    value={rejectionComment}
+                    placeholder="Укажите причину"
+                    onChange={(value) => {
+                      setRejectionComment(value);
+                      if (errorMessage) {
+                        setErrorMessage(null);
+                      }
+                    }}
+                  />
+                </div>
+                <div className="mt-6 flex w-full gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="!w-full !justify-center !text-[var(--label-primary)]"
+                    disabled={isSubmitting}
+                    onPress={() => {
+                      setActiveAction(null);
+                      setErrorMessage(null);
+                      setRejectionComment("");
+                    }}
+                  >
+                    Отменить
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    className="!w-full !justify-center"
+                    disabled={isSubmitting}
+                    isLoading={isSubmitting}
+                    onPress={() => {
+                      void handleRejectConfirm();
+                    }}
+                  >
+                    Отклонить
+                  </Button>
+                </div>
+              </Modal.Body>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      ) : null}
+
+      {activeActionCopy && activeAction !== "reject" ? (
         <ConfirmDialog
           actionLabel={activeActionCopy.actionLabel}
           description={activeActionCopy.description}

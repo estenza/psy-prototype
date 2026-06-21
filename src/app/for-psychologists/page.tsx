@@ -2,67 +2,8 @@ import Link from "next/link";
 import { AccountSectionShell } from "@/components/layout/account-section-shell";
 import { AppBrand } from "@/components/layout/app-brand";
 import { HistoryPageHeader } from "@/components/layout/history-page-header";
-import { CheckIndicatorIcon } from "@/components/ui/icons";
 import { SpecialistApplicationEntry } from "@/features/specialists/components/specialist-application-entry";
 import { SpecialistApplicationFlow } from "@/features/specialists/components/specialist-application-flow";
-
-const candidateRequirements = [
-  <>
-    Подтвержденное профильное образование (дипломы и сертификаты проверяются
-    модерацией)
-  </>,
-  <>
-    Опыт психологического консультирования от 1 года
-  </>,
-  <>
-    Заполненный профиль с информацией об образовании, подходе и формате работы
-  </>,
-  <>
-    Регулярная супервизия и дополнительное обучение будут преимуществом
-  </>,
-  <>
-    Уважительное и бережное общение с пользователями платформы
-  </>,
-  <>
-    Соблюдение{" "}
-    <a
-      href="#"
-      className="cursor-pointer text-[var(--accent-primary)] underline-offset-2 hover:underline"
-    >
-      правил сообщества
-    </a>{" "}
-    и профессиональной этики
-  </>,
-];
-
-function PsychologistsRequirementsSidebar() {
-  return (
-    <div
-      data-allow-native-wheel="true"
-      className="h-full overflow-y-auto pl-4 pb-8 pt-10"
-    >
-      <section className="grid gap-[44px]">
-        <h2 className="type-h4 font-semibold text-[var(--label-primary)]">
-          Что важно для нас
-        </h2>
-
-        <ul className="grid gap-5">
-          {candidateRequirements.map((requirement, index) => (
-            <li
-              key={index}
-              className="flex gap-3 type-caption text-[var(--label-tertiary)]"
-            >
-              <span className="mt-0.5 flex size-4 flex-none items-center justify-center text-[var(--label-tertiary)]">
-                <CheckIndicatorIcon />
-              </span>
-              <span>{requirement}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
-  );
-}
 
 function SpecialistApplicationShell() {
   return (
@@ -100,9 +41,8 @@ export default async function ForPsychologistsPage({
   return (
     <AccountSectionShell
       activeSection="for-psychologists"
-      header={<HistoryPageHeader title="Заполнение анкеты" />}
+      header={<HistoryPageHeader title="Специалистам" />}
       contentClassName="flex w-full min-w-0 flex-col gap-0"
-      sidebarContent={<PsychologistsRequirementsSidebar />}
     >
       <SpecialistApplicationEntry />
     </AccountSectionShell>

@@ -90,10 +90,10 @@ export function AdminSpecialistApplicationsTable({
             <Table.Column id="applicant" isRowHeader>
               Специалист
             </Table.Column>
+            <Table.Column id="submittedAt">Отправлена</Table.Column>
             <Table.Column id="email">Email</Table.Column>
             <Table.Column id="specialty">Направление</Table.Column>
             <Table.Column id="status">Статус</Table.Column>
-            <Table.Column id="submittedAt">Отправлена</Table.Column>
             <Table.Column id="actions">Действия</Table.Column>
           </Table.Header>
 
@@ -122,6 +122,7 @@ export function AdminSpecialistApplicationsTable({
                       </div>
                     </div>
                   </Table.Cell>
+                  <Table.Cell>{dateFormatter.format(new Date(application.submittedAt))}</Table.Cell>
                   <Table.Cell>{application.email}</Table.Cell>
                   <Table.Cell>{application.primarySpecialty ?? "—"}</Table.Cell>
                   <Table.Cell>
@@ -131,10 +132,10 @@ export function AdminSpecialistApplicationsTable({
                       </Chip.Label>
                     </Chip>
                   </Table.Cell>
-                  <Table.Cell>{dateFormatter.format(new Date(application.submittedAt))}</Table.Cell>
                   <Table.Cell>
                     <Link
                       href={`/admin/applications/${application.id}`}
+                      prefetch={false}
                       className={buttonClassName({
                         className: "inline-flex w-fit items-center gap-2 no-underline",
                         size: "sm",

@@ -5,10 +5,12 @@ import { ContentPlaceholder } from "@/components/ui/content-placeholder";
 import { SpecialistCard } from "@/features/specialists/components/specialist-card";
 import { SpecialistsToolbar } from "@/features/specialists/components/specialists-toolbar";
 import type {
-  SpecialistApproachFilter,
+  SpecialistApproachFilters,
   SpecialistDirectoryProfile,
   SpecialistExperienceFilter,
-  SpecialistGenderFilter,
+  SpecialistExperienceFilters,
+  SpecialistGenderFilters,
+  SpecialistTopicFilters,
 } from "@/features/specialists/types";
 
 type SpecialistsDirectoryProps = {
@@ -43,32 +45,36 @@ function matchesExperience(
 }
 
 export function SpecialistsDirectory({ specialists }: SpecialistsDirectoryProps) {
-  const [approach, setApproach] = useState<SpecialistApproachFilter>("all");
-  const [experience, setExperience] = useState<SpecialistExperienceFilter>("all");
-  const [gender, setGender] = useState<SpecialistGenderFilter>("all");
+  const [topics, setTopics] = useState<SpecialistTopicFilters>([]);
+  const [approaches, setApproaches] = useState<SpecialistApproachFilters>([]);
+  const [experience, setExperience] = useState<SpecialistExperienceFilters>([]);
+  const [gender, setGender] = useState<SpecialistGenderFilters>([]);
   const filteredSpecialists = useMemo(
     () => specialists.filter((specialist) => (
-      (approach === "all" || specialist.approaches.includes(approach))
-      && (gender === "all" || specialist.gender === gender)
-      && matchesExperience(specialist.experienceYears, experience)
+      (topics.length === 0 || topics.some((topic) => specialist.workTopics.includes(topic)))
+      && (approaches.length === 0 || approaches.some((approach) => specialist.approaches.includes(approach)))
+      && (gender.length === 0 || (specialist.gender !== null && gender.includes(specialist.gender)))
+      && (experience.length === 0 || experience.some((experienceFilter) => matchesExperience(specialist.experienceYears, experienceFilter)))
     )),
-    [approach, experience, gender, specialists],
+    [approaches, experience, gender, specialists, topics],
   );
 
   return (
-    <section className="mx-auto w-full min-w-0 max-w-[672px]">
+    <section className="mx-auto w-full min-w-0 max-w-[var(--app-shell-primary-column-width)]">
       <SpecialistsToolbar
-        approach={approach}
+        approaches={approaches}
         experience={experience}
         gender={gender}
-        onApproachChange={setApproach}
+        topics={topics}
+        onApproachesChange={setApproaches}
         onExperienceChange={setExperience}
         onGenderChange={setGender}
+        onTopicsChange={setTopics}
       />
 
-      <div className="px-0 pb-12 min-[480px]:pb-24">
+      <div className="px-0 pb-12">
         {filteredSpecialists.length > 0 ? (
-          <div className="grid grid-cols-1 gap-2 min-[640px]:grid-cols-2 min-[480px]:gap-3">
+          <div className="grid grid-cols-1 gap-2 min-[480px]:gap-3">
             {filteredSpecialists.map((specialist) => (
               <SpecialistCard key={specialist.id} specialist={specialist} />
             ))}
@@ -78,7 +84,7 @@ export function SpecialistsDirectory({ specialists }: SpecialistsDirectoryProps)
             title={specialists.length > 0 ? "Подходящих психологов нет" : "Психологи скоро появятся"}
             description={
               specialists.length > 0
-                ? "Попробуйте изменить фильтры."
+                ? "Попробуйте изменить фильтры"
                 : "Здесь будет каталог специалистов, которым можно доверить свои вопросы и состояния."
             }
           />

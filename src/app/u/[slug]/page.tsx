@@ -18,11 +18,15 @@ import {
   getPublicProfileSlugSuffixFromSlug,
   normalizePublicProfileSlug,
 } from "@/features/auth/lib/profile";
+import { normalizePublicProfileReturnTo } from "@/features/auth/lib/public-profile-navigation";
 import { buildAbsoluteAppUrl, buildPublicAppUrl } from "@/lib/app-url";
 
 type PublicProfilePageProps = {
   params: Promise<{
     slug: string;
+  }>;
+  searchParams: Promise<{
+    returnTo?: string;
   }>;
 };
 
@@ -80,7 +84,7 @@ export async function generateMetadata({
     || `Профиль ${profileUser.displayName} на психологической платформе внутри.`;
   const canonicalUrl = buildAbsoluteAppUrl(canonicalProfilePath);
   const imageUrl = resolveMetadataImageUrl(
-    profileUser.profileCoverUrl || profileUser.avatarCardUrl || profileUser.avatarUrl,
+    profileUser.avatarCardUrl || profileUser.avatarUrl,
     appUrl,
   );
 
@@ -118,8 +122,10 @@ export async function generateMetadata({
 
 export default async function PublicProfilePage({
   params,
+  searchParams,
 }: PublicProfilePageProps) {
   const { slug: rawSlug } = await params;
+  const resolvedSearchParams = await searchParams;
   const normalizedSlug = normalizePublicProfileSlug(rawSlug);
   const profileUser = await findUserByPublicSlug(normalizedSlug);
 
@@ -166,6 +172,7 @@ export default async function PublicProfilePage({
       following={following}
       user={profileUser}
       replies={replies}
+      returnFallbackHref={normalizePublicProfileReturnTo(resolvedSearchParams.returnTo) ?? "/"}
       viewerIsOwner={currentUser?.id === profileUser.id}
       profilePath={canonicalProfilePath}
     />

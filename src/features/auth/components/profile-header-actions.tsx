@@ -10,10 +10,8 @@ type ProfileHeaderActionsProps = {
   avatarSourceUrl: string | null;
   avatarUrl: string | null;
   displayName: string;
-  profileCoverUrl: string | null;
   profileDescription: string | null;
   profilePath: string;
-  showProfileCover: boolean;
   userHandle: string;
   userId: string;
   viewerIsOwner: boolean;
@@ -24,10 +22,8 @@ export function ProfileHeaderActions({
   avatarSourceUrl,
   avatarUrl,
   displayName,
-  profileCoverUrl,
   profileDescription,
   profilePath,
-  showProfileCover,
   userHandle,
   userId,
   viewerIsOwner,
@@ -66,9 +62,7 @@ export function ProfileHeaderActions({
           avatarUrl={avatarUrl}
           displayName={displayName}
           isOpen={isEditModalOpen}
-          profileCoverUrl={profileCoverUrl}
           profileDescription={profileDescription}
-          showProfileCover={showProfileCover}
           onClose={() => setIsEditModalOpen(false)}
         />
       ) : null}

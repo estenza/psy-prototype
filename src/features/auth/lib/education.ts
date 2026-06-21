@@ -20,7 +20,12 @@ function normalizeOptionalProfileText(value: unknown) {
 }
 
 function normalizeEducationKind(value: unknown): SpecialistEducationItem["kind"] | undefined {
-  return value === "education" || value === "training" || value === "supervision"
+  return (
+    value === "additional_education"
+    || value === "education"
+    || value === "training"
+    || value === "supervision"
+  )
     ? value
     : undefined;
 }

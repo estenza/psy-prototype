@@ -21,6 +21,8 @@ type SpecialistApplicationRow = {
   submitted_at: string;
   reviewed_at: string | null;
   reviewed_by_user_id: string | null;
+  viewed_at: string | null;
+  viewed_by_user_id: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -35,12 +37,15 @@ const PG_SPECIALIST_APPLICATION_COLUMNS = `
   submitted_at::text AS submitted_at,
   reviewed_at::text AS reviewed_at,
   reviewed_by_user_id,
+  viewed_at::text AS viewed_at,
+  viewed_by_user_id,
   created_at::text AS created_at,
   updated_at::text AS updated_at
 `;
 
 const APPLICATION_ID_MIN = 10_000_000;
 const APPLICATION_ID_MAX = 100_000_000;
+const ACTIVE_APPLICATION_STATUSES = ["pending_review", "pending_changes"] as const;
 
 function readJsonRecord(value: SpecialistApplicationRow["payload_json"]) {
   if (typeof value !== "string") {
@@ -108,8 +113,8 @@ async function createSpecialistApplicationId() {
     const id = createSpecialistApplicationIdCandidate();
 
     if (isPostgresAuthEnabled()) {
-      const result = await queryAuthPostgres<{ exists: number }>(
-        "SELECT 1 AS exists FROM specialist_applications WHERE id = $1 LIMIT 1",
+      const result = await queryAuthPostgres<{ record_exists: number }>(
+        "SELECT 1 AS record_exists FROM specialist_applications WHERE id = $1 LIMIT 1",
         [id],
       );
 
@@ -118,7 +123,7 @@ async function createSpecialistApplicationId() {
       }
     } else {
       const row = getDatabase()
-        .prepare("SELECT 1 AS exists FROM specialist_applications WHERE id = ? LIMIT 1")
+        .prepare("SELECT 1 AS record_exists FROM specialist_applications WHERE id = ? LIMIT 1")
         .get(id);
 
       if (!row) {
@@ -144,6 +149,8 @@ function mapSpecialistApplication(row: SpecialistApplicationRow): SpecialistAppl
     primarySpecialty: specialties[0] ?? null,
     submittedAt: row.submitted_at,
     updatedAt: row.updated_at,
+    viewedAt: row.viewed_at,
+    viewedByUserId: row.viewed_by_user_id,
   };
 }
 
@@ -157,6 +164,51 @@ function mapSpecialistApplicationDetails(row: SpecialistApplicationRow): Special
   };
 }
 
+async function findActiveSpecialistApplicationId({
+  email,
+  userId,
+}: {
+  email: string;
+  userId: string | null;
+}) {
+  const normalizedEmail = email.trim().toLowerCase();
+
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<{ id: string }>(
+      `
+        SELECT id
+        FROM specialist_applications
+        WHERE status = ANY($3::text[])
+          AND (
+            ($1::text IS NOT NULL AND user_id = $1)
+            OR lower(email) = $2
+          )
+        ORDER BY submitted_at DESC
+        LIMIT 1
+      `,
+      [userId, normalizedEmail, ACTIVE_APPLICATION_STATUSES],
+    );
+
+    return result.rows[0]?.id ?? null;
+  }
+
+  const row = getDatabase()
+    .prepare(`
+      SELECT id
+      FROM specialist_applications
+      WHERE status IN ('pending_review', 'pending_changes')
+        AND (
+          (? IS NOT NULL AND user_id = ?)
+          OR lower(email) = ?
+        )
+      ORDER BY submitted_at DESC
+      LIMIT 1
+    `)
+    .get(userId, userId, normalizedEmail) as { id: string } | undefined;
+
+  return row?.id ?? null;
+}
+
 export async function createSpecialistApplicationRecord({
   email,
   payload,
@@ -168,8 +220,70 @@ export async function createSpecialistApplicationRecord({
   status?: SpecialistApplicationStatus;
   userId: string | null;
 }) {
-  const id = await createSpecialistApplicationId();
+  const existingApplicationId = await findActiveSpecialistApplicationId({ email, userId });
   const now = new Date().toISOString();
+  const payloadJson = JSON.stringify(payload);
+
+  if (existingApplicationId) {
+    if (isPostgresAuthEnabled()) {
+      await execAuthPostgres(
+        `
+          UPDATE specialist_applications
+          SET
+            user_id = $2,
+            email = $3,
+            status = $4,
+            payload_json = $5::jsonb,
+            review_json = '{}'::jsonb,
+            submitted_at = $6,
+            viewed_at = NULL,
+            viewed_by_user_id = NULL,
+            updated_at = $7
+          WHERE id = $1
+        `,
+        [
+          existingApplicationId,
+          userId,
+          email,
+          status,
+          payloadJson,
+          now,
+          now,
+        ],
+      );
+
+      return existingApplicationId;
+    }
+
+    getDatabase()
+      .prepare(`
+        UPDATE specialist_applications
+        SET
+          user_id = ?,
+          email = ?,
+          status = ?,
+          payload_json = ?,
+          review_json = '{}',
+          submitted_at = ?,
+          viewed_at = NULL,
+          viewed_by_user_id = NULL,
+          updated_at = ?
+        WHERE id = ?
+      `)
+      .run(
+        userId,
+        email,
+        status,
+        payloadJson,
+        now,
+        now,
+        existingApplicationId,
+      );
+
+    return existingApplicationId;
+  }
+
+  const id = await createSpecialistApplicationId();
 
   if (isPostgresAuthEnabled()) {
     await execAuthPostgres(
@@ -191,7 +305,7 @@ export async function createSpecialistApplicationRecord({
         userId,
         email,
         status,
-        JSON.stringify(payload),
+        payloadJson,
         now,
         now,
         now,
@@ -220,13 +334,40 @@ export async function createSpecialistApplicationRecord({
       userId,
       email,
       status,
-      JSON.stringify(payload),
+      payloadJson,
       now,
       now,
       now,
     );
 
   return id;
+}
+
+export async function countNewSpecialistApplications() {
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<{ count: string }>(
+      `
+        SELECT count(*)::text AS count
+        FROM specialist_applications
+        WHERE status = ANY($1::text[])
+          AND viewed_at IS NULL
+      `,
+      [ACTIVE_APPLICATION_STATUSES],
+    );
+
+    return Number(result.rows[0]?.count ?? 0);
+  }
+
+  const row = getDatabase()
+    .prepare(`
+      SELECT count(*) AS count
+      FROM specialist_applications
+      WHERE status IN ('pending_review', 'pending_changes')
+        AND viewed_at IS NULL
+    `)
+    .get() as { count: number } | undefined;
+
+  return row?.count ?? 0;
 }
 
 export async function listSpecialistApplications() {
@@ -282,11 +423,55 @@ export async function getSpecialistApplicationById(id: string) {
   return row ? mapSpecialistApplicationDetails(row) : null;
 }
 
+export async function markSpecialistApplicationViewed({
+  id,
+  viewedByUserId,
+}: {
+  id: string;
+  viewedByUserId: string;
+}) {
+  const now = new Date().toISOString();
+
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<SpecialistApplicationRow>(
+      `
+        UPDATE specialist_applications
+        SET
+          viewed_at = COALESCE(viewed_at, $2),
+          viewed_by_user_id = COALESCE(viewed_by_user_id, $3),
+          updated_at = CASE WHEN viewed_at IS NULL THEN $4 ELSE updated_at END
+        WHERE id = $1
+        RETURNING ${PG_SPECIALIST_APPLICATION_COLUMNS}
+      `,
+      [id, now, viewedByUserId, now],
+    );
+
+    const row = result.rows[0];
+
+    return row ? mapSpecialistApplicationDetails(row) : null;
+  }
+
+  getDatabase()
+    .prepare(`
+      UPDATE specialist_applications
+      SET
+        viewed_at = COALESCE(viewed_at, ?),
+        viewed_by_user_id = COALESCE(viewed_by_user_id, ?),
+        updated_at = CASE WHEN viewed_at IS NULL THEN ? ELSE updated_at END
+      WHERE id = ?
+    `)
+    .run(now, viewedByUserId, now, id);
+
+  return getSpecialistApplicationById(id);
+}
+
 export async function updateSpecialistApplicationReviewState({
+  comment,
   id,
   reviewedByUserId,
   status,
 }: {
+  comment?: string | null;
   id: string;
   reviewedByUserId: string;
   status: Extract<SpecialistApplicationStatus, "published" | "rejected">;
@@ -300,6 +485,7 @@ export async function updateSpecialistApplicationReviewState({
   const now = new Date().toISOString();
   const reviewJson = JSON.stringify({
     ...application.review,
+    comment: comment ?? null,
     status,
     reviewedAt: now,
     reviewedByUserId,

@@ -3,6 +3,7 @@ import { AdminAccessError, requireModeratorUser } from "@/features/admin/lib/adm
 import {
   AdminServiceError,
   deleteAdminSpecialistApplication,
+  markAdminSpecialistApplicationViewed,
   updateAdminSpecialistApplicationStatus,
 } from "@/features/admin/lib/admin-service";
 
@@ -46,7 +47,21 @@ export async function PATCH(
     const { applicationId } = await context.params;
     const payload = (await request.json()) as {
       action?: string | null;
+      comment?: string | null;
     };
+
+    if (payload.action === "mark-viewed") {
+      const application = await markAdminSpecialistApplicationViewed(
+        currentUser,
+        applicationId,
+      );
+
+      return NextResponse.json({
+        application,
+        ok: true,
+      });
+    }
+
     const application = await updateAdminSpecialistApplicationStatus(
       currentUser,
       applicationId,

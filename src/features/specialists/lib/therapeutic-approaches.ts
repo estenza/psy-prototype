@@ -2,7 +2,7 @@ const THERAPEUTIC_APPROACH_TONE_NEUTRAL = "bg-[var(--fill-secondary)] text-[var(
 const THERAPEUTIC_APPROACH_TONE_SUCCESS = "bg-[var(--color-success-soft)] text-[var(--success)]";
 const THERAPEUTIC_APPROACH_TONE_WARNING = "bg-[var(--color-warning-soft)] text-[var(--warning)]";
 const THERAPEUTIC_APPROACH_TONE_DANGER = "bg-[var(--color-danger-soft)] text-[var(--accent-like)]";
-const THERAPEUTIC_APPROACH_TONE_ACCENT = "bg-[var(--color-accent-soft)] text-[var(--accent-primary)]";
+const THERAPEUTIC_APPROACH_TONE_ACCENT = "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]";
 
 export const THERAPEUTIC_APPROACH_ENTITIES = [
   {

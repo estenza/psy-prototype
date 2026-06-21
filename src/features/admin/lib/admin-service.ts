@@ -2,6 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
+import { buildAbsoluteAppUrl } from "@/lib/app-url";
 import {
   ADMIN_ACCOUNT_NAME_VALIDATION_MESSAGE,
   ADMIN_ACCOUNT_NAME_PATTERN,
@@ -26,6 +27,7 @@ import {
   createSpecialistApplicationRecord,
   deleteSpecialistApplicationById,
   getSpecialistApplicationById,
+  markSpecialistApplicationViewed,
   updateSpecialistApplicationFieldReview,
   updateSpecialistApplicationReviewState,
 } from "@/features/specialists/lib/specialist-applications-repository";
@@ -59,6 +61,10 @@ import {
   EMAIL_PATTERN,
   PROFILE_NAME_MAX_LENGTH,
 } from "@/features/auth/constants";
+import {
+  sendSpecialistApplicationApprovalEmail,
+  sendSpecialistApplicationRejectionEmail,
+} from "@/features/auth/lib/auth-email";
 import {
   buildDisplayName,
   isReservedProfilePathSegment,
@@ -958,11 +964,51 @@ export async function updateAdminSpecialistStatus(
   return updatedUser;
 }
 
+function readApplicationFirstName(payload: Record<string, unknown>) {
+  return typeof payload.firstName === "string" ? payload.firstName : "";
+}
+
+function readApplicationPreferredContactLabel(payload: Record<string, unknown>) {
+  const specialistApplication = payload.specialistApplication;
+  const applicationRecord = specialistApplication
+    && typeof specialistApplication === "object"
+    && !Array.isArray(specialistApplication)
+    ? specialistApplication as Record<string, unknown>
+    : null;
+  const draft = applicationRecord?.draft
+    && typeof applicationRecord.draft === "object"
+    && !Array.isArray(applicationRecord.draft)
+    ? applicationRecord.draft as Record<string, unknown>
+    : null;
+  const selectedPublicContact = typeof draft?.selectedPublicContact === "string"
+    ? draft.selectedPublicContact
+    : "";
+
+  if (selectedPublicContact === "telegram") {
+    return "Telegram";
+  }
+
+  if (selectedPublicContact === "whatsapp") {
+    return "WhatsApp";
+  }
+
+  if (typeof payload.specialistTelegramUrl === "string" && payload.specialistTelegramUrl.trim()) {
+    return "Telegram";
+  }
+
+  if (typeof payload.specialistWhatsappUrl === "string" && payload.specialistWhatsappUrl.trim()) {
+    return "WhatsApp";
+  }
+
+  return "Telegram/WhatsApp";
+}
+
 export async function updateAdminSpecialistApplicationStatus(
   actor: SessionUser,
   applicationId: string,
   payload: {
     action?: string | null;
+    comment?: string | null;
   },
 ) {
   assertAdminActor(actor);
@@ -990,6 +1036,24 @@ export async function updateAdminSpecialistApplicationStatus(
     throw new AdminServiceError("Нельзя одобрить заявку без связанного пользователя.", 409);
   }
 
+  const rejectionComment = nextApplicationStatus === "rejected"
+    ? sanitizeProfileText(payload.comment)
+    : null;
+
+  if (nextApplicationStatus === "rejected" && !rejectionComment) {
+    throw new AdminServiceError("Укажите причину отклонения заявки.", 400);
+  }
+
+  if (
+    rejectionComment
+    && rejectionComment.length > SPECIALIST_APPLICATION_REJECTION_COMMENT_MAX_LENGTH
+  ) {
+    throw new AdminServiceError(
+      `Комментарий должен быть не длиннее ${SPECIALIST_APPLICATION_REJECTION_COMMENT_MAX_LENGTH} символов.`,
+      400,
+    );
+  }
+
   if (application.userId) {
     const updatedUser = await updateUserAdminManagedFields({
       isModerator: false,
@@ -1008,9 +1072,48 @@ export async function updateAdminSpecialistApplicationStatus(
   }
 
   const updatedApplication = await updateSpecialistApplicationReviewState({
+    comment: rejectionComment,
     id: application.id,
     reviewedByUserId: actor.id,
     status: nextApplicationStatus,
+  });
+
+  if (!updatedApplication) {
+    throw new AdminServiceError("Заявка не найдена.", 404);
+  }
+
+  const didApplicationStatusChange = application.status !== nextApplicationStatus;
+  const firstName = readApplicationFirstName(application.payload);
+
+  if (didApplicationStatusChange && nextApplicationStatus === "published") {
+    await sendSpecialistApplicationApprovalEmail({
+      firstName,
+      preferredContactLabel: readApplicationPreferredContactLabel(application.payload),
+      toEmail: application.email,
+    });
+  }
+
+  if (didApplicationStatusChange && rejectionComment) {
+    await sendSpecialistApplicationRejectionEmail({
+      applicationUrl: buildAbsoluteAppUrl("/for-psychologists?flow=application"),
+      comment: rejectionComment,
+      firstName,
+      toEmail: application.email,
+    });
+  }
+
+  return updatedApplication;
+}
+
+export async function markAdminSpecialistApplicationViewed(
+  actor: SessionUser,
+  applicationId: string,
+) {
+  assertAdminActor(actor);
+
+  const updatedApplication = await markSpecialistApplicationViewed({
+    id: applicationId,
+    viewedByUserId: actor.id,
   });
 
   if (!updatedApplication) {
@@ -1025,6 +1128,33 @@ export async function deleteAdminSpecialistApplication(
   applicationId: string,
 ) {
   assertAdminActor(actor);
+
+  const application = await getSpecialistApplicationById(applicationId);
+
+  if (!application) {
+    throw new AdminServiceError("Заявка не найдена.", 404);
+  }
+
+  if (application.userId) {
+    const linkedUser = await findUserById(application.userId);
+
+    if (
+      linkedUser?.role === "specialist"
+      && linkedUser.specialistStatus === "pending"
+    ) {
+      const updatedUser = await updateUserAdminManagedFields({
+        role: "user",
+        specialistStatus: "none",
+        userId: application.userId,
+      });
+
+      if (!updatedUser) {
+        throw new AdminServiceError("Связанный пользователь не найден.", 404);
+      }
+
+      await deleteSessionsByUserId(application.userId);
+    }
+  }
 
   const wasDeleted = await deleteSpecialistApplicationById(applicationId);
 

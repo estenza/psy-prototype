@@ -12,7 +12,17 @@ import { EMAIL_PATTERN } from "@/features/auth/constants";
 import type { AdminManagedUserFieldErrorName } from "@/features/admin/types";
 import type { SpecialistGender } from "@/features/auth/types";
 import {
+  REQUIRED_FIELD_ERROR,
+  SPECIALIST_GENDER_OPTIONS,
+  formatBirthDateDisplayValue,
+  formatBirthDateInputValue,
+  parseBirthDateInputValue,
+  replaceBirthDateSegmentOnKeyDown,
+  selectBirthDateSegmentOnMouseDown,
+} from "@/features/specialists/lib/specialist-application-personal-fields";
+import {
   createInitialDraft,
+  getSpecialistApplicationResumeScreen,
   persistSpecialistApplicationDraft,
   readSpecialistApplicationState,
 } from "@/features/specialists/components/specialist-application-flow";
@@ -20,19 +30,6 @@ import {
 type SpecialistApplicationFormErrors = Partial<
   Record<AdminManagedUserFieldErrorName, string>
 >;
-
-const SPECIALIST_GENDER_OPTIONS: Array<{
-  label: string;
-  value: SpecialistGender;
-}> = [
-  { label: "Мужской", value: "male" },
-  { label: "Женский", value: "female" },
-];
-
-const REQUIRED_FIELD_ERROR = "Обязательное поле";
-const BIRTH_DATE_FORMAT_ERROR = "Введите дату в формате дд.мм.гггг";
-const BIRTH_DATE_INVALID_ERROR = "Введите корректную дату";
-const BIRTH_DATE_FUTURE_ERROR = "Год рождения не может быть из будущего";
 
 function clearFieldError(
   errors: SpecialistApplicationFormErrors,
@@ -45,120 +42,6 @@ function clearFieldError(
   return {
     ...errors,
     [fieldName]: undefined,
-  };
-}
-
-function formatBirthDateDisplayValue(value: string | null) {
-  if (!value) {
-    return "";
-  }
-
-  const [year, month, day] = value.split("-");
-
-  if (!year || !month || !day) {
-    return "";
-  }
-
-  return `${day}.${month}.${year}`;
-}
-
-function formatBirthDateInputValue(value: string) {
-  let digitCount = 0;
-  let hasDaySeparator = false;
-  let hasMonthSeparator = false;
-  let nextValue = "";
-
-  for (const character of value) {
-    if (/\d/.test(character)) {
-      if (digitCount >= 8) {
-        continue;
-      }
-
-      if (digitCount === 2 && !hasDaySeparator) {
-        nextValue += ".";
-        hasDaySeparator = true;
-      }
-
-      if (digitCount === 4 && !hasMonthSeparator) {
-        nextValue += ".";
-        hasMonthSeparator = true;
-      }
-
-      nextValue += character;
-      digitCount += 1;
-      continue;
-    }
-
-    if (character !== ".") {
-      continue;
-    }
-
-    if (digitCount === 2 && !hasDaySeparator) {
-      nextValue += ".";
-      hasDaySeparator = true;
-      continue;
-    }
-
-    if (digitCount === 4 && hasDaySeparator && !hasMonthSeparator) {
-      nextValue += ".";
-      hasMonthSeparator = true;
-    }
-  }
-
-  return nextValue;
-}
-
-function parseBirthDateInputValue(value: string) {
-  if (!value.trim()) {
-    return {
-      error: REQUIRED_FIELD_ERROR,
-      value: null,
-    };
-  }
-
-  if (!/^\d{2}\.\d{2}\.\d{4}$/.test(value)) {
-    return {
-      error: BIRTH_DATE_FORMAT_ERROR,
-      value: null,
-    };
-  }
-
-  const [dayPart, monthPart, yearPart] = value.split(".");
-  const day = Number(dayPart);
-  const month = Number(monthPart);
-  const year = Number(yearPart);
-  const now = new Date();
-
-  if (day < 1 || day > 31 || month < 1 || month > 12) {
-    return {
-      error: BIRTH_DATE_INVALID_ERROR,
-      value: null,
-    };
-  }
-
-  if (year > now.getFullYear()) {
-    return {
-      error: BIRTH_DATE_FUTURE_ERROR,
-      value: null,
-    };
-  }
-
-  const parsedDate = new Date(year, month - 1, day);
-  const isValidDate =
-    parsedDate.getFullYear() === year
-    && parsedDate.getMonth() === month - 1
-    && parsedDate.getDate() === day;
-
-  if (!isValidDate || parsedDate.getTime() > now.getTime()) {
-    return {
-      error: BIRTH_DATE_INVALID_ERROR,
-      value: null,
-    };
-  }
-
-  return {
-    error: null,
-    value: `${yearPart}-${monthPart}-${dayPart}`,
   };
 }
 
@@ -285,7 +168,10 @@ export function SpecialistApplicationForm() {
 
     persistSpecialistApplicationDraft(
       nextDraft,
-      nextDraft.contactVerified ? "specialization" : "contact",
+      getSpecialistApplicationResumeScreen(
+        nextDraft,
+        storedApplicationState?.screen ?? null,
+      ),
     );
     router.push("/for-psychologists?flow=application");
     setIsSubmitting(false);
@@ -302,8 +188,12 @@ export function SpecialistApplicationForm() {
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
-      className="surface-elevated grid w-full gap-6 rounded-[28px] p-6"
+      className="surface-elevated grid w-full gap-6 rounded-[28px] p-5"
     >
+      <h2 className="type-h4 font-semibold text-[var(--label-primary)]">
+        Представьтесь
+      </h2>
+
       <div className="grid min-w-0 gap-5">
         <TextInputField
           autoComplete="family-name"
@@ -377,6 +267,11 @@ export function SpecialistApplicationForm() {
                 }));
               }
             }}
+            onKeyDown={(event) => replaceBirthDateSegmentOnKeyDown(
+              event,
+              handleSpecialistBirthDateInputChange,
+            )}
+            onMouseDown={selectBirthDateSegmentOnMouseDown}
             onChange={handleSpecialistBirthDateInputChange}
             placeholder="24.01.1977"
             spellCheck={false}
@@ -433,7 +328,7 @@ export function SpecialistApplicationForm() {
           Нажимая «Далее», вы принимаете{" "}
           <a
             href="#"
-            className="cursor-pointer text-[var(--accent-primary)] underline-offset-2 hover:underline"
+            className="app-link-underline cursor-pointer text-[var(--accent-primary)]"
           >
             Политику обработки персональных данных
           </a>.

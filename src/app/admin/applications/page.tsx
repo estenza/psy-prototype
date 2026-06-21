@@ -3,7 +3,10 @@ import { AdminConsoleShell } from "@/features/admin/components/admin-console-she
 import { AdminSpecialistApplicationsTable } from "@/features/admin/components/admin-specialist-applications-table";
 import { requireModeratorPageAccess } from "@/features/admin/lib/admin-access";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
-import { listSpecialistApplications } from "@/features/specialists/lib/specialist-applications-repository";
+import {
+  countNewSpecialistApplications,
+  listSpecialistApplications,
+} from "@/features/specialists/lib/specialist-applications-repository";
 import { getUncheckedAdminReportsCounts } from "@/features/reports/lib/reports-service";
 
 export default async function AdminApplicationsPage() {
@@ -19,8 +22,9 @@ export default async function AdminApplicationsPage() {
 
   await requireModeratorPageAccess();
 
-  const [applications, uncheckedReportsCounts] = await Promise.all([
+  const [applications, newApplicationsCount, uncheckedReportsCounts] = await Promise.all([
     listSpecialistApplications(),
+    countNewSpecialistApplications(),
     getUncheckedAdminReportsCounts(),
   ]);
 
@@ -28,6 +32,7 @@ export default async function AdminApplicationsPage() {
     <AdminConsoleShell
       contentClassName="min-w-[1040px]"
       currentUser={currentUser}
+      newApplicationsCount={newApplicationsCount}
       selectedHref="/admin/applications"
       uncheckedReportsCounts={uncheckedReportsCounts}
     >

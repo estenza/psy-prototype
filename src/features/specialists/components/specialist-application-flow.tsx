@@ -1,5 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
-
 "use client";
 
 import {
@@ -8,24 +6,18 @@ import {
   InputOTP,
   REGEXP_ONLY_DIGITS,
   ScrollShadow,
-  Tabs,
   cn,
 } from "@heroui/react";
 import { Drawer } from "@heroui/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type {
-  ChangeEvent,
   FormEvent,
   InputHTMLAttributes,
-  PointerEvent,
   RefObject,
   ReactNode,
 } from "react";
-import { useDropzone } from "react-dropzone";
 import { Button } from "@/components/ui/button";
-import { buttonClassName } from "@/components/ui/button-styles";
-import { ZoomableImage } from "@/components/ui/zoomable-image";
 import {
   SelectField,
   fieldControlInputClassName,
@@ -50,8 +42,22 @@ import {
   DEFAULT_SPECIALIST_PHONE_COUNTRY,
   type SpecialistPhoneCountryCode,
 } from "@/features/specialists/lib/specialist-phone";
-import { SpecialistDocumentPreview } from "@/features/specialists/components/specialist-document-preview";
+import { CompactUploadField } from "@/features/specialists/components/compact-upload-field";
 import { SpecialistApplicationSuccessCard } from "@/features/specialists/components/specialist-application-success-card";
+import {
+  PhotoUploadField,
+  buildCroppedPhotoDataUrl,
+  normalizePhotoCropRect,
+  type PhotoCropRect,
+} from "@/features/specialists/components/photo-upload-field";
+import {
+  SPECIALIST_GENDER_OPTIONS,
+  formatBirthDateDisplayValue,
+  formatBirthDateInputValue,
+  parseBirthDateInputValue,
+  replaceBirthDateSegmentOnKeyDown,
+  selectBirthDateSegmentOnMouseDown,
+} from "@/features/specialists/lib/specialist-application-personal-fields";
 import { THERAPEUTIC_APPROACH_OPTIONS } from "@/features/specialists/lib/therapeutic-approaches";
 
 type FlowScreen =
@@ -60,12 +66,15 @@ type FlowScreen =
   | "success";
 
 type ApplicationStepId =
-  | "specialization"
+  | "questionnaire"
   | "education-school"
+  | "additional-education-type"
+  | "additional-education-details"
   | "methods-choice"
   | "practice-start"
   | "practice-format"
   | "practice-price"
+  | "practice-audiences"
   | "supervision-status"
   | "supervision-frequency"
   | "personal-therapy"
@@ -73,8 +82,9 @@ type ApplicationStepId =
   | "profile-contact";
 
 type FlowCategoryId =
-  | "specialization"
+  | "questionnaire"
   | "education"
+  | "additional-education"
   | "methods"
   | "practice"
   | "supervision"
@@ -98,7 +108,27 @@ type TrainingDraft = {
   id: string;
   institution: string;
   startYear: string;
+  status: NonNullable<SpecialistEducationItem["status"]> | "";
 };
+
+type AdditionalEducationType =
+  | "professional_retraining"
+  | "advanced_training"
+  | "certification_program";
+
+type AdditionalEducationChoice = AdditionalEducationType | "none";
+
+type AdditionalEducationDraft = {
+  academicHours: string;
+  completionYear: string;
+  documents: SpecialistAttachedDocument[];
+  id: string;
+  institution: string;
+  program: string;
+  type: AdditionalEducationType | "";
+};
+
+type PersonalTherapyStatus = "" | "current" | "previous" | "none" | "prefer_not";
 
 type ContactKey = "email" | "social" | "telegram" | "website" | "whatsapp";
 type PreferredContactKey = "email" | "telegram" | "whatsapp";
@@ -106,12 +136,6 @@ type PreferredContactKey = "email" | "telegram" | "whatsapp";
 type ContactDraft = {
   isPublic: boolean;
   value: string;
-};
-
-type PhotoCropRect = {
-  size: number;
-  x: number;
-  y: number;
 };
 
 export type SpecialistApplicationDraft = {
@@ -135,11 +159,13 @@ export type SpecialistApplicationDraft = {
   firstName: string;
   languages: string;
   lastName: string;
+  additionalEducation: AdditionalEducationDraft[];
+  additionalEducationType: AdditionalEducationChoice | "";
   mainEducation: EducationDraft[];
   methods: string[];
   moderatorComment: string | null;
   patronymic: string;
-  personalTherapyStatus: "" | "yes" | "no" | "prefer_not";
+  personalTherapyStatus: PersonalTherapyStatus;
   photoCropRect: PhotoCropRect | null;
   photoUrl: string | null;
   price: string;
@@ -154,48 +180,61 @@ export type SpecialistApplicationDraft = {
   supervisionDocuments: SpecialistAttachedDocument[];
   supervisionFormat: "" | "group" | "individual" | "intervision";
   supervisionFrequency: "" | "as_needed" | "monthly" | "weekly" | "two_weeks";
-  supervisionStatus: "" | "regular" | "periodic" | "none" | "prefer_not";
+  supervisionStatus: "" | "regular" | "periodic" | "none";
   timezone: string;
   trainings: TrainingDraft[];
   workFormat: "" | "hybrid" | "offline" | "online";
   workTopics: string[];
 };
 
+type StoredSpecialistApplicationState = {
+  draft: SpecialistApplicationDraft;
+  savedAt: number;
+  screen: FlowScreen | null;
+};
+
+type RawStoredSpecialistApplicationState = {
+  draft?: Partial<SpecialistApplicationDraft>;
+  savedAt?: number;
+  screen?: unknown;
+};
+
 const STORAGE_KEY = "vnutri:specialist-application-draft:v1";
+const LARGE_DRAFT_DATABASE_NAME = "vnutri-specialist-application";
+const LARGE_DRAFT_DATABASE_VERSION = 1;
+const LARGE_DRAFT_STORE_NAME = "drafts";
+const LARGE_DRAFT_STORE_KEY = "current";
 const RESEND_COOLDOWN_SECONDS = 60;
 const CONTACT_VERIFICATION_SUCCESS_DELAY_MS = 650;
 const CONTACT_EMAIL_FORMAT_ERROR = "Введите корректный Email.";
-const PHOTO_ACCEPT = ".jpg,.jpeg,.png";
-const PHOTO_AVATAR_OUTPUT_SIZE = 512;
-const DEFAULT_PHOTO_CROP_RECT: PhotoCropRect = {
-  size: 70,
-  x: 15,
-  y: 15,
-};
 const REQUIRED_STEP_ERROR = "Заполните этот шаг, чтобы продолжить.";
 
 const FLOW_CATEGORIES: Array<{
   id: FlowCategoryId;
   label: string;
 }> = [
-  { id: "specialization", label: "Специализация" },
+  { id: "questionnaire", label: "Анкета" },
   { id: "education", label: "Высшее образование" },
+  { id: "additional-education", label: "Доп. образование" },
   { id: "methods", label: "Методы" },
   { id: "practice", label: "Практика" },
   { id: "supervision", label: "Супервизия" },
-  { id: "profile", label: "Профиль" },
+  { id: "profile", label: "О вас" },
 ];
 
 const APPLICATION_STEPS: Array<{
   category: FlowCategoryId;
   id: ApplicationStepId;
 }> = [
-  { id: "specialization", category: "specialization" },
+  { id: "questionnaire", category: "questionnaire" },
   { id: "education-school", category: "education" },
+  { id: "additional-education-type", category: "additional-education" },
+  { id: "additional-education-details", category: "additional-education" },
   { id: "methods-choice", category: "methods" },
   { id: "practice-start", category: "practice" },
   { id: "practice-format", category: "practice" },
   { id: "practice-price", category: "practice" },
+  { id: "practice-audiences", category: "practice" },
   { id: "supervision-status", category: "supervision" },
   { id: "supervision-frequency", category: "supervision" },
   { id: "personal-therapy", category: "supervision" },
@@ -204,6 +243,7 @@ const APPLICATION_STEPS: Array<{
 ];
 
 const LEGACY_SCREEN_MAP: Partial<Record<string, FlowScreen>> = {
+  "additional-education": "additional-education-type",
   "education-document": "education-school",
   "education-years": "education-school",
   "methods-details": "methods-choice",
@@ -211,20 +251,44 @@ const LEGACY_SCREEN_MAP: Partial<Record<string, FlowScreen>> = {
   practice: "practice-start",
   profile: "profile-photo",
   review: "profile-contact",
+  specialization: "questionnaire",
 };
-
-const SPECIALIZATION_OPTIONS = [
-  "Психология для взрослых",
-  "Детская психология",
-  "Семейная психология и пары",
-  "Нейропсихология",
-];
 
 const METHOD_OPTIONS = THERAPEUTIC_APPROACH_OPTIONS.slice(0, 8);
 const METHOD_SELECT_OPTIONS = METHOD_OPTIONS.map((method) => ({
   label: method,
   value: method,
 }));
+
+const PRACTICE_AUDIENCE_OPTIONS = [
+  "Взрослые",
+  "Подростки",
+  "Дети",
+  "Пары",
+  "Семьи",
+  "Родители",
+];
+
+const CONTACT_PREFERENCE_OPTIONS: ReadonlyArray<{
+  key: PreferredContactKey;
+  label: string;
+  placeholder: string;
+  type?: InputHTMLAttributes<HTMLInputElement>["type"];
+}> = [
+  { key: "telegram", label: "Telegram", placeholder: "Ваш ник в Telegram" },
+  { key: "whatsapp", label: "WhatsApp", placeholder: "+7 999 123-45-67" },
+  { key: "email", label: "Email", placeholder: "Введите Email", type: "email" },
+];
+
+const ADDITIONAL_EDUCATION_TYPE_OPTIONS: ReadonlyArray<{
+  label: string;
+  value: AdditionalEducationChoice;
+}> = [
+  { label: "Профессиональная переподготовка", value: "professional_retraining" },
+  { label: "Повышение квалификации", value: "advanced_training" },
+  { label: "Сертификационная программа", value: "certification_program" },
+  { label: "Без доп. образования", value: "none" },
+];
 
 const WORK_FORMAT_OPTIONS = [
   { label: "Онлайн", value: "online" },
@@ -233,10 +297,9 @@ const WORK_FORMAT_OPTIONS = [
 ] as const;
 
 const SUPERVISION_STATUS_OPTIONS = [
-  { label: "Да, регулярно", value: "regular" },
+  { label: "Не прохожу", value: "none" },
   { label: "Да, периодически", value: "periodic" },
-  { label: "Сейчас нет", value: "none" },
-  { label: "Предпочитаю не указывать", value: "prefer_not" },
+  { label: "Да, регулярно", value: "regular" },
 ] as const;
 
 const SUPERVISION_FREQUENCY_OPTIONS = [
@@ -246,11 +309,25 @@ const SUPERVISION_FREQUENCY_OPTIONS = [
   { label: "По необходимости", value: "as_needed" },
 ] as const;
 
-const PERSONAL_THERAPY_OPTIONS = [
-  { label: "Да", value: "yes" },
-  { label: "Нет", value: "no" },
-  { label: "Предпочитаю не указывать", value: "prefer_not" },
-] as const;
+function getPersonalTherapyOptions(gender: SpecialistGender | "") {
+  const previousLabel = gender === "female"
+    ? "Проходила ранее"
+    : gender === "male"
+      ? "Проходил ранее"
+      : "Проходил(а) ранее";
+  const noneLabel = gender === "female"
+    ? "Не проходила"
+    : gender === "male"
+      ? "Не проходил"
+      : "Не проходил(а)";
+
+  return [
+    { label: "Прохожу сейчас", value: "current" },
+    { label: previousLabel, value: "previous" },
+    { label: noneLabel, value: "none" },
+    { label: "Предпочитаю не указывать", value: "prefer_not" },
+  ] satisfies ReadonlyArray<{ label: string; value: PersonalTherapyStatus }>;
+}
 
 function createId(prefix: string) {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -272,6 +349,18 @@ function createEducationDraft(): EducationDraft {
   };
 }
 
+function createAdditionalEducationDraft(): AdditionalEducationDraft {
+  return {
+    academicHours: "",
+    completionYear: "",
+    documents: [],
+    id: createId("additional-education"),
+    institution: "",
+    program: "",
+    type: "",
+  };
+}
+
 function createTrainingDraft(): TrainingDraft {
   return {
     academicHours: "",
@@ -281,6 +370,7 @@ function createTrainingDraft(): TrainingDraft {
     id: createId("training"),
     institution: "",
     startYear: "",
+    status: "",
   };
 }
 
@@ -288,6 +378,13 @@ function createContactDraft(): ContactDraft {
   return {
     isPublic: false,
     value: "",
+  };
+}
+
+function normalizeContactDraft(value: Partial<ContactDraft> | undefined): ContactDraft {
+  return {
+    isPublic: Boolean(value?.isPublic),
+    value: value?.value ?? "",
   };
 }
 
@@ -300,7 +397,7 @@ export function createInitialDraft(): SpecialistApplicationDraft {
       truthfulData: false,
     },
     applicationStatus: "draft",
-    audiences: ["взрослые"],
+    audiences: [],
     city: "",
     clientAvailability: "",
     consultSinceYear: "",
@@ -319,6 +416,8 @@ export function createInitialDraft(): SpecialistApplicationDraft {
     firstName: "",
     languages: "Русский",
     lastName: "",
+    additionalEducation: [createAdditionalEducationDraft()],
+    additionalEducationType: "",
     mainEducation: [createEducationDraft()],
     methods: [],
     moderatorComment: null,
@@ -346,15 +445,251 @@ export function createInitialDraft(): SpecialistApplicationDraft {
   };
 }
 
+function isInlineFileUrl(value: string | null | undefined) {
+  return Boolean(value?.startsWith("data:"));
+}
+
+function createStorageSafeDocuments(
+  documents: SpecialistAttachedDocument[],
+): SpecialistAttachedDocument[] {
+  return documents
+    .filter((document) => !isInlineFileUrl(document.url))
+    .map((document) => ({
+      ...document,
+      previewUrl: isInlineFileUrl(document.previewUrl) ? undefined : document.previewUrl,
+    }));
+}
+
+function createStorageSafeDraft(draft: SpecialistApplicationDraft): SpecialistApplicationDraft {
+  const canStorePhoto = !isInlineFileUrl(draft.photoUrl);
+
+  return {
+    ...draft,
+    additionalEducation: draft.additionalEducation.map((education) => ({
+      ...education,
+      documents: createStorageSafeDocuments(education.documents),
+    })),
+    mainEducation: draft.mainEducation.map((education) => ({
+      ...education,
+      documents: createStorageSafeDocuments(education.documents),
+    })),
+    photoCropRect: canStorePhoto ? draft.photoCropRect : null,
+    photoUrl: canStorePhoto ? draft.photoUrl : null,
+    supervisionDocuments: createStorageSafeDocuments(draft.supervisionDocuments),
+    trainings: draft.trainings.map((training) => ({
+      ...training,
+      documents: createStorageSafeDocuments(training.documents),
+    })),
+  };
+}
+
 export function persistSpecialistApplicationDraft(
   draft: SpecialistApplicationDraft,
   screen: FlowScreen,
 ) {
+  const storedState = { draft, savedAt: Date.now(), screen };
+
+  void persistLargeSpecialistApplicationState(storedState);
+
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ draft, screen }));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(storedState));
   } catch {
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          ...storedState,
+          draft: createStorageSafeDraft(draft),
+        }),
+      );
+    } catch {
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
     // Large attached files may exceed localStorage. The in-memory draft still remains.
   }
+}
+
+function openSpecialistApplicationDraftDatabase() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      reject(new Error("IndexedDB is unavailable."));
+      return;
+    }
+
+    const request = indexedDB.open(
+      LARGE_DRAFT_DATABASE_NAME,
+      LARGE_DRAFT_DATABASE_VERSION,
+    );
+
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore(LARGE_DRAFT_STORE_NAME);
+    };
+    request.onerror = () => reject(request.error ?? new Error("Failed to open IndexedDB."));
+    request.onsuccess = () => resolve(request.result);
+  });
+}
+
+async function persistLargeSpecialistApplicationState(
+  state: RawStoredSpecialistApplicationState,
+) {
+  let database: IDBDatabase | null = null;
+
+  try {
+    database = await openSpecialistApplicationDraftDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database?.transaction(LARGE_DRAFT_STORE_NAME, "readwrite");
+      const store = transaction?.objectStore(LARGE_DRAFT_STORE_NAME);
+
+      if (!transaction || !store) {
+        reject(new Error("Failed to open IndexedDB transaction."));
+        return;
+      }
+
+      store.put(state, LARGE_DRAFT_STORE_KEY);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } catch {
+    // localStorage fallback below keeps the text draft available if IndexedDB is blocked.
+  } finally {
+    database?.close();
+  }
+}
+
+async function readLargeSpecialistApplicationState() {
+  let database: IDBDatabase | null = null;
+
+  try {
+    database = await openSpecialistApplicationDraftDatabase();
+    const rawState = await new Promise<RawStoredSpecialistApplicationState | null>(
+      (resolve, reject) => {
+        const transaction = database?.transaction(LARGE_DRAFT_STORE_NAME, "readonly");
+        const store = transaction?.objectStore(LARGE_DRAFT_STORE_NAME);
+
+        if (!transaction || !store) {
+          reject(new Error("Failed to open IndexedDB transaction."));
+          return;
+        }
+
+        const request = store.get(LARGE_DRAFT_STORE_KEY);
+
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => resolve(
+          request.result && typeof request.result === "object"
+            ? request.result as RawStoredSpecialistApplicationState
+            : null,
+        );
+      },
+    );
+
+    return rawState ? normalizeSpecialistApplicationState(rawState) : null;
+  } catch {
+    return null;
+  } finally {
+    database?.close();
+  }
+}
+
+async function clearLargeSpecialistApplicationState() {
+  let database: IDBDatabase | null = null;
+
+  try {
+    database = await openSpecialistApplicationDraftDatabase();
+    await new Promise<void>((resolve, reject) => {
+      const transaction = database?.transaction(LARGE_DRAFT_STORE_NAME, "readwrite");
+      const store = transaction?.objectStore(LARGE_DRAFT_STORE_NAME);
+
+      if (!transaction || !store) {
+        reject(new Error("Failed to open IndexedDB transaction."));
+        return;
+      }
+
+      store.delete(LARGE_DRAFT_STORE_KEY);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } catch {
+    // The form can continue with a clean localStorage state if IndexedDB cleanup fails.
+  } finally {
+    database?.close();
+  }
+}
+
+function normalizeSpecialistApplicationState(
+  parsed: RawStoredSpecialistApplicationState,
+): StoredSpecialistApplicationState {
+  const initialDraft = createInitialDraft();
+  const selectedContactKey = parsed.draft?.selectedPublicContact
+    ? getPreferredContactKey(parsed.draft.selectedPublicContact)
+    : initialDraft.selectedPublicContact;
+  const storedContacts: Record<ContactKey, ContactDraft> = {
+    email: normalizeContactDraft(parsed.draft?.contacts?.email),
+    social: normalizeContactDraft(parsed.draft?.contacts?.social),
+    telegram: normalizeContactDraft(parsed.draft?.contacts?.telegram),
+    website: normalizeContactDraft(parsed.draft?.contacts?.website),
+    whatsapp: normalizeContactDraft(parsed.draft?.contacts?.whatsapp),
+  };
+
+  const storedMethods = parsed.draft?.methods ?? initialDraft.methods;
+  const storedTrainings = (parsed.draft?.trainings?.length
+    ? parsed.draft.trainings
+    : initialDraft.trainings
+  ).map((training, index) => {
+    const normalizedTraining = normalizeTrainingDraft(training);
+
+    return {
+      ...normalizedTraining,
+      approach: normalizedTraining.approach || storedMethods[index] || "",
+    };
+  });
+  const storedAdditionalEducation = (parsed.draft?.additionalEducation?.length
+    ? parsed.draft.additionalEducation
+    : initialDraft.additionalEducation
+  ).map((education) => normalizeAdditionalEducationDraft(education));
+  const storedAdditionalEducationType = normalizeAdditionalEducationChoice(
+    parsed.draft?.additionalEducationType,
+  )
+    || storedAdditionalEducation.find((education) => education.type)?.type
+    || initialDraft.additionalEducationType;
+  const draft = parsed.draft
+    ? {
+        ...initialDraft,
+        ...parsed.draft,
+        agreements: {
+          ...initialDraft.agreements,
+          ...parsed.draft.agreements,
+        },
+        contacts: {
+          ...initialDraft.contacts,
+          ...storedContacts,
+        },
+        additionalEducation: storedAdditionalEducation,
+        additionalEducationType: storedAdditionalEducationType,
+        mainEducation: (parsed.draft.mainEducation?.length
+          ? parsed.draft.mainEducation
+          : initialDraft.mainEducation
+        ).map((education) => normalizeEducationDraft(education)),
+        methods: storedTrainings
+          .map((training) => training.approach)
+          .filter(Boolean),
+        personalTherapyStatus: normalizePersonalTherapyStatus(
+          parsed.draft.personalTherapyStatus,
+        ),
+        photoCropRect: normalizePhotoCropRect(parsed.draft.photoCropRect),
+        selectedPublicContact:
+          selectedContactKey,
+        specializations: parsed.draft.specializations ?? initialDraft.specializations,
+        trainings: storedTrainings,
+      }
+    : initialDraft;
+
+  return {
+    draft,
+    savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : 0,
+    screen: normalizeStoredScreen(parsed.screen),
+  };
 }
 
 export function readSpecialistApplicationState() {
@@ -365,54 +700,7 @@ export function readSpecialistApplicationState() {
       return null;
     }
 
-    const parsed = JSON.parse(storedValue) as {
-      draft?: Partial<SpecialistApplicationDraft>;
-      screen?: unknown;
-    };
-    const initialDraft = createInitialDraft();
-    const storedMethods = parsed.draft?.methods ?? initialDraft.methods;
-    const storedTrainings = (parsed.draft?.trainings?.length
-      ? parsed.draft.trainings
-      : initialDraft.trainings
-    ).map((training, index) => {
-      const normalizedTraining = normalizeTrainingDraft(training);
-
-      return {
-        ...normalizedTraining,
-        approach: normalizedTraining.approach || storedMethods[index] || "",
-      };
-    });
-    const draft = parsed.draft
-      ? {
-          ...initialDraft,
-          ...parsed.draft,
-          agreements: {
-            ...initialDraft.agreements,
-            ...parsed.draft.agreements,
-          },
-          contacts: {
-            ...initialDraft.contacts,
-            ...parsed.draft.contacts,
-          },
-          mainEducation: (parsed.draft.mainEducation?.length
-            ? parsed.draft.mainEducation
-            : initialDraft.mainEducation
-          ).map((education) => normalizeEducationDraft(education)),
-          methods: storedTrainings
-            .map((training) => training.approach)
-            .filter(Boolean),
-          photoCropRect: normalizePhotoCropRect(parsed.draft.photoCropRect),
-          selectedPublicContact:
-            parsed.draft.selectedPublicContact ?? initialDraft.selectedPublicContact,
-          specializations: parsed.draft.specializations ?? initialDraft.specializations,
-          trainings: storedTrainings,
-        }
-      : initialDraft;
-
-    return {
-      draft,
-      screen: normalizeStoredScreen(parsed.screen),
-    };
+    return normalizeSpecialistApplicationState(JSON.parse(storedValue));
   } catch {
     window.localStorage.removeItem(STORAGE_KEY);
     return null;
@@ -420,31 +708,13 @@ export function readSpecialistApplicationState() {
 }
 
 export function clearSpecialistApplicationState() {
+  void clearLargeSpecialistApplicationState();
+
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {
     // The form can continue with a clean in-memory state if storage is unavailable.
   }
-}
-
-function normalizePhotoCropRect(value: Partial<PhotoCropRect> | null | undefined) {
-  const size = value?.size;
-  const x = value?.x;
-  const y = value?.y;
-
-  if (
-    !Number.isFinite(size)
-    || !Number.isFinite(x)
-    || !Number.isFinite(y)
-  ) {
-    return null;
-  }
-
-  return {
-    size: size as number,
-    x: x as number,
-    y: y as number,
-  };
 }
 
 function normalizeEducationDraft(value: Partial<EducationDraft> | undefined): EducationDraft {
@@ -459,15 +729,68 @@ function normalizeEducationDraft(value: Partial<EducationDraft> | undefined): Ed
   };
 }
 
+function normalizeAdditionalEducationChoice(value: unknown): AdditionalEducationChoice | "" {
+  return ADDITIONAL_EDUCATION_TYPE_OPTIONS.some((option) => option.value === value)
+    ? value as AdditionalEducationChoice
+    : "";
+}
+
+function normalizeAdditionalEducationType(value: unknown): AdditionalEducationType | "" {
+  return ADDITIONAL_EDUCATION_TYPE_OPTIONS.some((option) => (
+    option.value !== "none" && option.value === value
+  ))
+    ? value as AdditionalEducationType
+    : "";
+}
+
+function normalizeTrainingStatus(value: unknown): SpecialistEducationItem["status"] | "" {
+  return value === "completed" || value === "in_progress" ? value : "";
+}
+
+function normalizePersonalTherapyStatus(value: unknown): PersonalTherapyStatus {
+  if (value === "yes") {
+    return "current";
+  }
+
+  if (value === "no") {
+    return "none";
+  }
+
+  return value === "current"
+    || value === "previous"
+    || value === "none"
+    || value === "prefer_not"
+    ? value
+    : "";
+}
+
+function normalizeAdditionalEducationDraft(
+  value: Partial<AdditionalEducationDraft> | undefined,
+): AdditionalEducationDraft {
+  return {
+    academicHours: value?.academicHours ?? "",
+    completionYear: value?.completionYear ?? "",
+    documents: value?.documents ?? [],
+    id: value?.id ?? createId("additional-education"),
+    institution: value?.institution ?? "",
+    program: value?.program ?? "",
+    type: normalizeAdditionalEducationType(value?.type),
+  };
+}
+
 function normalizeTrainingDraft(value: Partial<TrainingDraft> | undefined): TrainingDraft {
+  const normalizedStatus = normalizeTrainingStatus(value?.status)
+    || (value?.endYear ? "completed" : "");
+
   return {
     academicHours: value?.academicHours ?? "",
     approach: value?.approach ?? "",
     documents: value?.documents ?? [],
-    endYear: value?.endYear ?? "",
+    endYear: normalizedStatus === "in_progress" ? "" : value?.endYear ?? "",
     id: value?.id ?? createId("training"),
     institution: value?.institution ?? "",
     startYear: value?.startYear ?? "",
+    status: normalizedStatus,
   };
 }
 
@@ -516,7 +839,7 @@ function getCategoryLabel(categoryId: FlowCategoryId) {
 
 function getCurrentCategory(screen: FlowScreen) {
   const currentStep = APPLICATION_STEPS.find((step) => step.id === screen);
-  return currentStep?.category ?? "specialization";
+  return currentStep?.category ?? "education";
 }
 
 function isSupervisionPositive(status: SpecialistApplicationDraft["supervisionStatus"]) {
@@ -527,6 +850,13 @@ function isApplicationStepVisible(
   screen: ApplicationStepId,
   draft: SpecialistApplicationDraft,
 ) {
+  if (screen === "additional-education-details") {
+    return Boolean(
+      draft.additionalEducationType
+      && draft.additionalEducationType !== "none",
+    );
+  }
+
   if (screen === "supervision-frequency") {
     return isSupervisionPositive(draft.supervisionStatus);
   }
@@ -558,189 +888,10 @@ function getPreviousVisibleStep(
   return null;
 }
 
-function readFileAsDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        resolve(reader.result);
-        return;
-      }
-
-      reject(new Error("Не удалось прочитать файл."));
-    };
-    reader.onerror = () => reject(new Error("Не удалось прочитать файл."));
-    reader.readAsDataURL(file);
-  });
-}
-
 function wait(ms: number) {
   return new Promise((resolve) => {
     window.setTimeout(resolve, ms);
   });
-}
-
-function wrapCanvasText(context: CanvasRenderingContext2D, text: string, maxWidth: number) {
-  const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let currentLine = "";
-
-  for (const word of words) {
-    const nextLine = currentLine ? `${currentLine} ${word}` : word;
-
-    if (context.measureText(nextLine).width > maxWidth && currentLine) {
-      lines.push(currentLine);
-      currentLine = word;
-    } else {
-      currentLine = nextLine;
-    }
-  }
-
-  if (currentLine) {
-    lines.push(currentLine);
-  }
-
-  return lines;
-}
-
-function createPdfDocumentPreviewUrl(fileName: string) {
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d");
-  const previewSize = 640;
-
-  if (!context) {
-    return undefined;
-  }
-
-  canvas.width = previewSize;
-  canvas.height = previewSize;
-
-  context.fillStyle = "#F5F7FA";
-  context.fillRect(0, 0, previewSize, previewSize);
-
-  const pageX = 132;
-  const pageY = 72;
-  const pageWidth = 376;
-  const pageHeight = 496;
-  const radius = 26;
-
-  context.fillStyle = "#FFFFFF";
-  context.beginPath();
-  context.roundRect(pageX, pageY, pageWidth, pageHeight, radius);
-  context.fill();
-
-  context.strokeStyle = "#E1E5EB";
-  context.lineWidth = 3;
-  context.stroke();
-
-  context.fillStyle = "#F04438";
-  context.beginPath();
-  context.roundRect(pageX + 40, pageY + 42, 118, 56, 16);
-  context.fill();
-
-  context.fillStyle = "#FFFFFF";
-  context.font = "700 34px Helvetica Neue, Arial, sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText("PDF", pageX + 99, pageY + 70);
-
-  context.strokeStyle = "#D7DDE5";
-  context.lineWidth = 8;
-  context.lineCap = "round";
-
-  for (let index = 0; index < 7; index += 1) {
-    const y = pageY + 150 + index * 42;
-    const lineWidth = index % 3 === 2 ? 196 : 288;
-
-    context.beginPath();
-    context.moveTo(pageX + 44, y);
-    context.lineTo(pageX + 44 + lineWidth, y);
-    context.stroke();
-  }
-
-  context.fillStyle = "#6B7280";
-  context.font = "500 26px Helvetica Neue, Arial, sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "top";
-
-  const nameLines = wrapCanvasText(context, fileName, pageWidth - 80).slice(0, 2);
-  nameLines.forEach((line, index) => {
-    context.fillText(line, pageX + pageWidth / 2, pageY + pageHeight - 96 + index * 32);
-  });
-
-  return canvas.toDataURL("image/png");
-}
-
-async function createDocumentPreviewUrl(file: File, url: string) {
-  if (file.type === "application/pdf") {
-    return createPdfDocumentPreviewUrl(file.name);
-  }
-
-  if (!file.type.startsWith("image/")) {
-    return undefined;
-  }
-
-  try {
-    const image = new Image();
-
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error("Не удалось подготовить превью."));
-      image.src = url;
-    });
-
-    const canvas = document.createElement("canvas");
-    const previewSize = 640;
-    const cropSize = Math.min(image.naturalWidth, image.naturalHeight);
-    const sourceX = Math.max(0, Math.round((image.naturalWidth - cropSize) / 2));
-    const sourceY = 0;
-    const context = canvas.getContext("2d");
-
-    if (!context || !cropSize) {
-      return undefined;
-    }
-
-    canvas.width = previewSize;
-    canvas.height = previewSize;
-    context.drawImage(
-      image,
-      sourceX,
-      sourceY,
-      cropSize,
-      cropSize,
-      0,
-      0,
-      previewSize,
-      previewSize,
-    );
-
-    return canvas.toDataURL("image/png");
-  } catch {
-    return undefined;
-  }
-}
-
-async function readDocumentFiles(files: File[] | FileList | null) {
-  const selectedFiles = Array.isArray(files) ? files : Array.from(files ?? []);
-  const documents: SpecialistAttachedDocument[] = [];
-
-  for (const file of selectedFiles) {
-    const url = await readFileAsDataUrl(file);
-    const previewUrl = await createDocumentPreviewUrl(file, url);
-
-    documents.push({
-      id: createId("document"),
-      mimeType: file.type || "application/octet-stream",
-      name: file.name,
-      previewUrl,
-      size: file.size,
-      status: "pending_review",
-      url,
-    });
-  }
-
-  return documents;
 }
 
 function normalizeTelegramUrl(value: string) {
@@ -799,7 +950,7 @@ function buildEducationPayload(draft: SpecialistApplicationDraft): SpecialistEdu
       institution: education.institution.trim(),
       kind: "education",
       program: education.program.trim(),
-      qualification: education.qualification.trim() || education.program.trim(),
+      qualification: education.qualification.trim() || undefined,
       year: [education.startYear.trim(), education.completionYear.trim()]
         .filter(Boolean)
         .join("–"),
@@ -811,19 +962,47 @@ function buildEducationPayload(draft: SpecialistApplicationDraft): SpecialistEdu
       || training.approach.trim()
       || training.startYear.trim()
       || training.endYear.trim()
+      || training.status
       || training.academicHours.trim()
       || training.documents.length > 0
     ))
     .map<SpecialistEducationItem>((training) => ({
-      academicHours: training.academicHours.trim(),
+      academicHours: training.status === "in_progress" ? "" : training.academicHours.trim(),
       approach: training.approach.trim(),
-      documents: training.documents,
+      documents: training.status === "in_progress" ? [] : training.documents,
       id: training.id,
       institution: training.institution.trim(),
       kind: "training",
-      year: [training.startYear.trim(), training.endYear.trim()]
+      status: training.status === "in_progress" ? "in_progress" : "completed",
+      year: [
+        training.startYear.trim(),
+        training.status === "in_progress" ? "" : training.endYear.trim(),
+      ]
         .filter(Boolean)
         .join("–"),
+    }));
+
+  const additionalEducationItems = draft.additionalEducationType === "none"
+    ? []
+    : draft.additionalEducation
+    .filter((education) => (
+      education.program.trim()
+      || education.institution.trim()
+      || education.completionYear.trim()
+      || education.academicHours.trim()
+      || education.documents.length > 0
+    ))
+    .map<SpecialistEducationItem>((education) => ({
+      academicHours: education.academicHours.trim(),
+      documents: education.documents,
+      id: education.id,
+      institution: education.institution.trim(),
+      kind: "additional_education",
+      program: education.program.trim(),
+      type: ADDITIONAL_EDUCATION_TYPE_OPTIONS
+        .find((option) => option.value === (education.type || draft.additionalEducationType))
+        ?.label,
+      year: education.completionYear.trim(),
     }));
 
   const supervision = draft.supervisionDocuments.length > 0
@@ -839,7 +1018,7 @@ function buildEducationPayload(draft: SpecialistApplicationDraft): SpecialistEdu
       }]
     : [];
 
-  return [...educationItems, ...trainingItems, ...supervision];
+  return [...educationItems, ...additionalEducationItems, ...trainingItems, ...supervision];
 }
 
 function isEducationDraftComplete(education: EducationDraft | undefined) {
@@ -856,6 +1035,22 @@ function isEducationDraftComplete(education: EducationDraft | undefined) {
   );
 }
 
+function isAdditionalEducationDraftComplete(
+  education: AdditionalEducationDraft | undefined,
+) {
+  if (!education) {
+    return false;
+  }
+
+  return Boolean(
+    education.program.trim()
+    && education.institution.trim()
+    && education.completionYear.trim()
+    && education.academicHours.trim()
+    && education.documents.length > 0,
+  );
+}
+
 function isTrainingDraftComplete(training: TrainingDraft | undefined) {
   if (!training) {
     return false;
@@ -865,14 +1060,22 @@ function isTrainingDraftComplete(training: TrainingDraft | undefined) {
     training.institution.trim()
     && training.approach.trim()
     && training.startYear.trim()
-    && training.endYear.trim()
-    && training.academicHours.trim()
-    && training.documents.length > 0,
+    && (training.status === "in_progress" || training.endYear.trim())
+    && (
+      training.status === "in_progress"
+      || (training.academicHours.trim() && training.documents.length > 0)
+    ),
   );
 }
 
 function getPreferredContactKey(value: ContactKey): PreferredContactKey {
   return value === "telegram" || value === "whatsapp" ? value : "email";
+}
+
+function getSelectedContactKeys(draft: SpecialistApplicationDraft) {
+  return CONTACT_PREFERENCE_OPTIONS
+    .map((option) => option.key)
+    .filter((key) => draft.contacts[key].isPublic);
 }
 
 function getContactValue(draft: SpecialistApplicationDraft, key: ContactKey) {
@@ -893,11 +1096,30 @@ function isStepComplete(screen: ApplicationStepId, draft: SpecialistApplicationD
   }
 
   switch (screen) {
-    case "specialization":
-      return draft.specializations.length > 0;
+    case "questionnaire":
+      return Boolean(
+        draft.contactVerified
+        && draft.email.trim()
+        && EMAIL_PATTERN.test(draft.email.trim())
+        && draft.firstName.trim()
+        && draft.lastName.trim()
+        && draft.specialistGender
+        && draft.specialistBirthDate.trim(),
+      );
     case "education-school":
       return draft.mainEducation.length > 0
         && draft.mainEducation.every((education) => isEducationDraftComplete(education));
+    case "additional-education-type":
+      return Boolean(draft.additionalEducationType);
+    case "additional-education-details":
+      if (draft.additionalEducationType === "none") {
+        return true;
+      }
+
+      return draft.additionalEducation.length > 0
+        && draft.additionalEducation.every((education) => (
+          isAdditionalEducationDraftComplete(education)
+        ));
     case "methods-choice":
       return draft.trainings.length > 0
         && draft.trainings.every((training) => isTrainingDraftComplete(training));
@@ -910,6 +1132,8 @@ function isStepComplete(screen: ApplicationStepId, draft: SpecialistApplicationD
       );
     case "practice-price":
       return Boolean(draft.price.trim() && draft.duration.trim());
+    case "practice-audiences":
+      return draft.audiences.length > 0;
     case "supervision-status":
       return Boolean(draft.supervisionStatus);
     case "supervision-frequency":
@@ -919,7 +1143,8 @@ function isStepComplete(screen: ApplicationStepId, draft: SpecialistApplicationD
     case "profile-photo":
       return Boolean(draft.photoUrl);
     case "profile-contact":
-      return Boolean(getContactValue(draft, getPreferredContactKey(draft.selectedPublicContact)));
+      return getSelectedContactKeys(draft).length > 0
+        && getSelectedContactKeys(draft).every((key) => Boolean(getContactValue(draft, key)));
   }
 }
 
@@ -929,14 +1154,20 @@ function getStepValidationError(screen: ApplicationStepId, draft: SpecialistAppl
   }
 
   if (screen === "profile-contact") {
-    const selectedContact = getPreferredContactKey(draft.selectedPublicContact);
-    const contactValue = getContactValue(draft, selectedContact);
+    const selectedContacts = getSelectedContactKeys(draft);
 
-    if (!contactValue) {
+    if (selectedContacts.length === 0) {
       return REQUIRED_STEP_ERROR;
     }
 
-    if (selectedContact === "email" && !EMAIL_PATTERN.test(contactValue)) {
+    if (selectedContacts.some((key) => !getContactValue(draft, key))) {
+      return REQUIRED_STEP_ERROR;
+    }
+
+    if (
+      selectedContacts.includes("email")
+      && !EMAIL_PATTERN.test(getContactValue(draft, "email"))
+    ) {
       return CONTACT_EMAIL_FORMAT_ERROR;
     }
 
@@ -969,6 +1200,50 @@ function getReachableStepIndex(draft: SpecialistApplicationDraft) {
   }
 
   return reachableIndex;
+}
+
+export function getSpecialistApplicationResumeScreen(
+  draft: SpecialistApplicationDraft,
+  storedScreen: FlowScreen | null,
+) {
+  if (!draft.contactVerified) {
+    return "contact";
+  }
+
+  if (draft.applicationStatus === "pending_review") {
+    return "success";
+  }
+
+  const firstIncompleteStepIndex = APPLICATION_STEPS.findIndex((step) => (
+    isApplicationStepVisible(step.id, draft) && !isStepComplete(step.id, draft)
+  ));
+  const firstIncompleteStep = firstIncompleteStepIndex >= 0
+    ? APPLICATION_STEPS[firstIncompleteStepIndex]
+    : undefined;
+  const storedStepIndex = storedScreen ? getApplicationStepIndex(storedScreen) : -1;
+  const storedStep = storedStepIndex >= 0 ? APPLICATION_STEPS[storedStepIndex] : undefined;
+
+  if (
+    storedStep
+    && isApplicationStepVisible(storedStep.id, draft)
+    && (firstIncompleteStepIndex < 0 || storedStepIndex <= firstIncompleteStepIndex)
+  ) {
+    return storedStep.id;
+  }
+
+  if (firstIncompleteStep) {
+    return firstIncompleteStep.id;
+  }
+
+  for (let index = APPLICATION_STEPS.length - 1; index >= 0; index -= 1) {
+    const step = APPLICATION_STEPS[index];
+
+    if (step && isApplicationStepVisible(step.id, draft)) {
+      return step.id;
+    }
+  }
+
+  return "questionnaire";
 }
 
 function FlowTextInput({
@@ -1078,7 +1353,7 @@ function RadioCards<TValue extends string>({
                 "grid size-5 flex-none place-items-center rounded-full border-2 transition-[background-color,border-color,box-shadow] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--field-focus-border)]",
                 isSelected
                   ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]"
-                  : "border-[var(--color-field-border)] bg-transparent group-hover:border-[var(--accent-primary)] group-hover:shadow-[0_0_0_var(--field-focus-ring-width)_var(--color-accent-soft)]",
+                  : "border-[var(--color-field-border)] bg-transparent group-hover:border-[var(--accent-primary)] group-hover:shadow-[0_0_0_var(--field-focus-ring-width)_var(--accent-primary-soft)]",
               )}
             >
               {isSelected ? <span className="size-2 rounded-full bg-white" /> : null}
@@ -1097,7 +1372,7 @@ function CheckCards({
   value,
 }: {
   onChange: (value: string[]) => void;
-  options: string[];
+  options: readonly string[];
   value: string[];
 }) {
   return (
@@ -1134,7 +1409,7 @@ function CheckCards({
                 "grid size-5 flex-none place-items-center rounded-[6px] border-2 transition-[background-color,border-color,box-shadow] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--field-focus-border)]",
                 isSelected
                   ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white"
-                  : "border-[var(--color-field-border)] bg-transparent group-hover:border-[var(--accent-primary)] group-hover:shadow-[0_0_0_var(--field-focus-ring-width)_var(--color-accent-soft)]",
+                  : "border-[var(--color-field-border)] bg-transparent group-hover:border-[var(--accent-primary)] group-hover:shadow-[0_0_0_var(--field-focus-ring-width)_var(--accent-primary-soft)]",
               )}
             >
               {isSelected ? <CheckIndicatorIcon /> : null}
@@ -1144,39 +1419,6 @@ function CheckCards({
         );
       })}
     </div>
-  );
-}
-
-function FlowPlusIcon() {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 20 20"
-      className="size-5 shrink-0"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M10 2L10 18"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M2 10H18"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M10 1.25C10.4142 1.25 10.75 1.58579 10.75 2V9.25H18C18.4142 9.25 18.75 9.58579 18.75 10C18.75 10.4142 18.4142 10.75 18 10.75H10.75V18C10.75 18.4142 10.4142 18.75 10 18.75C9.58579 18.75 9.25 18.4142 9.25 18V10.75H2C1.58579 10.75 1.25 10.4142 1.25 10C1.25 9.58579 1.58579 9.25 2 9.25H9.25V2C9.25 1.58579 9.58579 1.25 10 1.25Z"
-        fill="currentColor"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }
 
@@ -1198,582 +1440,78 @@ function FlowPlusCircleIcon() {
   );
 }
 
-function CompactUploadField({
-  accept,
-  documents,
-  emptyTitle = "Добавить файл",
-  helperText = "PDF, JPG или PNG",
-  id,
-  multiple = true,
-  onChange,
-}: {
-  accept?: Record<string, string[]>;
-  documents: SpecialistAttachedDocument[];
-  emptyTitle?: string;
-  helperText?: string;
-  id: string;
-  multiple?: boolean;
-  onChange: (documents: SpecialistAttachedDocument[]) => void;
-}) {
-  const [uploadError, setUploadError] = useState("");
-  const maxDocuments = multiple ? 5 : 1;
-  const remainingDocumentSlots = Math.max(maxDocuments - documents.length, 0);
-  const canUploadMore = remainingDocumentSlots > 0;
-
-  const { getInputProps, getRootProps, isDragActive, open } = useDropzone({
-    accept: accept ?? {
-      "application/pdf": [".pdf"],
-      "image/jpeg": [".jpg", ".jpeg"],
-      "image/png": [".png"],
-    },
-    disabled: !canUploadMore,
-    maxFiles: Math.max(1, remainingDocumentSlots),
-    multiple,
-    noClick: true,
-    onDropAccepted: async (acceptedFiles) => {
-      setUploadError("");
-
-      try {
-        const nextDocuments = await readDocumentFiles(
-          acceptedFiles.slice(0, remainingDocumentSlots),
-        );
-
-        onChange(
-          multiple
-            ? [...documents, ...nextDocuments].slice(0, maxDocuments)
-            : nextDocuments.slice(0, 1),
-        );
-      } catch (error) {
-        setUploadError(error instanceof Error ? error.message : "Не удалось загрузить файл.");
-      }
-    },
-    onDropRejected: (fileRejections) => {
-      setUploadError(
-        documents.length >= maxDocuments || fileRejections.length > remainingDocumentSlots
-          ? `Можно загрузить до ${maxDocuments} файлов.`
-          : "Загрузите файл подходящего формата.",
-      );
-    },
-  });
-
-  return (
-    <div className="grid gap-2">
-      <div
-        {...getRootProps()}
-        className="flex flex-wrap items-start gap-3"
-      >
-        <input {...getInputProps({ id })} />
-
-        {documents.map((document) => (
-          <SpecialistDocumentPreview
-            key={document.id}
-            document={document}
-            onRemove={() => onChange(documents.filter((item) => item.id !== document.id))}
-          />
-        ))}
-
-        {canUploadMore ? (
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label={isDragActive ? "Отпустите файл" : emptyTitle}
-            className={cn(
-              "grid size-[112px] cursor-pointer place-items-center rounded-[18px] border border-dashed text-[var(--accent-primary)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--field-focus-border)]",
-              isDragActive
-                ? "border-[var(--field-focus-border)] bg-[var(--color-accent-soft)]"
-                : "border-[var(--color-field-border)] bg-[var(--field-background)] hover:border-[var(--color-field-border-hover)] hover:bg-[var(--color-field-hover)]",
-            )}
-            onClick={(event) => {
-              event.stopPropagation();
-              open();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                event.stopPropagation();
-                open();
-              }
-            }}
-          >
-            <FlowPlusIcon />
-            <span className="sr-only">
-              {helperText}
-            </span>
-          </div>
-        ) : null}
-      </div>
-
-      <FieldError>{uploadError}</FieldError>
-    </div>
-  );
-}
-
-function getPhotoImageBounds(aspectRatio: number) {
-  return aspectRatio >= 1
-    ? {
-        height: 100 / aspectRatio,
-        width: 100,
-        x: 0,
-        y: (100 - (100 / aspectRatio)) / 2,
-      }
-    : {
-        height: 100,
-        width: aspectRatio * 100,
-        x: (100 - (aspectRatio * 100)) / 2,
-        y: 0,
-      };
-}
-
-function getInitialPhotoCropRect(aspectRatio: number) {
-  const imageBounds = getPhotoImageBounds(aspectRatio);
-  const size = Math.min(imageBounds.width, imageBounds.height) * 0.78;
-
-  return {
-    size,
-    x: imageBounds.x + (imageBounds.width - size) / 2,
-    y: imageBounds.y + (imageBounds.height - size) / 2,
-  };
-}
-
-function clampPhotoCropRect(nextRect: PhotoCropRect, imageBounds: ReturnType<typeof getPhotoImageBounds>) {
-  const minSize = Math.min(24, imageBounds.width, imageBounds.height);
-  const maxSize = Math.min(imageBounds.width, imageBounds.height);
-  const size = Math.max(minSize, Math.min(maxSize, nextRect.size));
-  const x = Math.max(
-    imageBounds.x,
-    Math.min(imageBounds.x + imageBounds.width - size, nextRect.x),
-  );
-  const y = Math.max(
-    imageBounds.y,
-    Math.min(imageBounds.y + imageBounds.height - size, nextRect.y),
-  );
-
-  return { size, x, y };
-}
-
-function loadPhotoImage(sourceImage: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Не удалось обработать фото."));
-    image.src = sourceImage;
-  });
-}
-
-async function buildCroppedPhotoDataUrl(sourceImage: string | null, cropRect: PhotoCropRect | null) {
-  if (!sourceImage) {
-    return null;
-  }
-
-  const image = await loadPhotoImage(sourceImage);
-  const aspectRatio = image.naturalWidth / image.naturalHeight;
-  const imageBounds = getPhotoImageBounds(aspectRatio);
-  const resolvedCropRect = clampPhotoCropRect(
-    cropRect ?? getInitialPhotoCropRect(aspectRatio),
-    imageBounds,
-  );
-  const sourceX = Math.max(
-    0,
-    Math.round(((resolvedCropRect.x - imageBounds.x) / imageBounds.width) * image.naturalWidth),
-  );
-  const sourceY = Math.max(
-    0,
-    Math.round(((resolvedCropRect.y - imageBounds.y) / imageBounds.height) * image.naturalHeight),
-  );
-  const sourceWidth = Math.min(
-    image.naturalWidth - sourceX,
-    Math.round((resolvedCropRect.size / imageBounds.width) * image.naturalWidth),
-  );
-  const sourceHeight = Math.min(
-    image.naturalHeight - sourceY,
-    Math.round((resolvedCropRect.size / imageBounds.height) * image.naturalHeight),
-  );
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d");
-
-  canvas.width = PHOTO_AVATAR_OUTPUT_SIZE;
-  canvas.height = PHOTO_AVATAR_OUTPUT_SIZE;
-
-  if (!context) {
-    throw new Error("Не удалось подготовить фото.");
-  }
-
-  context.drawImage(
-    image,
-    sourceX,
-    sourceY,
-    sourceWidth,
-    sourceHeight,
-    0,
-    0,
-    PHOTO_AVATAR_OUTPUT_SIZE,
-    PHOTO_AVATAR_OUTPUT_SIZE,
-  );
-
-  return canvas.toDataURL("image/jpeg", 0.86);
-}
-
-function PhotoUploadField({
-  cropRect,
-  onChange,
-  onCropChange,
-  value,
-}: {
-  cropRect: PhotoCropRect | null;
-  onChange: (value: string | null) => void;
-  onCropChange: (value: PhotoCropRect | null) => void;
-  value: string | null;
-}) {
-  const [uploadError, setUploadError] = useState("");
-  const [imageAspectRatio, setImageAspectRatio] = useState(1);
-  const resolvedCropRect = cropRect ?? DEFAULT_PHOTO_CROP_RECT;
-  const dragStartRef = useRef<{
-    action: "move" | "resize";
-    handle?: CropHandle;
-    pointerX: number;
-    pointerY: number;
-    rect: PhotoCropRect;
-  } | null>(null);
-  type CropHandle = "e" | "n" | "ne" | "nw" | "s" | "se" | "sw" | "w";
-  const imageBounds = getPhotoImageBounds(imageAspectRatio);
-  const imageStyle = {
-    height: `${imageBounds.height}%`,
-    left: `${imageBounds.x}%`,
-    top: `${imageBounds.y}%`,
-    width: `${imageBounds.width}%`,
-  };
-  const previewImageStyle = {
-    height: `${(imageBounds.height / resolvedCropRect.size) * 100}%`,
-    left: `${((imageBounds.x - resolvedCropRect.x) / resolvedCropRect.size) * 100}%`,
-    top: `${((imageBounds.y - resolvedCropRect.y) / resolvedCropRect.size) * 100}%`,
-    width: `${(imageBounds.width / resolvedCropRect.size) * 100}%`,
-  };
-
-  function updateCropRect(nextRect: PhotoCropRect) {
-    onCropChange(clampPhotoCropRect(nextRect, imageBounds));
-  }
-
-  function handleCropPointerDown(event: PointerEvent<HTMLElement>, handle?: CropHandle) {
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    dragStartRef.current = {
-      action: handle ? "resize" : "move",
-      handle,
-      pointerX: event.clientX,
-      pointerY: event.clientY,
-      rect: resolvedCropRect,
-    };
-  }
-
-  function handleCropPointerMove(event: PointerEvent<HTMLDivElement>) {
-    const dragStart = dragStartRef.current;
-
-    if (!dragStart) {
-      return;
-    }
-
-    event.preventDefault();
-    const rect = event.currentTarget.getBoundingClientRect();
-    const deltaX = ((event.clientX - dragStart.pointerX) / rect.width) * 100;
-    const deltaY = ((event.clientY - dragStart.pointerY) / rect.height) * 100;
-
-    if (dragStart.action === "move") {
-      updateCropRect({
-        ...dragStart.rect,
-        x: dragStart.rect.x + deltaX,
-        y: dragStart.rect.y + deltaY,
-      });
-      return;
-    }
-
-    const handle = dragStart.handle ?? "se";
-    const sizeCandidates: number[] = [];
-
-    if (handle.includes("e")) sizeCandidates.push(dragStart.rect.size + deltaX);
-    if (handle.includes("s")) sizeCandidates.push(dragStart.rect.size + deltaY);
-    if (handle.includes("w")) sizeCandidates.push(dragStart.rect.size - deltaX);
-    if (handle.includes("n")) sizeCandidates.push(dragStart.rect.size - deltaY);
-
-    const nextSize = sizeCandidates.reduce((selectedSize, candidateSize) => (
-      Math.abs(candidateSize - dragStart.rect.size) > Math.abs(selectedSize - dragStart.rect.size)
-        ? candidateSize
-        : selectedSize
-    ), dragStart.rect.size);
-    let nextX = dragStart.rect.x;
-    let nextY = dragStart.rect.y;
-
-    if (handle.includes("w")) {
-      nextX = dragStart.rect.x + dragStart.rect.size - nextSize;
-    } else if (!handle.includes("e")) {
-      nextX = dragStart.rect.x + (dragStart.rect.size - nextSize) / 2;
-    }
-
-    if (handle.includes("n")) {
-      nextY = dragStart.rect.y + dragStart.rect.size - nextSize;
-    } else if (!handle.includes("s")) {
-      nextY = dragStart.rect.y + (dragStart.rect.size - nextSize) / 2;
-    }
-
-    updateCropRect({
-      size: nextSize,
-      x: nextX,
-      y: nextY,
-    });
-  }
-
-  function handleCropPointerUp(event: PointerEvent<HTMLDivElement>) {
-    dragStartRef.current = null;
-    const target = event.target instanceof HTMLElement ? event.target : null;
-
-    if (target?.hasPointerCapture(event.pointerId)) {
-      target.releasePointerCapture(event.pointerId);
-    } else if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-  }
-
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    setUploadError("");
-    const file = event.target.files?.[0];
-
-    if (!file) {
-      return;
-    }
-
-    try {
-      onCropChange(null);
-      onChange(await readFileAsDataUrl(file));
-      event.target.value = "";
-    } catch (error) {
-      setUploadError(error instanceof Error ? error.message : "Не удалось загрузить фото.");
-    }
-  }
-
-  return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          id="specialist-profile-photo"
-          type="file"
-          accept={PHOTO_ACCEPT}
-          className="sr-only"
-          onChange={handleFileChange}
-        />
-        <label
-          htmlFor="specialist-profile-photo"
-          className={buttonClassName({
-            className: "w-fit cursor-pointer",
-            size: "md",
-            variant: "secondary",
-          })}
-        >
-          {value ? "Заменить фото" : "Загрузить фото"}
-        </label>
-        {value ? (
-          <Button
-            type="button"
-            variant="quaternary-accent"
-            size="sm"
-            onPress={() => {
-              onCropChange(null);
-              onChange(null);
-            }}
-          >
-            Удалить
-          </Button>
-        ) : null}
-      </div>
-
-      {value ? (
-        <div className="grid gap-8 min-[640px]:grid-cols-[minmax(0,320px)_180px]">
-          <div className="grid gap-3">
-            <p className={fieldControlLabelClassName}>Редактирование</p>
-            <div
-              className="relative aspect-square w-full max-w-[320px] touch-none select-none overflow-hidden rounded-[16px] bg-black"
-              onPointerDown={(event) => handleCropPointerDown(event)}
-              onPointerMove={handleCropPointerMove}
-              onPointerUp={handleCropPointerUp}
-              onPointerCancel={handleCropPointerUp}
-            >
-              <img
-                src={value}
-                alt=""
-                draggable={false}
-                className="pointer-events-none absolute max-w-none select-none"
-                onLoad={(event) => {
-                  const image = event.currentTarget;
-                  const nextAspectRatio = image.naturalWidth / image.naturalHeight;
-
-                  if (Number.isFinite(nextAspectRatio) && nextAspectRatio > 0) {
-                    const nextImageBounds = getPhotoImageBounds(nextAspectRatio);
-
-                    setImageAspectRatio(nextAspectRatio);
-                    onCropChange(
-                      cropRect
-                        ? clampPhotoCropRect(cropRect, nextImageBounds)
-                        : getInitialPhotoCropRect(nextAspectRatio),
-                    );
-                  }
-                }}
-                style={imageStyle}
-              />
-              <div
-                className="pointer-events-none absolute bg-black/45"
-                style={{
-                  height: `${resolvedCropRect.y}%`,
-                  left: 0,
-                  top: 0,
-                  width: "100%",
-                }}
-              />
-              <div
-                className="pointer-events-none absolute bg-black/45"
-                style={{
-                  height: `${100 - resolvedCropRect.y - resolvedCropRect.size}%`,
-                  left: 0,
-                  top: `${resolvedCropRect.y + resolvedCropRect.size}%`,
-                  width: "100%",
-                }}
-              />
-              <div
-                className="pointer-events-none absolute bg-black/45"
-                style={{
-                  height: `${resolvedCropRect.size}%`,
-                  left: 0,
-                  top: `${resolvedCropRect.y}%`,
-                  width: `${resolvedCropRect.x}%`,
-                }}
-              />
-              <div
-                className="pointer-events-none absolute bg-black/45"
-                style={{
-                  height: `${resolvedCropRect.size}%`,
-                  left: `${resolvedCropRect.x + resolvedCropRect.size}%`,
-                  top: `${resolvedCropRect.y}%`,
-                  width: `${100 - resolvedCropRect.x - resolvedCropRect.size}%`,
-                }}
-              />
-              <div
-                className="absolute cursor-move border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.18)]"
-                style={{
-                  height: `${resolvedCropRect.size}%`,
-                  left: `${resolvedCropRect.x}%`,
-                  top: `${resolvedCropRect.y}%`,
-                  width: `${resolvedCropRect.size}%`,
-                }}
-                onPointerDown={(event) => handleCropPointerDown(event)}
-              >
-                {([
-                  ["nw", "left-0 top-0 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize"],
-                  ["n", "left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 cursor-ns-resize"],
-                  ["ne", "right-0 top-0 translate-x-1/2 -translate-y-1/2 cursor-nesw-resize"],
-                  ["e", "right-0 top-1/2 translate-x-1/2 -translate-y-1/2 cursor-ew-resize"],
-                  ["se", "bottom-0 right-0 translate-x-1/2 translate-y-1/2 cursor-nwse-resize"],
-                  ["s", "bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 cursor-ns-resize"],
-                  ["sw", "bottom-0 left-0 -translate-x-1/2 translate-y-1/2 cursor-nesw-resize"],
-                  ["w", "left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize"],
-                ] as Array<[CropHandle, string]>).map(([handle, className]) => (
-                  <span
-                    key={handle}
-                    aria-hidden="true"
-                    className={`absolute size-3 bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.18)] ${className}`}
-                    onPointerDown={(event) => {
-                      event.stopPropagation();
-                      handleCropPointerDown(event, handle);
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="grid w-full content-start gap-3">
-            <p className={`${fieldControlLabelClassName} text-center`}>Превью</p>
-            <div className="relative size-[180px] overflow-hidden rounded-full bg-[var(--fill-primary)]">
-              <ZoomableImage
-                src={value}
-                alt=""
-                draggable={false}
-                className="absolute max-w-none select-none"
-                style={previewImageStyle}
-              />
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      <FieldError>{uploadError}</FieldError>
-    </div>
-  );
-}
-
-function ContactPreferenceTabs({
+function ContactPreferenceCards({
   draft,
   onEmailChange,
-  onSelect,
   onTelegramChange,
+  onToggle,
   onWhatsappChange,
 }: {
   draft: SpecialistApplicationDraft;
   onEmailChange: (value: string) => void;
-  onSelect: (value: PreferredContactKey) => void;
   onTelegramChange: (value: string) => void;
+  onToggle: (value: PreferredContactKey, isSelected: boolean) => void;
   onWhatsappChange: (value: string) => void;
 }) {
-  const selectedKey = getPreferredContactKey(draft.selectedPublicContact);
-  const whatsappValue = draft.contacts.whatsapp.value;
-
   return (
-    <Tabs
-      className="w-full gap-4"
-      selectedKey={selectedKey}
-      onSelectionChange={(key) => onSelect(String(key) as PreferredContactKey)}
-    >
-      <Tabs.ListContainer className="w-[360px] max-w-full">
-        <Tabs.List aria-label="Предпочтительный способ связи">
-          <Tabs.Tab key="email" id="email">
-            Email
-            <Tabs.Indicator />
-          </Tabs.Tab>
-          <Tabs.Tab key="telegram" id="telegram">
-            <Tabs.Separator />
-            Telegram
-            <Tabs.Indicator />
-          </Tabs.Tab>
-          <Tabs.Tab key="whatsapp" id="whatsapp">
-            <Tabs.Separator />
-            WhatsApp
-            <Tabs.Indicator />
-          </Tabs.Tab>
-        </Tabs.List>
-      </Tabs.ListContainer>
+    <div className="grid gap-4">
+      {CONTACT_PREFERENCE_OPTIONS.map((option) => {
+        const isSelected = draft.contacts[option.key].isPublic;
+        const value = getContactValue(draft, option.key);
+        const onValueChange = option.key === "email"
+          ? onEmailChange
+          : option.key === "telegram"
+            ? onTelegramChange
+            : onWhatsappChange;
 
-      <Tabs.Panel key="email" id="email" className="!px-0 !pb-0 pt-2">
-        <FlowTextInput
-          label="Email"
-          placeholder="Введите Email"
-          type="email"
-          value={draft.contacts.email.value}
-          onChange={(event) => onEmailChange(event.target.value)}
-        />
-      </Tabs.Panel>
-      <Tabs.Panel key="telegram" id="telegram" className="!px-0 !pb-0 pt-2">
-        <FlowTextInput
-          label="Telegram"
-          placeholder="username"
-          value={draft.contacts.telegram.value}
-          onChange={(event) => onTelegramChange(event.target.value)}
-        />
-      </Tabs.Panel>
-      <Tabs.Panel key="whatsapp" id="whatsapp" className="!px-0 !pb-0 pt-2">
-        <FlowTextInput
-          label="WhatsApp"
-          placeholder="+7 999 123-45-67"
-          value={whatsappValue}
-          onChange={(event) => onWhatsappChange(event.target.value)}
-        />
-      </Tabs.Panel>
-    </Tabs>
+        return (
+          <div
+            key={option.key}
+            className="grid gap-3"
+          >
+            <label
+              className={cn(
+                "group flex cursor-pointer items-center gap-4 py-2 pl-0.5 type-body transition-colors",
+                isSelected
+                  ? "text-[var(--accent-primary)]"
+                  : "text-[var(--label-primary)]",
+              )}
+            >
+              <input
+                checked={isSelected}
+                className="peer sr-only"
+                type="checkbox"
+                onChange={(event) => onToggle(option.key, event.target.checked)}
+              />
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "grid size-5 flex-none place-items-center rounded-[6px] border-2 transition-[background-color,border-color,box-shadow] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--field-focus-border)]",
+                  isSelected
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white"
+                    : "border-[var(--color-field-border)] bg-transparent group-hover:border-[var(--accent-primary)] group-hover:shadow-[0_0_0_var(--field-focus-ring-width)_var(--accent-primary-soft)]",
+                )}
+              >
+                {isSelected ? <CheckIndicatorIcon /> : null}
+              </span>
+              <span className="min-w-0 flex-1">{option.label}</span>
+            </label>
+
+            {isSelected ? (
+              <div className="pl-9">
+                <FlowBareInput
+                  aria-label={option.label}
+                  placeholder={option.placeholder}
+                  type={option.type}
+                  value={value}
+                  onChange={(event) => onValueChange(event.target.value)}
+                />
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -1792,8 +1530,9 @@ function FlowSidebar({
         {FLOW_CATEGORIES.map((category) => {
           const range = getCategoryStepRange(category.id);
           const isCurrent = activeIndex >= range.first && activeIndex <= range.last;
-          const isCompleted = !isCurrent && furthestIndex > range.last;
+          const isCompleted = furthestIndex > range.last;
           const isReachable = range.first <= furthestIndex;
+          const isInProgress = !isCurrent && !isCompleted && isReachable;
           const canNavigate = isReachable && !isCurrent;
 
           return (
@@ -1805,10 +1544,13 @@ function FlowSidebar({
                 className={cn(
                   "type-body-medium flex min-h-[52px] w-full items-center gap-3 rounded-[14px] px-4 text-left transition-colors",
                   isCurrent
-                    ? "bg-[var(--color-accent-soft)] text-[var(--accent-primary)]"
+                    ? "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]"
                     : "",
                   isCompleted && !isCurrent
                     ? "text-[var(--label-primary)] hover:bg-[var(--fill-quaternary)]"
+                    : "",
+                  isInProgress
+                    ? "hover:bg-[var(--fill-quaternary)]"
                     : "",
                   !isCurrent && !isCompleted
                     ? "text-[var(--label-tertiary)]"
@@ -1826,13 +1568,8 @@ function FlowSidebar({
                 <span className="grid size-5 flex-none place-items-center text-[14px]">
                   {isCompleted ? (
                     <CheckIndicatorIcon />
-                  ) : isCurrent ? (
-                    <span
-                      className={cn(
-                        "size-1.5 rounded-full",
-                        isCurrent ? "bg-[var(--accent-primary)]" : "bg-[var(--label-tertiary)]",
-                      )}
-                    />
+                  ) : isCurrent || isInProgress ? (
+                    <span className="size-1.5 rounded-full bg-current" />
                   ) : (
                     <span aria-hidden="true" className="size-1.5" />
                   )}
@@ -1920,6 +1657,7 @@ function StepFrame({
   nextIcon,
   nextLabel = "Продолжить",
   onBack,
+  onNext,
   title,
 }: {
   children: ReactNode;
@@ -1932,6 +1670,7 @@ function StepFrame({
   nextIcon?: ReactNode;
   nextLabel?: string;
   onBack: () => void;
+  onNext: () => void;
   title: string;
 }) {
   return (
@@ -1975,12 +1714,13 @@ function StepFrame({
           Назад
         </Button>
         <Button
-          type="submit"
+          type="button"
           variant="primary"
           size="md"
           className="min-w-[176px] !pl-2 !pr-0"
           disabled={isContinueDisabled || isSubmitting}
           isLoading={isSubmitting}
+          onPress={onNext}
         >
           {nextLabel}
           {nextIcon ?? <ArrowRightIcon />}
@@ -2078,19 +1818,22 @@ export function SpecialistApplicationFlow() {
   const [contactCode, setContactCode] = useState("");
   const [contactCodeError, setContactCodeError] = useState("");
   const [debugContactCode, setDebugContactCode] = useState("");
+  const [questionnaireBirthDateInput, setQuestionnaireBirthDateInput] = useState("");
   const [isContactSubmitting, setIsContactSubmitting] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [isMobileNavigationOpen, setIsMobileNavigationOpen] = useState(false);
   const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const draftRef = useRef(draft);
   const hasAutoSentContactCodeRef = useRef(false);
   const pendingScrollTargetRef = useRef<string | null>(null);
+  const screenRef = useRef(screen);
   const stepContentRef = useRef<HTMLDivElement | null>(null);
 
   const activeStepIndex = Math.max(0, getApplicationStepIndex(screen));
   const activeCategory = getCurrentCategory(screen);
-  const activeStep = APPLICATION_STEPS[activeStepIndex]?.id ?? "specialization";
+  const activeStep = APPLICATION_STEPS[activeStepIndex]?.id ?? "questionnaire";
   const sidebarFurthestStepIndex = Math.min(
     furthestStepIndex,
     getReachableStepIndex(draft),
@@ -2099,36 +1842,79 @@ export function SpecialistApplicationFlow() {
     && screen !== "success"
     && isStepComplete(activeStep, draft);
 
-  useEffect(() => {
-    const storedApplicationState = readSpecialistApplicationState();
+  function setDraftState(
+    updater:
+      | SpecialistApplicationDraft
+      | ((currentDraft: SpecialistApplicationDraft) => SpecialistApplicationDraft),
+    persistScreen: FlowScreen | null = screenRef.current,
+  ) {
+    setDraft((currentDraft) => {
+      const nextDraft = typeof updater === "function" ? updater(currentDraft) : updater;
 
-    if (storedApplicationState) {
-      setDraft(storedApplicationState.draft);
+      draftRef.current = nextDraft;
 
-      if (storedApplicationState.draft.applicationStatus === "pending_review") {
-        router.replace("/for-psychologists");
-        setFurthestStepIndex(APPLICATION_STEPS.length - 1);
-      } else {
-        const storedScreen = storedApplicationState.screen;
-        const nextScreen = storedApplicationState.draft.contactVerified
-          ? (
-              storedScreen && storedScreen !== "contact"
-                ? storedScreen
-                : "specialization"
-            )
-          : "contact";
-
-        setScreen(nextScreen);
-        setFurthestStepIndex(Math.max(0, getApplicationStepIndex(nextScreen)));
+      if (isReady && persistScreen && persistScreen !== "success") {
+        persistSpecialistApplicationDraft(nextDraft, persistScreen);
       }
+
+      return nextDraft;
+    });
+  }
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function initializeDraft() {
+      const localApplicationState = readSpecialistApplicationState();
+      const largeApplicationState = await readLargeSpecialistApplicationState();
+      const storedApplicationState =
+        largeApplicationState
+        && largeApplicationState.savedAt >= (localApplicationState?.savedAt ?? 0)
+          ? largeApplicationState
+          : localApplicationState;
+
+      if (!isMounted) {
+        return;
+      }
+
+      if (storedApplicationState) {
+        draftRef.current = storedApplicationState.draft;
+        setDraft(storedApplicationState.draft);
+        setQuestionnaireBirthDateInput(formatBirthDateDisplayValue(
+          storedApplicationState.draft.specialistBirthDate,
+        ));
+
+        if (storedApplicationState.draft.applicationStatus === "pending_review") {
+          router.replace("/for-psychologists");
+          setFurthestStepIndex(APPLICATION_STEPS.length - 1);
+        } else {
+          const nextScreen = getSpecialistApplicationResumeScreen(
+            storedApplicationState.draft,
+            storedApplicationState.screen,
+          );
+          const nextStepIndex = getApplicationStepIndex(nextScreen);
+
+          screenRef.current = nextScreen;
+          setScreen(nextScreen);
+          setFurthestStepIndex(Math.max(
+            0,
+            nextStepIndex,
+            getReachableStepIndex(storedApplicationState.draft),
+          ));
+        }
+
+        setIsReady(true);
+        return;
+      }
+
+      router.replace("/for-psychologists");
     }
 
-    if (!storedApplicationState) {
-      setScreen("specialization");
-      setFurthestStepIndex(0);
-    }
+    void initializeDraft();
 
-    setIsReady(true);
+    return () => {
+      isMounted = false;
+    };
   }, [router]);
 
   useEffect(() => {
@@ -2145,8 +1931,9 @@ export function SpecialistApplicationFlow() {
     commitScreen(
       getNextVisibleStep(currentIndex, draft)?.id
       ?? getPreviousVisibleStep(currentIndex, draft)?.id
-      ?? "specialization",
+      ?? "questionnaire",
     );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeStep, draft, isReady, screen]);
 
   useEffect(() => {
@@ -2206,7 +1993,8 @@ export function SpecialistApplicationFlow() {
       return;
     }
 
-    commitScreen("specialization");
+    commitScreen("questionnaire");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft.contactVerified, isReady, screen]);
 
   useEffect(() => {
@@ -2237,13 +2025,13 @@ export function SpecialistApplicationFlow() {
       });
       pendingScrollTargetRef.current = null;
     });
-  }, [draft.mainEducation.length, draft.trainings.length]);
+  }, [draft.additionalEducation.length, draft.mainEducation.length, draft.trainings.length]);
 
   function updateDraft<K extends keyof SpecialistApplicationDraft>(
     key: K,
     value: SpecialistApplicationDraft[K],
   ) {
-    setDraft((currentDraft) => ({
+    setDraftState((currentDraft) => ({
       ...currentDraft,
       [key]: value,
     }));
@@ -2251,10 +2039,18 @@ export function SpecialistApplicationFlow() {
     setFormError("");
   }
 
+  function updateQuestionnaireBirthDate(value: string) {
+    const nextValue = formatBirthDateInputValue(value);
+    const parsedBirthDate = parseBirthDateInputValue(nextValue);
+
+    setQuestionnaireBirthDateInput(nextValue);
+    updateDraft("specialistBirthDate", parsedBirthDate.value ?? "");
+  }
+
   function updatePhoto(value: string | null) {
-    setDraft((currentDraft) => ({
+    setDraftState((currentDraft) => ({
       ...currentDraft,
-      photoCropRect: value ? currentDraft.photoCropRect : null,
+      photoCropRect: null,
       photoUrl: value,
     }));
     setStepError("");
@@ -2262,16 +2058,21 @@ export function SpecialistApplicationFlow() {
   }
 
   function updatePhotoCropRect(value: PhotoCropRect | null) {
-    setDraft((currentDraft) => ({
+    setDraftState((currentDraft) => ({
       ...currentDraft,
       photoCropRect: value,
     }));
   }
 
   function commitScreen(nextScreen: FlowScreen) {
+    screenRef.current = nextScreen;
     setScreen(nextScreen);
     setStepError("");
     setFormError("");
+
+    if (isReady && nextScreen !== "success") {
+      persistSpecialistApplicationDraft(draftRef.current, nextScreen);
+    }
 
     const nextIndex = getApplicationStepIndex(nextScreen);
 
@@ -2281,7 +2082,7 @@ export function SpecialistApplicationFlow() {
   }
 
   function updateEducationItem(index: number, patch: Partial<EducationDraft>) {
-    updateDraft("mainEducation", draft.mainEducation.map((item, itemIndex) => (
+    updateDraft("mainEducation", draftRef.current.mainEducation.map((item, itemIndex) => (
       itemIndex === index ? { ...item, ...patch } : item
     )));
   }
@@ -2290,11 +2091,13 @@ export function SpecialistApplicationFlow() {
     const nextEducationItem = createEducationDraft();
 
     pendingScrollTargetRef.current = nextEducationItem.id;
-    updateDraft("mainEducation", [...draft.mainEducation, nextEducationItem]);
+    updateDraft("mainEducation", [...draftRef.current.mainEducation, nextEducationItem]);
   }
 
   function removeEducationItem(index: number) {
-    const nextEducationItems = draft.mainEducation.filter((_, itemIndex) => itemIndex !== index);
+    const nextEducationItems = draftRef.current.mainEducation.filter((_, itemIndex) => (
+      itemIndex !== index
+    ));
 
     updateDraft(
       "mainEducation",
@@ -2302,8 +2105,37 @@ export function SpecialistApplicationFlow() {
     );
   }
 
+  function updateAdditionalEducationItem(
+    index: number,
+    patch: Partial<AdditionalEducationDraft>,
+  ) {
+    updateDraft("additionalEducation", draftRef.current.additionalEducation.map((item, itemIndex) => (
+      itemIndex === index ? { ...item, ...patch } : item
+    )));
+  }
+
+  function addAdditionalEducationItem() {
+    const nextEducationItem = createAdditionalEducationDraft();
+
+    pendingScrollTargetRef.current = nextEducationItem.id;
+    updateDraft("additionalEducation", [...draftRef.current.additionalEducation, nextEducationItem]);
+  }
+
+  function removeAdditionalEducationItem(index: number) {
+    const nextEducationItems = draftRef.current.additionalEducation.filter((_, itemIndex) => (
+      itemIndex !== index
+    ));
+
+    updateDraft(
+      "additionalEducation",
+      nextEducationItems.length > 0
+        ? nextEducationItems
+        : [createAdditionalEducationDraft()],
+    );
+  }
+
   function setTrainings(nextTrainings: TrainingDraft[]) {
-    setDraft((currentDraft) => ({
+    setDraftState((currentDraft) => ({
       ...currentDraft,
       methods: nextTrainings
         .map((training) => training.approach)
@@ -2315,60 +2147,70 @@ export function SpecialistApplicationFlow() {
   }
 
   function updateTrainingItem(index: number, patch: Partial<TrainingDraft>) {
-    setTrainings(draft.trainings.map((item, itemIndex) => (
+    const currentDraft = draftRef.current;
+
+    setTrainings(currentDraft.trainings.map((item, itemIndex) => (
       itemIndex === index ? { ...item, ...patch } : item
     )));
   }
 
   function addTrainingItem() {
     const nextTrainingItem = createTrainingDraft();
+    const currentDraft = draftRef.current;
 
     pendingScrollTargetRef.current = nextTrainingItem.id;
-    setTrainings([...draft.trainings, nextTrainingItem]);
+    setTrainings([...currentDraft.trainings, nextTrainingItem]);
   }
 
   function removeTrainingItem(index: number) {
-    const nextTrainings = draft.trainings.filter((_, itemIndex) => itemIndex !== index);
+    const nextTrainings = draftRef.current.trainings.filter((_, itemIndex) => itemIndex !== index);
 
     setTrainings(nextTrainings.length > 0 ? nextTrainings : [createTrainingDraft()]);
   }
 
   function updateMessengerContact(key: "telegram" | "whatsapp", value: string) {
-    updateDraft("contacts", {
-      ...draft.contacts,
-      [key]: {
-        ...draft.contacts[key],
-        isPublic: true,
-        value,
+    setDraftState((currentDraft) => ({
+      ...currentDraft,
+      contacts: {
+        ...currentDraft.contacts,
+        [key]: {
+          ...currentDraft.contacts[key],
+          isPublic: true,
+          value,
+        },
       },
-    });
+    }));
+    setStepError("");
+    setFormError("");
   }
 
   function updateEmailContact(value: string) {
-    updateDraft("contacts", {
-      ...draft.contacts,
-      email: {
-        ...draft.contacts.email,
-        isPublic: true,
-        value,
+    setDraftState((currentDraft) => ({
+      ...currentDraft,
+      contacts: {
+        ...currentDraft.contacts,
+        email: {
+          ...currentDraft.contacts.email,
+          isPublic: true,
+          value,
+        },
       },
-    });
+    }));
+    setStepError("");
+    setFormError("");
   }
 
-  function updatePreferredContact(value: PreferredContactKey) {
-    const nextContacts = { ...draft.contacts };
-
-    if (value === "whatsapp" && !nextContacts.whatsapp.value.trim()) {
-      nextContacts.whatsapp = {
-        ...nextContacts.whatsapp,
-        isPublic: true,
-      };
-    }
-
-    setDraft((currentDraft) => ({
+  function updateContactPreference(key: PreferredContactKey, isPublic: boolean) {
+    setDraftState((currentDraft) => ({
       ...currentDraft,
-      contacts: nextContacts,
-      selectedPublicContact: value,
+      contacts: {
+        ...currentDraft.contacts,
+        [key]: {
+          ...currentDraft.contacts[key],
+          isPublic,
+        },
+      },
+      selectedPublicContact: isPublic ? key : currentDraft.selectedPublicContact,
     }));
     setStepError("");
     setFormError("");
@@ -2403,7 +2245,7 @@ export function SpecialistApplicationFlow() {
       const response = await fetch("/api/specialist-applications/contact-code", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: draft.email.trim() }),
+        body: JSON.stringify({ email: draftRef.current.email.trim() }),
       });
       const payload = (await response.json()) as AdminManagedUserErrorResponse & {
         debugOtpCode?: string;
@@ -2436,7 +2278,7 @@ export function SpecialistApplicationFlow() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code,
-          email: draft.email.trim(),
+          email: draftRef.current.email.trim(),
         }),
       });
       const payload = (await response.json()) as AdminManagedUserErrorResponse;
@@ -2448,14 +2290,13 @@ export function SpecialistApplicationFlow() {
       }
 
       const nextDraft = {
-        ...draft,
+        ...draftRef.current,
         contactVerified: true,
       };
 
       await wait(CONTACT_VERIFICATION_SUCCESS_DELAY_MS);
-      setDraft(nextDraft);
-      persistSpecialistApplicationDraft(nextDraft, "specialization");
-      commitScreen("specialization");
+      setDraftState(nextDraft, "questionnaire");
+      commitScreen("questionnaire");
       setContactCode("");
     } catch {
       setContactCodeError("Не удалось проверить код. Попробуйте еще раз.");
@@ -2465,31 +2306,26 @@ export function SpecialistApplicationFlow() {
     }
   }
 
-  function returnToEntryScreen() {
-    persistSpecialistApplicationDraft(draft, screen);
-    router.push("/for-psychologists");
-  }
-
   function handleBack() {
     const currentIndex = getApplicationStepIndex(screen);
 
     if (currentIndex <= 0) {
-      returnToEntryScreen();
       return;
     }
 
-    commitScreen(getPreviousVisibleStep(currentIndex, draft)?.id ?? "specialization");
+    commitScreen(getPreviousVisibleStep(currentIndex, draftRef.current)?.id ?? "questionnaire");
   }
 
   function handleCategorySelect(categoryId: FlowCategoryId) {
     const range = getCategoryStepRange(categoryId);
 
     if (range.first <= sidebarFurthestStepIndex) {
-      commitScreen(APPLICATION_STEPS[range.first]?.id ?? "specialization");
+      commitScreen(APPLICATION_STEPS[range.first]?.id ?? "questionnaire");
     }
   }
 
   function handleNext() {
+    const currentDraft = draftRef.current;
     const currentIndex = getApplicationStepIndex(screen);
 
     if (currentIndex < 0) {
@@ -2498,7 +2334,7 @@ export function SpecialistApplicationFlow() {
 
     const currentStep = APPLICATION_STEPS[currentIndex];
     const stepValidationError = currentStep
-      ? getStepValidationError(currentStep.id, draft)
+      ? getStepValidationError(currentStep.id, currentDraft)
       : REQUIRED_STEP_ERROR;
 
     if (stepValidationError) {
@@ -2506,7 +2342,7 @@ export function SpecialistApplicationFlow() {
       return;
     }
 
-    const nextStep = getNextVisibleStep(currentIndex, draft);
+    const nextStep = getNextVisibleStep(currentIndex, currentDraft);
 
     if (nextStep) {
       commitScreen(nextStep.id);
@@ -2517,24 +2353,30 @@ export function SpecialistApplicationFlow() {
   }
 
   async function handleSubmit() {
+    const currentDraft = draftRef.current;
     const firstInvalidStep = APPLICATION_STEPS.find((step) => (
-      Boolean(getStepValidationError(step.id, draft))
+      Boolean(getStepValidationError(step.id, currentDraft))
     ));
 
     if (firstInvalidStep) {
       commitScreen(firstInvalidStep.id);
-      setStepError(getStepValidationError(firstInvalidStep.id, draft));
+      setStepError(getStepValidationError(firstInvalidStep.id, currentDraft));
       return;
     }
 
     setFormError("");
     setIsSubmitting(true);
-    const selectedContact = getPreferredContactKey(draft.selectedPublicContact);
+    const selectedContacts = getSelectedContactKeys(currentDraft);
+    const selectedPublicContact = selectedContacts[0]
+      ?? getPreferredContactKey(currentDraft.selectedPublicContact);
 
     let avatarUrl: string | null = null;
 
     try {
-      avatarUrl = await buildCroppedPhotoDataUrl(draft.photoUrl, draft.photoCropRect);
+      avatarUrl = await buildCroppedPhotoDataUrl({
+        cropRect: currentDraft.photoCropRect,
+        sourceImage: currentDraft.photoUrl,
+      });
     } catch {
       setFormError("Не удалось подготовить фото. Попробуйте загрузить его еще раз.");
       setIsSubmitting(false);
@@ -2542,9 +2384,9 @@ export function SpecialistApplicationFlow() {
     }
 
     const submittedDraft = {
-      ...draft,
+      ...currentDraft,
       applicationStatus: "pending_review" as const,
-      selectedPublicContact: selectedContact,
+      selectedPublicContact,
     };
 
     try {
@@ -2552,17 +2394,18 @@ export function SpecialistApplicationFlow() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          audiences: currentDraft.audiences,
           avatarCardUrl: null,
-          avatarSourceUrl: draft.photoUrl,
+          avatarSourceUrl: currentDraft.photoUrl,
           avatarUrl,
-          education: buildEducationPayload(draft),
-          email: draft.email.trim(),
-          firstName: draft.firstName.trim(),
-          lastName: draft.lastName.trim(),
-          patronymic: draft.patronymic.trim(),
-          profileDescription: buildProfileDescription(draft),
+          education: buildEducationPayload(currentDraft),
+          email: currentDraft.email.trim(),
+          firstName: currentDraft.firstName.trim(),
+          lastName: currentDraft.lastName.trim(),
+          patronymic: currentDraft.patronymic.trim(),
+          profileDescription: buildProfileDescription(currentDraft),
           role: "specialist",
-          specialties: draft.trainings
+          specialties: currentDraft.trainings
             .map((training) => training.approach.trim())
             .filter(Boolean),
           specialistApplication: {
@@ -2571,17 +2414,17 @@ export function SpecialistApplicationFlow() {
             version: 2,
             draft: submittedDraft,
           },
-          specialistBirthDate: draft.specialistBirthDate,
-          specialistGender: draft.specialistGender,
+          specialistBirthDate: currentDraft.specialistBirthDate,
+          specialistGender: currentDraft.specialistGender,
           specialistPhoneCountry: null,
           specialistPhoneNumber: null,
-          specialistTelegramUrl: selectedContact === "telegram"
-            ? normalizeTelegramUrl(draft.contacts.telegram.value)
+          specialistTelegramUrl: selectedContacts.includes("telegram")
+            ? normalizeTelegramUrl(currentDraft.contacts.telegram.value)
             : null,
-          specialistWhatsappUrl: selectedContact === "whatsapp"
-            ? normalizeWhatsappUrl(getContactValue(draft, "whatsapp"))
+          specialistWhatsappUrl: selectedContacts.includes("whatsapp")
+            ? normalizeWhatsappUrl(getContactValue(currentDraft, "whatsapp"))
             : null,
-          workTopics: draft.workTopics,
+          workTopics: currentDraft.workTopics,
         }),
       });
 
@@ -2598,6 +2441,7 @@ export function SpecialistApplicationFlow() {
       return;
     }
 
+    draftRef.current = submittedDraft;
     setDraft(submittedDraft);
     persistSpecialistApplicationDraft(submittedDraft, "success");
     router.replace("/for-psychologists");
@@ -2605,28 +2449,100 @@ export function SpecialistApplicationFlow() {
 
   function handleStepSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    handleNext();
   }
 
   function renderStepContent() {
     switch (activeStep) {
-      case "specialization":
+      case "questionnaire":
         return {
-          title: "Какую специальность хотите подтвердить?",
-          description: "Выберите один или несколько вариантов. Детали можно будет уточнить позже.",
+          title: "Анкета",
           content: (
-            <CheckCards
-              options={SPECIALIZATION_OPTIONS}
-              value={draft.specializations}
-              onChange={(value) => updateDraft("specializations", value)}
-            />
+            <div className="grid gap-6">
+              <FlowTextInput
+                autoComplete="family-name"
+                label="Фамилия"
+                name="lastName"
+                placeholder="Иванов"
+                value={draft.lastName}
+                onChange={(event) => updateDraft("lastName", event.target.value)}
+              />
+
+              <div className="grid items-start gap-x-6 gap-y-6 min-[560px]:grid-cols-2">
+                <FlowTextInput
+                  autoComplete="given-name"
+                  label="Имя"
+                  name="firstName"
+                  placeholder="Иван"
+                  value={draft.firstName}
+                  onChange={(event) => updateDraft("firstName", event.target.value)}
+                />
+
+                <FlowTextInput
+                  autoComplete="additional-name"
+                  label="Отчество, если есть"
+                  name="patronymic"
+                  placeholder="Иванович"
+                  value={draft.patronymic}
+                  onChange={(event) => updateDraft("patronymic", event.target.value)}
+                />
+              </div>
+
+              <div className="grid items-start gap-x-6 gap-y-6 min-[560px]:grid-cols-2">
+                <SelectField
+                  label="Ваш пол"
+                  options={SPECIALIST_GENDER_OPTIONS}
+                  placeholder="Выберите пол"
+                  value={draft.specialistGender}
+                  onChange={(value) => updateDraft("specialistGender", value as SpecialistGender)}
+                />
+
+                <FlowTextInput
+                  autoComplete="bday"
+                  autoCorrect="off"
+                  inputMode="decimal"
+                  label="Дата рождения"
+                  maxLength={10}
+                  placeholder="24.01.1977"
+                  spellCheck={false}
+                  value={questionnaireBirthDateInput}
+                  onBlur={() => {
+                    const parsedBirthDate = parseBirthDateInputValue(questionnaireBirthDateInput);
+
+                    if (parsedBirthDate.error && questionnaireBirthDateInput) {
+                      setStepError(parsedBirthDate.error);
+                    }
+                  }}
+                  onKeyDown={(event) => replaceBirthDateSegmentOnKeyDown(
+                    event,
+                    updateQuestionnaireBirthDate,
+                  )}
+                  onMouseDown={selectBirthDateSegmentOnMouseDown}
+                  onChange={(event) => updateQuestionnaireBirthDate(event.target.value)}
+                />
+              </div>
+
+              <div className="grid items-start gap-x-6 gap-y-6 min-[560px]:grid-cols-2">
+                <FlowTextInput
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  autoCorrect="off"
+                  disabled
+                  inputMode="email"
+                  label="Адрес электронной почты"
+                  name="email"
+                  placeholder="Введите Email"
+                  spellCheck={false}
+                  type="email"
+                  value={draft.email}
+                  onChange={() => undefined}
+                />
+              </div>
+            </div>
           ),
         };
       case "education-school":
         return {
           title: "Какое у вас высшее образование?",
-          description: "Подойдет диплом о любом высшем образовании, не обязательно психологическом.",
           content: (
             <div className="grid gap-6">
               {draft.mainEducation.map((education, index) => (
@@ -2723,6 +2639,117 @@ export function SpecialistApplicationFlow() {
             </div>
           ),
         };
+      case "additional-education-type":
+        return {
+          title: "Какое дополнительное образование у вас есть?",
+          content: (
+            <RadioCards
+              name="additional-education-type"
+              options={ADDITIONAL_EDUCATION_TYPE_OPTIONS}
+              value={draft.additionalEducationType}
+              onChange={(value) => updateDraft("additionalEducationType", value)}
+            />
+          ),
+        };
+      case "additional-education-details":
+        return {
+          title: "Расскажите о дополнительном образовании",
+          content: (
+            <div className="grid gap-6">
+              {draft.additionalEducation.map((education, index) => (
+                <div
+                  key={education.id}
+                  data-flow-item-id={education.id}
+                  className={cn(
+                    "grid gap-6",
+                    index > 0
+                      ? "border-t border-[var(--separator-primary)] pt-6"
+                      : "",
+                  )}
+                >
+                  {draft.additionalEducation.length > 1 ? (
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="type-body font-semibold text-[var(--label-primary)]">
+                        Дополнительное образование {index + 1}
+                      </p>
+                      {index > 0 ? (
+                        <Button
+                          type="button"
+                          variant="quaternary-accent"
+                          size="sm"
+                          onPress={() => removeAdditionalEducationItem(index)}
+                        >
+                          Удалить
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <FlowTextInput
+                    label="Название программы"
+                    placeholder="Клиническая психология"
+                    value={education.program}
+                    onChange={(event) => updateAdditionalEducationItem(index, {
+                      program: event.target.value,
+                    })}
+                  />
+                  <FlowTextInput
+                    label="Учебное заведение"
+                    placeholder="Укажите название учебного заведения"
+                    value={education.institution}
+                    onChange={(event) => updateAdditionalEducationItem(index, {
+                      institution: event.target.value,
+                    })}
+                  />
+                  <div className="grid gap-6 min-[560px]:grid-cols-2">
+                    <FlowTextInput
+                      inputMode="numeric"
+                      label="Год окончания"
+                      maxLength={4}
+                      placeholder="2022"
+                      value={education.completionYear}
+                      onChange={(event) => updateAdditionalEducationItem(index, {
+                        completionYear: event.target.value.replace(/\D/g, ""),
+                      })}
+                    />
+                    <FlowTextInput
+                      inputMode="numeric"
+                      label="Часы"
+                      placeholder="1100"
+                      suffix="ч"
+                      value={education.academicHours}
+                      onChange={(event) => updateAdditionalEducationItem(index, {
+                        academicHours: event.target.value.replace(/\D/g, ""),
+                      })}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <span className={fieldControlLabelClassName}>
+                      Документ
+                    </span>
+                    <CompactUploadField
+                      documents={education.documents}
+                      emptyTitle="Добавить документ"
+                      id={`additional-education-document-upload-${education.id}`}
+                      onChange={(documents) => updateAdditionalEducationItem(index, { documents })}
+                    />
+                  </div>
+                </div>
+              ))}
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                className="w-full justify-center [&_svg]:!size-5"
+                onPress={addAdditionalEducationItem}
+              >
+                <FlowPlusCircleIcon />
+                Добавить дополнительное образование
+              </Button>
+            </div>
+          ),
+        };
       case "methods-choice":
         return {
           title: "Какой психотерапевтический метод вы изучили?",
@@ -2760,7 +2787,7 @@ export function SpecialistApplicationFlow() {
                       ) : null}
 
                       <FlowTextInput
-                        label="Институт или программа"
+                        label="Учебное заведение"
                         placeholder="Институт гештальта"
                         value={training.institution}
                         onChange={(event) => updateTrainingItem(index, {
@@ -2774,69 +2801,102 @@ export function SpecialistApplicationFlow() {
                         options={METHOD_SELECT_OPTIONS}
                         onChange={(value) => updateTrainingItem(index, { approach: value })}
                       />
-                      <div className="grid gap-6 min-[560px]:grid-cols-2">
-                        <FlowTextInput
-                          inputMode="numeric"
-                          label="Год начала"
-                          maxLength={4}
-                          placeholder="2020"
-                          value={training.startYear}
-                          onChange={(event) => updateTrainingItem(index, {
-                            startYear: event.target.value.replace(/\D/g, ""),
-                          })}
-                        />
-                        <FlowTextInput
-                          inputMode="numeric"
-                          label="Год окончания"
-                          maxLength={4}
-                          placeholder="2022"
-                          value={training.endYear}
-                          onChange={(event) => updateTrainingItem(index, {
-                            endYear: event.target.value.replace(/\D/g, ""),
-                          })}
-                        />
+                      <div className="grid gap-3">
+                        <div className="grid gap-6 min-[560px]:grid-cols-2">
+                          <FlowTextInput
+                            inputMode="numeric"
+                            label="Год начала"
+                            maxLength={4}
+                            placeholder="2020"
+                            value={training.startYear}
+                            onChange={(event) => updateTrainingItem(index, {
+                              startYear: event.target.value.replace(/\D/g, ""),
+                            })}
+                          />
+                          <FlowTextInput
+                            disabled={training.status === "in_progress"}
+                            inputMode="numeric"
+                            label="Год окончания"
+                            maxLength={4}
+                            placeholder={training.status === "in_progress" ? "По настоящий момент" : "2022"}
+                            value={training.endYear}
+                            onChange={(event) => updateTrainingItem(index, {
+                              endYear: event.target.value.replace(/\D/g, ""),
+                              status: "completed",
+                            })}
+                          />
+                        </div>
+                        <label className="group flex w-fit cursor-pointer items-center gap-3 py-1 pl-0.5 type-body text-[var(--label-primary)] transition-colors">
+                          <input
+                            checked={training.status === "in_progress"}
+                            className="peer sr-only"
+                            type="checkbox"
+                            onChange={(event) => updateTrainingItem(index, {
+                              academicHours: event.target.checked ? "" : training.academicHours,
+                              documents: event.target.checked ? [] : training.documents,
+                              endYear: event.target.checked ? "" : training.endYear,
+                              status: event.target.checked ? "in_progress" : "completed",
+                            })}
+                          />
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "grid size-5 flex-none place-items-center rounded-[6px] border-2 transition-[background-color,border-color,box-shadow] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--field-focus-border)]",
+                              training.status === "in_progress"
+                                ? "border-[var(--accent-primary)] bg-[var(--accent-primary)] text-white"
+                                : "border-[var(--color-field-border)] bg-transparent group-hover:border-[var(--accent-primary)] group-hover:shadow-[0_0_0_var(--field-focus-ring-width)_var(--accent-primary-soft)]",
+                            )}
+                          >
+                            {training.status === "in_progress" ? <CheckIndicatorIcon /> : null}
+                          </span>
+                          <span>Обучаюсь в данный момент</span>
+                        </label>
                       </div>
                     </div>
 
-                    <div className="grid gap-6">
-                      <div className="grid gap-1">
-                        <p className="type-h4 font-semibold text-[var(--label-primary)]">
-                          Сколько часов курса вы прошли?
-                        </p>
-                        <p className="type-body text-[var(--label-primary)]">
-                          Укажите объем обучения к настоящему времени (в академических часах)
-                        </p>
-                      </div>
-                      <div className="grid gap-6 min-[560px]:grid-cols-2">
-                        <FlowBareInput
-                          aria-label="Количество часов курса"
-                          inputMode="numeric"
-                          placeholder="500"
-                          suffix="ч"
-                          value={training.academicHours}
-                          onChange={(event) => updateTrainingItem(index, {
-                            academicHours: event.target.value.replace(/\D/g, ""),
-                          })}
-                        />
-                      </div>
-                    </div>
+                    {training.status !== "in_progress" ? (
+                      <>
+                        <div className="grid gap-6">
+                          <div className="grid gap-1">
+                            <p className="type-h4 font-semibold text-[var(--label-primary)]">
+                              Сколько часов курса вы прошли?
+                            </p>
+                            <p className="type-body text-[var(--label-primary)]">
+                              Укажите объем обучения к настоящему времени (в академических часах)
+                            </p>
+                          </div>
+                          <div className="grid gap-6 min-[560px]:grid-cols-2">
+                            <FlowBareInput
+                              aria-label="Количество часов курса"
+                              inputMode="numeric"
+                              placeholder="500"
+                              suffix="ч"
+                              value={training.academicHours}
+                              onChange={(event) => updateTrainingItem(index, {
+                                academicHours: event.target.value.replace(/\D/g, ""),
+                              })}
+                            />
+                          </div>
+                        </div>
 
-                    <div className="grid gap-6">
-                      <div className="grid gap-1">
-                        <p className="type-h4 font-semibold text-[var(--label-primary)]">
-                          Фото документа
-                        </p>
-                        <p className="type-body text-[var(--label-primary)]">
-                          Сертификат, диплом или удостоверение
-                        </p>
-                      </div>
-                      <CompactUploadField
-                        documents={training.documents}
-                        emptyTitle="Добавить документ"
-                        id={`training-document-upload-${training.id}`}
-                        onChange={(documents) => updateTrainingItem(index, { documents })}
-                      />
-                    </div>
+                        <div className="grid gap-6">
+                          <div className="grid gap-1">
+                            <p className="type-h4 font-semibold text-[var(--label-primary)]">
+                              Фото документа
+                            </p>
+                            <p className="type-body text-[var(--label-primary)]">
+                              Сертификат, диплом или удостоверение
+                            </p>
+                          </div>
+                          <CompactUploadField
+                            documents={training.documents}
+                            emptyTitle="Добавить документ"
+                            id={`training-document-upload-${training.id}`}
+                            onChange={(documents) => updateTrainingItem(index, { documents })}
+                          />
+                        </div>
+                      </>
+                    ) : null}
                   </div>
                 </div>
               ))}
@@ -2920,9 +2980,21 @@ export function SpecialistApplicationFlow() {
             </div>
           ),
         };
+      case "practice-audiences":
+        return {
+          title: "С кем вы работаете?",
+          content: (
+            <CheckCards
+              options={PRACTICE_AUDIENCE_OPTIONS}
+              value={draft.audiences}
+              onChange={(value) => updateDraft("audiences", value)}
+            />
+          ),
+        };
       case "supervision-status":
         return {
-          title: "Проходите ли вы супервизию?",
+          title: "Проходите ли вы сейчас супервизию?",
+          description: "Индивидуально или в группе до 10 человек",
           content: (
             <RadioCards
               name="supervision-status"
@@ -2935,7 +3007,6 @@ export function SpecialistApplicationFlow() {
       case "supervision-frequency":
         return {
           title: "Как часто вы проходите супервизии?",
-          description: "Индивидуально или в группе до 10 человек",
           content: (
             <RadioCards
               name="supervision-frequency"
@@ -2947,12 +3018,12 @@ export function SpecialistApplicationFlow() {
         };
       case "personal-therapy":
         return {
-          title: "Проходите ли вы личную терапию?",
-          description: "Это поле не будет публичным.",
+          title: "Есть ли у вас опыт личной терапии?",
+          description: "Ответ не будет опубликован в профиле",
           content: (
             <RadioCards
               name="personal-therapy"
-              options={PERSONAL_THERAPY_OPTIONS}
+              options={getPersonalTherapyOptions(draft.specialistGender)}
               value={draft.personalTherapyStatus}
               onChange={(value) => updateDraft("personalTherapyStatus", value)}
             />
@@ -2966,6 +3037,7 @@ export function SpecialistApplicationFlow() {
           content: (
             <PhotoUploadField
               cropRect={draft.photoCropRect}
+              id="specialist-profile-photo"
               value={draft.photoUrl}
               onChange={updatePhoto}
               onCropChange={updatePhotoCropRect}
@@ -2974,14 +3046,13 @@ export function SpecialistApplicationFlow() {
         };
       case "profile-contact":
         return {
-          title: "Контакты",
-          description: "Выберите удобный способ для связи с вами",
+          title: "Предпочтительный способ связи",
           content: (
-            <ContactPreferenceTabs
+            <ContactPreferenceCards
               draft={draft}
               onEmailChange={updateEmailContact}
-              onSelect={updatePreferredContact}
               onTelegramChange={(value) => updateMessengerContact("telegram", value)}
+              onToggle={updateContactPreference}
               onWhatsappChange={(value) => updateMessengerContact("whatsapp", value)}
             />
           ),
@@ -3028,7 +3099,7 @@ export function SpecialistApplicationFlow() {
         activeIndex={activeStepIndex}
         furthestIndex={sidebarFurthestStepIndex}
         isOpen={isMobileNavigationOpen}
-        onClose={returnToEntryScreen}
+        onClose={() => setIsMobileNavigationOpen(false)}
         onOpenChange={setIsMobileNavigationOpen}
         onSelectCategory={handleCategorySelect}
       />
@@ -3052,7 +3123,7 @@ export function SpecialistApplicationFlow() {
             contentRef={stepContentRef}
             description={renderedStep.description}
             error={stepError || formError}
-            isBackDisabled={isSubmitting}
+            isBackDisabled={activeStepIndex <= 0 || isSubmitting}
             isContinueDisabled={!canContinue}
             isSubmitting={isSubmitting}
             nextIcon={activeStepIndex === APPLICATION_STEPS.length - 1
@@ -3063,6 +3134,7 @@ export function SpecialistApplicationFlow() {
               : "Продолжить"}
             title={renderedStep.title}
             onBack={handleBack}
+            onNext={handleNext}
           >
             {renderedStep.content}
           </StepFrame>

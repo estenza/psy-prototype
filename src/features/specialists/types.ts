@@ -9,16 +9,27 @@ export type SpecialistDirectoryProfile = {
   firstName: string | null;
   lastName: string | null;
   photoUrl: string | null;
+  profileDescription: string | null;
   profileHref: string;
   primaryApproach: string | null;
   approaches: string[];
   experienceYears: number | null;
   gender: SpecialistGender | null;
+  hasSupervision: boolean;
+  hasVerifiedDiploma: boolean;
+  reviewsCount: number | null;
+  workFormatLabel: string | null;
+  workTopics: string[];
 };
 
 export type SpecialistApproachFilter = "all" | string;
 export type SpecialistExperienceFilter = "all" | "up-to-3" | "3-5" | "5-10" | "10-plus";
 export type SpecialistGenderFilter = "all" | SpecialistGender;
+export type SpecialistTopicFilter = "all" | string;
+export type SpecialistApproachFilters = string[];
+export type SpecialistExperienceFilters = Exclude<SpecialistExperienceFilter, "all">[];
+export type SpecialistGenderFilters = SpecialistGender[];
+export type SpecialistTopicFilters = string[];
 
 export type SpecialistApplicationListItem = {
   id: string;
@@ -30,6 +41,8 @@ export type SpecialistApplicationListItem = {
   primarySpecialty: string | null;
   submittedAt: string;
   updatedAt: string;
+  viewedAt: string | null;
+  viewedByUserId: string | null;
 };
 
 export type SpecialistApplicationDetails = SpecialistApplicationListItem & {

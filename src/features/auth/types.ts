@@ -36,7 +36,7 @@ export type SpecialistAttachedDocument = {
 
 export type SpecialistEducationItem = {
   id?: string;
-  kind?: "education" | "training" | "supervision";
+  kind?: "additional_education" | "education" | "training" | "supervision";
   type?: string;
   year: string;
   institution: string;
@@ -180,6 +180,15 @@ export type IgnoredAuthorSummary = {
   role: UserRole | null;
 };
 
+export type BlockedAuthorSummary = {
+  avatarUrl: string | null;
+  blockedAt: string;
+  handle: string;
+  id: string;
+  name: string;
+  role: UserRole | null;
+};
+
 export type AuthorFollowSummary = {
   followersCount: number;
   followingCount: number;
@@ -200,6 +209,7 @@ export type NotificationPreferenceKey =
   | "directReplies"
   | "followedPostReplies"
   | "followedAuthorPosts"
+  | "newFollowers"
   | "systemMessages";
 
 export type NotificationPreferences = Record<NotificationPreferenceKey, boolean>;

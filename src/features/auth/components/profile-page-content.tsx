@@ -28,6 +28,7 @@ type ProfilePrimaryColumnProps = {
   followSummary: AuthorFollowSummary;
   following: AuthorFollowListUser[];
   posts: Post[];
+  returnFallbackHref?: string;
   profilePath: string;
   replies: ProfileCommentItem[];
   user: AuthUser;
@@ -51,36 +52,20 @@ export function ProfilePrimaryColumn({
   const profileDescription = user.profileDescription?.trim() ?? "";
   const profileActionsTopClassName = isSpecialist
     ? "top-[148px] min-[480px]:top-[180px]"
-    : "top-4 min-[480px]:top-6";
+    : "top-4 min-[480px]:top-5";
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-2">
       <section className="surface-elevated overflow-hidden rounded-[28px]">
-        {!isSpecialist ? (
-          <div
-            aria-hidden="true"
-            className={`h-[200px] bg-[color-mix(in_oklab,var(--accent-primary)_18%,var(--background-elevated))] ${
-              user.profileCoverUrl ? "bg-cover bg-center" : ""
-            }`.trim()}
-            style={
-              user.profileCoverUrl
-                ? { backgroundImage: `url(${user.profileCoverUrl})` }
-                : undefined
-            }
-          />
-        ) : null}
-
-        <div className="relative p-4 min-[480px]:p-6">
-          <div className={`absolute right-4 z-20 min-[480px]:right-6 ${profileActionsTopClassName}`}>
+        <div className="relative p-4 min-[480px]:p-5">
+          <div className={`absolute right-4 z-20 min-[480px]:right-5 ${profileActionsTopClassName}`}>
             <ProfileHeaderActions
               avatarSeed={user.id}
               avatarSourceUrl={user.avatarSourceUrl}
               avatarUrl={user.avatarUrl}
               displayName={user.displayName}
-              profileCoverUrl={user.profileCoverUrl}
               profileDescription={user.profileDescription}
               profilePath={profilePath}
-              showProfileCover={!isSpecialist}
               userHandle={user.displayName}
               userId={user.id}
               viewerIsOwner={viewerIsOwner}
@@ -88,7 +73,7 @@ export function ProfilePrimaryColumn({
           </div>
 
           <div className="flex flex-col gap-4">
-            <div className={`relative z-10 ${isSpecialist ? "" : "-mt-[72px] min-[480px]:-mt-[92px]"}`.trim()}>
+            <div className="relative z-10">
               <UserAvatar
                 avatarUrl={user.avatarUrl}
                 avatarSeed={user.id}
@@ -172,7 +157,13 @@ export function ProfilePageContent(props: ProfilePrimaryColumnProps) {
     <AccountSectionShell
       activeSection={props.viewerIsOwner ? "profile" : null}
       contentClassName="flex w-full min-w-0 flex-col gap-0"
-      header={<HistoryPageHeader alwaysUseFallback title="Профиль" />}
+      header={
+        <HistoryPageHeader
+          alwaysUseFallback
+          fallbackHref={props.returnFallbackHref ?? "/"}
+          title="Профиль"
+        />
+      }
       sectionClassName="w-full min-w-0"
     >
       <ProfilePrimaryColumn {...props} />

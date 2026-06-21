@@ -5,13 +5,10 @@ import {
   fieldControlNativeDisabledInputClassName,
 } from "@/components/ui/field-control-styles";
 import { AdminSpecialistApplicationActions } from "@/features/admin/components/admin-specialist-application-actions";
-import { AdminSpecialistApplicationFieldReviewControls } from "@/features/admin/components/admin-specialist-application-field-review-controls";
+import { AdminSpecialistApplicationViewedMarker } from "@/features/admin/components/admin-specialist-application-viewed-marker";
 import { SpecialistDocumentPreview } from "@/features/specialists/components/specialist-document-preview";
 import type { SpecialistApplicationStatus } from "@/features/auth/types";
-import type {
-  SpecialistApplicationDetails,
-  SpecialistApplicationFieldReview,
-} from "@/features/specialists/types";
+import type { SpecialistApplicationDetails } from "@/features/specialists/types";
 
 type JsonRecord = Record<string, unknown>;
 type ReadonlyFieldItem = {
@@ -43,11 +40,11 @@ const APPLICATION_STATUS_COPY: Record<
     label: "Черновик",
   },
   pending_changes: {
-    className: "bg-[var(--color-accent-soft)] text-[var(--accent-primary)]",
+    className: "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]",
     label: "Правки на проверке",
   },
   pending_review: {
-    className: "bg-[var(--color-accent-soft)] text-[var(--accent-primary)]",
+    className: "bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]",
     label: "На проверке",
   },
   published: {
@@ -66,44 +63,16 @@ function readRecord(value: unknown): JsonRecord | null {
     : null;
 }
 
-function readFieldReview(value: unknown): SpecialistApplicationFieldReview | null {
-  const record = readRecord(value);
-
-  if (!record) {
-    return null;
-  }
-
-  const status = record.status === "approved" || record.status === "rejected"
-    ? record.status
-    : null;
-  const reviewedAt = readString(record.reviewedAt);
-  const reviewedByUserId = readString(record.reviewedByUserId);
-
-  if (!status || !reviewedAt || !reviewedByUserId) {
-    return null;
-  }
-
-  return {
-    comment: readString(record.comment) || null,
-    reviewedAt,
-    reviewedByUserId,
-    status,
-  };
-}
-
-function getFieldReviews(review: JsonRecord) {
-  return readRecord(review.fieldReviews) ?? {};
-}
-
-function getFieldReview(
-  fieldReviews: JsonRecord,
-  fieldKey: string,
-): SpecialistApplicationFieldReview | null {
-  return readFieldReview(fieldReviews[fieldKey]);
-}
-
 function readString(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function capitalizeFirstLetter(value: string) {
+  if (!value) {
+    return "";
+  }
+
+  return value[0]?.toLocaleUpperCase("ru-RU") + value.slice(1);
 }
 
 function readPreferredContactKey(value: unknown) {
@@ -121,9 +90,23 @@ function readBooleanLabel(value: unknown) {
 }
 
 function readStringArray(value: unknown) {
-  return Array.isArray(value)
-    ? value.map(readString).filter(Boolean)
-    : [];
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const seenValues = new Set<string>();
+
+  return value
+    .map(readString)
+    .filter((item) => {
+      if (!item || seenValues.has(item.toLowerCase())) {
+        return false;
+      }
+
+      seenValues.add(item.toLowerCase());
+      return true;
+    })
+    .map(capitalizeFirstLetter);
 }
 
 function formatDate(value: unknown) {
@@ -151,6 +134,34 @@ function formatGender(value: unknown) {
 
   return gender;
 }
+
+function formatSessionPrice(value: unknown) {
+  const price = readString(value);
+
+  return price ? `${price} ₽` : "";
+}
+
+function formatSessionDuration(value: unknown) {
+  const duration = readString(value);
+
+  return duration ? `${duration} мин` : "";
+}
+
+const ENUM_VALUE_LABELS: Record<string, string> = {
+  as_needed: "По необходимости",
+  current: "Проходит сейчас",
+  hybrid: "Очно и онлайн",
+  monthly: "Раз в месяц",
+  none: "Нет",
+  offline: "Очно",
+  online: "Онлайн",
+  periodic: "Да, периодически",
+  prefer_not: "Предпочитает не указывать",
+  previous: "Проходил(а) ранее",
+  regular: "Да, регулярно",
+  two_weeks: "Раз в две недели",
+  weekly: "Раз в неделю",
+};
 
 function getDraft(payload: JsonRecord) {
   const application = readRecord(payload.specialistApplication);
@@ -182,11 +193,24 @@ function formatValue(value: unknown): string {
   }
 
   if (typeof value === "string") {
-    return value.trim();
+    const trimmedValue = value.trim();
+
+    return ENUM_VALUE_LABELS[trimmedValue] ?? trimmedValue;
   }
 
   if (Array.isArray(value)) {
-    const values: string[] = value.map(formatValue).filter(Boolean);
+    const seenValues = new Set<string>();
+    const values: string[] = value
+      .map(formatValue)
+      .filter((item) => {
+        if (!item || seenValues.has(item.toLowerCase())) {
+          return false;
+        }
+
+        seenValues.add(item.toLowerCase());
+        return true;
+      })
+      .map(capitalizeFirstLetter);
 
     return values.join(", ");
   }
@@ -225,16 +249,10 @@ const readonlyFieldLabelClassName =
   `${fieldControlLabelClassName} min-[720px]:text-left`;
 
 function ReadonlyField({
-  applicationId,
-  fieldKey,
-  fieldReview,
   label,
   multiline = false,
   value,
 }: {
-  applicationId: string;
-  fieldKey: string;
-  fieldReview: SpecialistApplicationFieldReview | null;
   label: string;
   multiline?: boolean;
   value: unknown;
@@ -242,7 +260,7 @@ function ReadonlyField({
   const formattedValue = formatValue(value) || "—";
 
   return (
-    <div className="grid min-w-0 gap-2 min-[720px]:grid-cols-[120px_minmax(0,1fr)_auto] min-[720px]:items-start min-[720px]:gap-4">
+    <div className="grid min-w-0 gap-2 min-[720px]:grid-cols-[120px_minmax(0,1fr)] min-[720px]:items-start min-[720px]:gap-4">
       <span
         className={`${readonlyFieldLabelClassName} ${multiline ? "min-[720px]:pt-[14px]" : "min-[720px]:self-center"}`}
       >
@@ -266,22 +284,13 @@ function ReadonlyField({
           value={formattedValue}
         />
       )}
-      <AdminSpecialistApplicationFieldReviewControls
-        applicationId={applicationId}
-        fieldKey={fieldKey}
-        initialReview={fieldReview}
-      />
     </div>
   );
 }
 
 function ReadonlyFieldsGrid({
-  applicationId,
-  fieldReviews,
   items,
 }: {
-  applicationId: string;
-  fieldReviews: JsonRecord;
   items: ReadonlyFieldItem[];
 }) {
   return (
@@ -289,9 +298,6 @@ function ReadonlyFieldsGrid({
       {items.map((item) => (
         <ReadonlyField
           key={item.fieldKey}
-          applicationId={applicationId}
-          fieldKey={item.fieldKey}
-          fieldReview={getFieldReview(fieldReviews, item.fieldKey)}
           label={item.label}
           multiline={item.multiline}
           value={item.value}
@@ -302,16 +308,12 @@ function ReadonlyFieldsGrid({
 }
 
 function ReadonlyDocumentField({
-  applicationId,
   document,
   fieldKey,
-  fieldReview,
   label,
 }: {
-  applicationId: string;
   document: JsonRecord;
   fieldKey: string;
-  fieldReview: SpecialistApplicationFieldReview | null;
   label: string;
 }) {
   const name = readString(document.name) || label;
@@ -320,7 +322,7 @@ function ReadonlyDocumentField({
   const url = readString(document.url);
 
   return (
-    <div className="grid min-w-0 gap-2 min-[720px]:grid-cols-[120px_minmax(0,1fr)_auto] min-[720px]:items-start min-[720px]:gap-4">
+    <div className="grid min-w-0 gap-2 min-[720px]:grid-cols-[120px_minmax(0,1fr)] min-[720px]:items-start min-[720px]:gap-4">
       <span className={`${readonlyFieldLabelClassName} min-[720px]:pt-[14px]`}>
         {label}
       </span>
@@ -335,11 +337,6 @@ function ReadonlyDocumentField({
           }}
         />
       </div>
-      <AdminSpecialistApplicationFieldReviewControls
-        applicationId={applicationId}
-        fieldKey={fieldKey}
-        initialReview={fieldReview}
-      />
     </div>
   );
 }
@@ -354,9 +351,18 @@ function getContacts(payload: JsonRecord, draft: JsonRecord | null) {
     { fieldKey: "contacts.email", label: "Email", value: readString(emailContact?.value) || payload.email },
     { fieldKey: "contacts.telegram", label: "Telegram", value: readString(telegramContact?.value) || payload.specialistTelegramUrl },
     { fieldKey: "contacts.whatsapp", label: "WhatsApp", value: readString(whatsappContact?.value) || payload.specialistWhatsappUrl },
-    { fieldKey: "contacts.max", label: "MAX", value: payload.specialistMaxUrl },
-    { fieldKey: "contacts.phone", label: "Телефон", value: [payload.specialistPhoneCountry, payload.specialistPhoneNumber].filter(Boolean).join(" ") },
   ];
+  const publicContactFieldKeys = [
+    [emailContact, "contacts.email"],
+    [telegramContact, "contacts.telegram"],
+    [whatsappContact, "contacts.whatsapp"],
+  ]
+    .filter(([contact]) => readRecord(contact)?.isPublic === true)
+    .map(([, fieldKey]) => fieldKey);
+
+  if (publicContactFieldKeys.length > 0) {
+    return contactItems.filter((item) => publicContactFieldKeys.includes(item.fieldKey));
+  }
 
   if (selectedPublicContact) {
     return contactItems.filter((item) => item.fieldKey === `contacts.${selectedPublicContact}`);
@@ -377,15 +383,153 @@ function getEducationItems(payload: JsonRecord, draft: JsonRecord | null) {
     .filter((item): item is JsonRecord => Boolean(item));
 }
 
-function renderDocumentFields({
-  applicationId,
+function readDraftArray(draft: JsonRecord | null, key: string) {
+  return Array.isArray(draft?.[key])
+    ? draft[key].map(readRecord).filter((item): item is JsonRecord => Boolean(item))
+    : [];
+}
+
+function getFallbackEducationItemsByKind(
+  educationItems: JsonRecord[],
+  kind: "additional_education" | "education" | "training",
+) {
+  return educationItems.filter((item) => readString(item.kind) === kind);
+}
+
+function getMainEducationItems(draft: JsonRecord | null, educationItems: JsonRecord[]) {
+  const draftItems = readDraftArray(draft, "mainEducation");
+
+  return draftItems.length > 0
+    ? draftItems
+    : getFallbackEducationItemsByKind(educationItems, "education");
+}
+
+function getAdditionalEducationItems(draft: JsonRecord | null, educationItems: JsonRecord[]) {
+  const draftItems = readDraftArray(draft, "additionalEducation");
+
+  return draftItems.length > 0
+    ? draftItems
+    : getFallbackEducationItemsByKind(educationItems, "additional_education");
+}
+
+function getTrainingItems(draft: JsonRecord | null, educationItems: JsonRecord[]): JsonRecord[] {
+  const draftItems = readDraftArray(draft, "trainings");
+  const fallbackItems = getFallbackEducationItemsByKind(educationItems, "training");
+
+  if (draftItems.length === 0) {
+    return fallbackItems;
+  }
+
+  return draftItems.map((draftItem, index) => {
+    const draftItemId = readString(draftItem.id);
+    const fallbackItem = fallbackItems.find((item) => (
+      draftItemId && readString(item.id) === draftItemId
+    )) ?? fallbackItems[index] ?? {};
+    const draftDocuments = Array.isArray(draftItem.documents) ? draftItem.documents : [];
+    const fallbackDocuments = Array.isArray(fallbackItem?.documents)
+      ? fallbackItem.documents
+      : [];
+
+    return {
+      ...fallbackItem,
+      ...draftItem,
+      documents: draftDocuments.length > 0 ? draftDocuments : fallbackDocuments,
+    };
+  });
+}
+
+function getAdditionalEducationTypeLabel(value: unknown) {
+  const type = readString(value);
+
+  if (type === "professional_retraining") {
+    return "Профессиональная переподготовка";
+  }
+
+  if (type === "advanced_training") {
+    return "Повышение квалификации";
+  }
+
+  if (type === "certification_program") {
+    return "Сертификационная программа";
+  }
+
+  if (type === "none") {
+    return "Нет";
+  }
+
+  return type;
+}
+
+function getMainEducationFieldItems(item: JsonRecord, baseFieldKey: string): ReadonlyFieldItem[] {
+  const startYear = readString(item.startYear);
+  const completionYear = readString(item.completionYear);
+
+  return [
+    { fieldKey: `${baseFieldKey}.institution`, label: "ВУЗ", multiline: true, value: item.institution },
+    { fieldKey: `${baseFieldKey}.program`, label: "Специальность", value: item.program },
+    ...(startYear || completionYear
+      ? [
+          { fieldKey: `${baseFieldKey}.startYear`, label: "Год начала", value: startYear },
+          { fieldKey: `${baseFieldKey}.completionYear`, label: "Год окончания", value: completionYear },
+        ]
+      : [{ fieldKey: `${baseFieldKey}.year`, label: "Годы обучения", value: item.year }]),
+  ];
+}
+
+function getAdditionalEducationFieldItems({
   baseFieldKey,
-  fieldReviews,
+  fallbackType,
+  item,
+}: {
+  baseFieldKey: string;
+  fallbackType: unknown;
+  item: JsonRecord;
+}): ReadonlyFieldItem[] {
+  return [
+    {
+      fieldKey: `${baseFieldKey}.type`,
+      label: "Тип",
+      value: getAdditionalEducationTypeLabel(item.type || fallbackType),
+    },
+    { fieldKey: `${baseFieldKey}.program`, label: "Название программы", value: item.program },
+    { fieldKey: `${baseFieldKey}.institution`, label: "Учебное заведение", value: item.institution },
+    { fieldKey: `${baseFieldKey}.completionYear`, label: "Год окончания", value: item.completionYear ?? item.year },
+    { fieldKey: `${baseFieldKey}.academicHours`, label: "Часы", value: item.academicHours },
+  ];
+}
+
+function getTrainingFieldItems(item: JsonRecord, baseFieldKey: string): ReadonlyFieldItem[] {
+  const status = readString(item.status);
+  const isInProgress = status === "in_progress";
+  const startYear = readString(item.startYear);
+  const endYear = readString(item.endYear);
+
+  return [
+    { fieldKey: `${baseFieldKey}.institution`, label: "Учебное заведение", value: item.institution },
+    { fieldKey: `${baseFieldKey}.approach`, label: "Метод", value: item.approach },
+    ...(startYear || endYear
+      ? [
+          { fieldKey: `${baseFieldKey}.startYear`, label: "Год начала", value: startYear },
+          { fieldKey: `${baseFieldKey}.endYear`, label: "Год окончания", value: isInProgress ? "По настоящий момент" : endYear },
+        ]
+      : [{ fieldKey: `${baseFieldKey}.year`, label: "Годы обучения", value: item.year }]),
+    ...(!isInProgress && formatValue(item.academicHours)
+      ? [{
+          fieldKey: `${baseFieldKey}.academicHours`,
+          label: "Часы курса",
+          value: item.academicHours,
+        }]
+      : []),
+  ];
+}
+
+function renderDocumentFields({
+  baseFieldKey,
+  documentLabel = "Документ",
   value,
 }: {
-  applicationId: string;
   baseFieldKey: string;
-  fieldReviews: JsonRecord;
+  documentLabel?: string;
   value: unknown;
 }) {
   const documents = Array.isArray(value)
@@ -395,10 +539,7 @@ function renderDocumentFields({
   if (documents.length === 0) {
     return (
       <ReadonlyField
-        applicationId={applicationId}
-        fieldKey={`${baseFieldKey}.documents`}
-        fieldReview={getFieldReview(fieldReviews, `${baseFieldKey}.documents`)}
-        label="Документы"
+        label={documentLabel}
         value=""
       />
     );
@@ -413,11 +554,9 @@ function renderDocumentFields({
         return (
           <div key={`${name}-${index}`} className="grid gap-2">
             <ReadonlyDocumentField
-              applicationId={applicationId}
               document={document}
               fieldKey={`${baseFieldKey}.documents.${index}`}
-              fieldReview={getFieldReview(fieldReviews, `${baseFieldKey}.documents.${index}`)}
-              label={`Документ ${index + 1}`}
+              label={documents.length === 1 ? documentLabel : `${documentLabel} ${index + 1}`}
             />
             {url && !url.startsWith("data:") ? (
               <a
@@ -444,28 +583,38 @@ export function AdminSpecialistApplicationDetails({
   const payload = application.payload;
   const draft = getDraft(payload);
   const statusCopy = APPLICATION_STATUS_COPY[application.status];
+  const rejectionComment = application.status === "rejected"
+    ? readString(application.review.comment)
+    : "";
   const avatarUrl = readString(payload.avatarCardUrl)
     || readString(payload.avatarUrl)
     || readString(payload.avatarSourceUrl);
-  const specialties = readStringArray(getField(payload, draft, "specialties"));
-  const workTopics = readStringArray(getField(payload, draft, "workTopics"));
+  const audiences = readStringArray(getField(payload, draft, "audiences"));
   const educationItems = getEducationItems(payload, draft);
-  const fieldReviews = getFieldReviews(application.review);
+  const mainEducationItems = getMainEducationItems(draft, educationItems);
+  const additionalEducationItems = getAdditionalEducationItems(draft, educationItems);
+  const trainingItems = getTrainingItems(draft, educationItems);
+  const additionalEducationType = getField(payload, draft, "additionalEducationType");
+  const supervisionFrequency = getField(payload, draft, "supervisionFrequency");
+  const workFormat = getField(payload, draft, "workFormat");
+  const shouldShowCity = readString(workFormat) === "offline"
+    || readString(workFormat) === "hybrid"
+    || Boolean(formatValue(getField(payload, draft, "city")));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <AdminSpecialistApplicationViewedMarker
+        applicationId={application.id}
+        isViewed={Boolean(application.viewedAt)}
+      />
+
+      <div className="flex flex-wrap items-center gap-4">
         <Link
           href="/admin/applications"
           className="inline-flex items-center gap-2 text-[16px] font-medium text-[var(--accent-primary)] no-underline"
         >
           ← К заявкам
         </Link>
-        <span
-          className={`inline-flex h-8 items-center rounded-full px-3 text-[14px] font-medium ${statusCopy.className}`}
-        >
-          {statusCopy.label}
-        </span>
       </div>
 
       <section className="mx-auto w-full max-w-[640px]">
@@ -477,6 +626,21 @@ export function AdminSpecialistApplicationDetails({
             <p className="mt-2 break-words type-body text-[var(--label-secondary)]">
               {application.email}
             </p>
+            <span
+              className={`mt-3 inline-flex h-8 items-center rounded-full px-3 text-[14px] font-medium ${statusCopy.className}`}
+            >
+              {statusCopy.label}
+            </span>
+            {rejectionComment ? (
+              <div className="mt-4 rounded-[16px] bg-[var(--background-secondary)] p-4">
+                <p className={fieldControlLabelClassName}>
+                  Причина отклонения
+                </p>
+                <p className="mt-2 whitespace-pre-wrap type-body text-[var(--label-primary)]">
+                  {rejectionComment}
+                </p>
+              </div>
+            ) : null}
             <dl className="mt-5 grid gap-4 md:grid-cols-3">
               <div>
                 <dt className="type-caption text-[var(--label-tertiary)]">ID заявки</dt>
@@ -489,7 +653,9 @@ export function AdminSpecialistApplicationDetails({
                 </dd>
               </div>
               <div>
-                <dt className="type-caption text-[var(--label-tertiary)]">Обновлена</dt>
+                <dt className="type-caption text-[var(--label-tertiary)]">
+                  {application.status === "rejected" ? "Отклонена" : "Обновлена"}
+                </dt>
                 <dd className="type-body text-[var(--label-primary)]">
                   {formatDateTime(application.updatedAt)}
                 </dd>
@@ -502,111 +668,71 @@ export function AdminSpecialistApplicationDetails({
       <div className="mx-auto w-full max-w-[640px] border-separator border-t" />
 
       <form className="mx-auto grid w-full max-w-[640px] gap-8">
-        <FormSection title="Профиль">
-          {avatarUrl ? (
-            <ReadonlyDocumentField
-              applicationId={application.id}
-              document={{
-                id: "profile.photo",
-                mimeType: "image/*",
-                name: "Фото профиля",
-                previewUrl: avatarUrl,
-                url: avatarUrl,
-              }}
-              fieldKey="profile.photo"
-              fieldReview={getFieldReview(fieldReviews, "profile.photo")}
-              label="Фото"
-            />
+        <FormSection title="Анкета">
+          <ReadonlyFieldsGrid
+            items={[
+              { fieldKey: "lastName", label: "Фамилия", value: getField(payload, draft, "lastName") },
+              { fieldKey: "firstName", label: "Имя", value: getField(payload, draft, "firstName") },
+              { fieldKey: "patronymic", label: "Отчество", value: getField(payload, draft, "patronymic") },
+              { fieldKey: "specialistGender", label: "Пол", value: formatGender(getField(payload, draft, "specialistGender")) },
+              { fieldKey: "specialistBirthDate", label: "Дата рождения", value: formatDate(getField(payload, draft, "specialistBirthDate")) },
+              { fieldKey: "email", label: "Email", value: getField(payload, draft, "email") },
+            ]}
+          />
+        </FormSection>
+
+        <div className="border-separator border-t" />
+
+        <FormSection title="Высшее образование">
+          {mainEducationItems.length > 0 ? (
+            <div className="grid gap-6">
+              {mainEducationItems.map((item, index) => {
+                const itemKey = readString(item.id) || String(index);
+                const baseFieldKey = `mainEducation.${itemKey}`;
+
+                return (
+                  <div
+                    key={itemKey}
+                    className={index > 0 ? "border-separator border-t pt-6" : ""}
+                  >
+                    {mainEducationItems.length > 1 ? (
+                      <p className="mb-5 type-caption-medium text-[var(--label-secondary)]">
+                        Образование {index + 1}
+                      </p>
+                    ) : null}
+                    <ReadonlyFieldsGrid
+                      items={getMainEducationFieldItems(item, baseFieldKey)}
+                    />
+                    {renderDocumentFields({
+                      baseFieldKey,
+                      documentLabel: "Фото диплома",
+                      value: item.documents,
+                    })}
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <ReadonlyField
-              applicationId={application.id}
-              fieldKey="profile.photo"
-              fieldReview={getFieldReview(fieldReviews, "profile.photo")}
-              label="Фото"
+              label="Высшее образование"
               value=""
             />
           )}
-          <ReadonlyFieldsGrid
-            applicationId={application.id}
-            fieldReviews={fieldReviews}
-            items={[
-              { fieldKey: "profile.lastName", label: "Фамилия", value: getField(payload, draft, "lastName") },
-              { fieldKey: "profile.firstName", label: "Имя", value: getField(payload, draft, "firstName") },
-              { fieldKey: "profile.patronymic", label: "Отчество", value: getField(payload, draft, "patronymic") },
-              { fieldKey: "profile.gender", label: "Пол", value: formatGender(getField(payload, draft, "specialistGender")) },
-              { fieldKey: "profile.birthDate", label: "Дата рождения", value: formatDate(getField(payload, draft, "specialistBirthDate")) },
-              {
-                fieldKey: "profile.description",
-                label: "Описание профиля",
-                multiline: true,
-                value: getField(payload, draft, "profileDescription"),
-              },
-            ]}
-          />
         </FormSection>
 
         <div className="border-separator border-t" />
 
-        <FormSection title="Контакты">
-          <ReadonlyFieldsGrid
-            applicationId={application.id}
-            fieldReviews={fieldReviews}
-            items={getContacts(payload, draft)}
-          />
-        </FormSection>
-
-        <div className="border-separator border-t" />
-
-        <FormSection title="Направления">
-          <ReadonlyFieldsGrid
-            applicationId={application.id}
-            fieldReviews={fieldReviews}
-            items={[
-              { fieldKey: "directions.specialties", label: "Подходы", multiline: true, value: specialties },
-              { fieldKey: "directions.workTopics", label: "Темы", multiline: true, value: workTopics },
-              { fieldKey: "directions.workFormat", label: "Формат работы", value: getField(payload, draft, "workFormat") },
-              { fieldKey: "directions.workCity", label: "Город", value: getField(payload, draft, "workCity") },
-              { fieldKey: "directions.sessionPrice", label: "Стоимость", value: getField(payload, draft, "sessionPrice") },
-              { fieldKey: "directions.sessionDuration", label: "Длительность сессии", value: getField(payload, draft, "sessionDuration") },
-            ]}
-          />
-        </FormSection>
-
-        <div className="border-separator border-t" />
-
-        <FormSection title="Практика">
-          <ReadonlyFieldsGrid
-            applicationId={application.id}
-            fieldReviews={fieldReviews}
-            items={[
-              { fieldKey: "practice.consultSinceYear", label: "Консультирует с", value: getField(payload, draft, "consultSinceYear") },
-              { fieldKey: "practice.supervisionStatus", label: "Супервизия", value: getField(payload, draft, "supervisionStatus") },
-              { fieldKey: "practice.supervisionFrequency", label: "Частота супервизии", value: getField(payload, draft, "supervisionFrequency") },
-              { fieldKey: "practice.personalTherapyStatus", label: "Личная терапия", value: getField(payload, draft, "personalTherapyStatus") },
-              {
-                fieldKey: "practice.firstMeeting",
-                label: "Первая встреча",
-                multiline: true,
-                value: getField(payload, draft, "firstMeeting"),
-              },
-              {
-                fieldKey: "practice.profileExcludedRequests",
-                label: "С чем не работает",
-                multiline: true,
-                value: getField(payload, draft, "profileExcludedRequests"),
-              },
-            ]}
-          />
-        </FormSection>
-
-        <div className="border-separator border-t" />
-
-        <FormSection title="Образование и документы">
-          {educationItems.length > 0 ? (
+        <FormSection title="Доп. образование">
+          {readString(additionalEducationType) === "none" ? (
+            <ReadonlyField
+              label="Дополнительное образование"
+              value="Нет"
+            />
+          ) : additionalEducationItems.length > 0 ? (
             <div className="grid gap-5">
-              {educationItems.map((item, index) => {
+              {additionalEducationItems.map((item, index) => {
                 const itemKey = readString(item.id) || String(index);
-                const baseFieldKey = `education.${itemKey}`;
+                const baseFieldKey = `additionalEducation.${itemKey}`;
 
                 return (
                   <fieldset
@@ -614,24 +740,18 @@ export function AdminSpecialistApplicationDetails({
                     className="border-separator rounded-2xl border p-4"
                   >
                     <legend className="px-2 type-caption-medium text-[var(--label-secondary)]">
-                      {index + 1}. {readString(item.kind) === "training" ? "Обучение" : "Образование"}
+                      Дополнительное образование {index + 1}
                     </legend>
                     <ReadonlyFieldsGrid
-                      applicationId={application.id}
-                      fieldReviews={fieldReviews}
-                      items={[
-                        { fieldKey: `${baseFieldKey}.institution`, label: "Учреждение", value: item.institution },
-                        { fieldKey: `${baseFieldKey}.program`, label: "Программа", value: item.program },
-                        { fieldKey: `${baseFieldKey}.qualification`, label: "Квалификация", value: item.qualification },
-                        { fieldKey: `${baseFieldKey}.approach`, label: "Направление", value: item.approach },
-                        { fieldKey: `${baseFieldKey}.year`, label: "Год", value: item.year },
-                        { fieldKey: `${baseFieldKey}.academicHours`, label: "Часы", value: item.academicHours },
-                      ]}
+                      items={getAdditionalEducationFieldItems({
+                        baseFieldKey,
+                        fallbackType: additionalEducationType,
+                        item,
+                      })}
                     />
                     {renderDocumentFields({
-                      applicationId: application.id,
                       baseFieldKey,
-                      fieldReviews,
+                      documentLabel: "Документ",
                       value: item.documents,
                     })}
                   </fieldset>
@@ -640,15 +760,114 @@ export function AdminSpecialistApplicationDetails({
             </div>
           ) : (
             <ReadonlyField
-              applicationId={application.id}
-              fieldKey="education"
-              fieldReview={getFieldReview(fieldReviews, "education")}
-              label="Образование"
+              label="Дополнительное образование"
+              value={getAdditionalEducationTypeLabel(additionalEducationType)}
+            />
+          )}
+        </FormSection>
+
+        <div className="border-separator border-t" />
+
+        <FormSection title="Методы">
+          {trainingItems.length > 0 ? (
+            <div className="grid gap-6">
+              {trainingItems.map((item, index) => {
+                const itemKey = readString(item.id) || String(index);
+                const baseFieldKey = `trainings.${itemKey}`;
+
+                return (
+                  <div
+                    key={itemKey}
+                    className={index > 0 ? "border-separator border-t pt-6" : ""}
+                  >
+                    {trainingItems.length > 1 ? (
+                      <p className="mb-5 type-caption-medium text-[var(--label-secondary)]">
+                        Метод {index + 1}
+                      </p>
+                    ) : null}
+                    <ReadonlyFieldsGrid
+                      items={getTrainingFieldItems(item, baseFieldKey)}
+                    />
+                    {readString(item.status) !== "in_progress" ? renderDocumentFields({
+                      baseFieldKey,
+                      documentLabel: "Фото документа",
+                      value: item.documents,
+                    }) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <ReadonlyField
+              label="Методы"
               value=""
             />
           )}
         </FormSection>
+
+        <div className="border-separator border-t" />
+
+        <FormSection title="Практика">
+          <ReadonlyFieldsGrid
+            items={[
+              { fieldKey: "consultSinceYear", label: "Год начала практики", value: getField(payload, draft, "consultSinceYear") },
+              { fieldKey: "workFormat", label: "Формат работы", value: workFormat },
+              ...(shouldShowCity
+                ? [{ fieldKey: "city", label: "Город", value: getField(payload, draft, "city") }]
+                : []),
+              { fieldKey: "price", label: "Стоимость", value: formatSessionPrice(getField(payload, draft, "price")) },
+              { fieldKey: "duration", label: "Длительность", value: formatSessionDuration(getField(payload, draft, "duration")) },
+              { fieldKey: "audiences", label: "С кем работает", multiline: true, value: audiences },
+            ]}
+          />
+        </FormSection>
+
+        <div className="border-separator border-t" />
+
+        <FormSection title="Супервизия">
+          <ReadonlyFieldsGrid
+            items={[
+              { fieldKey: "supervisionStatus", label: "Супервизия", value: getField(payload, draft, "supervisionStatus") },
+              ...(formatValue(supervisionFrequency)
+                ? [{
+                    fieldKey: "supervisionFrequency",
+                    label: "Частота супервизии",
+                    value: supervisionFrequency,
+                  }]
+                : []),
+              { fieldKey: "personalTherapyStatus", label: "Личная терапия", value: getField(payload, draft, "personalTherapyStatus") },
+            ]}
+          />
+        </FormSection>
+
+        <div className="border-separator border-t" />
+
+        <FormSection title="О вас">
+          {avatarUrl ? (
+            <ReadonlyDocumentField
+              document={{
+                id: "photoUrl",
+                mimeType: "image/*",
+                name: "Фото",
+                previewUrl: avatarUrl,
+                url: avatarUrl,
+              }}
+              fieldKey="photoUrl"
+              label="Фото"
+            />
+          ) : (
+            <ReadonlyField
+              label="Фото"
+              value=""
+            />
+          )}
+          <ReadonlyFieldsGrid
+            items={getContacts(payload, draft)}
+          />
+        </FormSection>
       </form>
+
+      <div className="mx-auto w-full max-w-[640px] border-separator border-t" />
 
       <AdminSpecialistApplicationActions
         applicationId={application.id}

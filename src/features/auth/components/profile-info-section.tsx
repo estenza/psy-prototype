@@ -1,19 +1,15 @@
-/* eslint-disable @next/next/no-img-element */
-
 "use client";
 
-import { Modal, Popover } from "@heroui/react";
-import { useState } from "react";
+import { Popover } from "@heroui/react";
+import { useEffect, useState } from "react";
 import { buttonClassName } from "@/components/ui/button-styles";
+import { ExpandableContentToggle } from "@/components/ui/expandable-content-toggle";
+import { ZoomableImage } from "@/components/ui/zoomable-image";
 import {
   QuestionButtonIcon,
   questionButtonClassName,
 } from "@/components/ui/question-button";
-import {
-  ChevronDownSmallIcon,
-  ChevronUpSmallIcon,
-  CloseIcon,
-} from "@/components/ui/icons";
+import { createPdfDocumentPreviewUrl } from "@/features/specialists/lib/document-preview";
 import { getTherapeuticApproachDescription } from "@/features/specialists/lib/therapeutic-approaches";
 import type {
   AuthUser,
@@ -21,32 +17,12 @@ import type {
   SpecialistEducationItem,
 } from "@/features/auth/types";
 
-function ExpandToggle({
-  expanded,
-  onClick,
-}: {
-  expanded: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className="type-body-medium inline-flex w-fit items-center gap-2 text-[var(--accent-primary)]"
-      aria-expanded={expanded}
-      onClick={onClick}
-    >
-      <span>{expanded ? "Свернуть" : "Развернуть"}</span>
-      {expanded ? <ChevronUpSmallIcon /> : <ChevronDownSmallIcon />}
-    </button>
-  );
-}
-
 export function ProfileAboutSection({ description }: { description: string }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const shouldClamp = description.length > 320;
 
   return (
-    <section className="surface-elevated rounded-[28px] p-4 min-[480px]:p-6">
+    <section className="surface-elevated rounded-[28px] p-4 min-[480px]:p-5">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         О психологе
       </h4>
@@ -67,9 +43,9 @@ export function ProfileAboutSection({ description }: { description: string }) {
       </p>
       {shouldClamp ? (
         <div className="mt-4">
-          <ExpandToggle
+          <ExpandableContentToggle
             expanded={isExpanded}
-            onClick={() => setIsExpanded((currentValue) => !currentValue)}
+            onToggle={() => setIsExpanded((currentValue) => !currentValue)}
           />
         </div>
       ) : null}
@@ -77,117 +53,170 @@ export function ProfileAboutSection({ description }: { description: string }) {
   );
 }
 
-function DocumentIcon() {
-  return (
-    <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" aria-hidden="true">
-      <path
-        d="M5.75 2.25h5.42c.4 0 .78.16 1.06.44l2.58 2.58c.28.28.44.66.44 1.06v7.92A3.5 3.5 0 0 1 11.75 17.75h-6A3.5 3.5 0 0 1 2.25 14.25v-8.5A3.5 3.5 0 0 1 5.75 2.25Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M11.25 2.5v3.25c0 .55.45 1 1 1h3"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M6 10.25h6M6 13.25h4"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 function getEducationTitle(item: SpecialistEducationItem) {
-  return [
+  return getUniqueEducationParts([
     item.institution,
     item.program,
     item.approach,
-  ].filter(Boolean).join(" · ");
+  ]).join(" · ");
 }
 
-function SpecialistDocumentPreviewModal({
-  document,
-  educationTitle,
-  onClose,
-}: {
-  document: SpecialistAttachedDocument | null;
-  educationTitle: string;
-  onClose: () => void;
-}) {
-  if (!document) {
-    return null;
+function normalizeComparableEducationPart(value: string) {
+  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("ru-RU");
+}
+
+function getUniqueEducationParts(parts: Array<string | undefined>) {
+  const seenParts = new Set<string>();
+
+  return parts.flatMap((part) => {
+    const value = part?.trim();
+
+    if (!value) {
+      return [];
+    }
+
+    const normalizedValue = normalizeComparableEducationPart(value);
+
+    if (seenParts.has(normalizedValue)) {
+      return [];
+    }
+
+    seenParts.add(normalizedValue);
+
+    return [value];
+  });
+}
+
+function formatEducationYearRange(year: string) {
+  const normalizedYear = year.trim();
+  const yearRangeMatch = normalizedYear.match(/^(\d{4})\s*[–—-]\s*(.+)$/u);
+
+  if (!yearRangeMatch) {
+    return normalizedYear;
   }
 
+  return `${yearRangeMatch[1]} – ${yearRangeMatch[2].trim()}`;
+}
+
+function getEducationStartYear(year: string) {
+  return year.trim().match(/^(\d{4})/u)?.[1] ?? "";
+}
+
+function getEducationYearLabel(item: SpecialistEducationItem) {
+  if (item.status !== "in_progress") {
+    return formatEducationYearRange(item.year);
+  }
+
+  const startYear = getEducationStartYear(item.year);
+
+  return startYear ? `${startYear} – Обучается` : "Обучается";
+}
+
+function getTrainingStatusLabel(item: SpecialistEducationItem) {
+  if (item.kind !== "training") {
+    return "";
+  }
+
+  if (item.status === "completed") {
+    return "завершено";
+  }
+
+  return "";
+}
+
+function getEducationMeta(item: SpecialistEducationItem) {
+  return getUniqueEducationParts([
+    item.program,
+    item.qualification,
+    item.approach,
+    item.academicHours ? `${item.academicHours} ч` : "",
+    getTrainingStatusLabel(item),
+  ]).join(" · ");
+}
+
+function appendSentencePart(baseText: string, nextText: string) {
+  const trimmedBaseText = baseText.trim();
+  const trimmedNextText = nextText.trim();
+
+  if (!trimmedBaseText) {
+    return trimmedNextText;
+  }
+
+  if (!trimmedNextText) {
+    return trimmedBaseText;
+  }
+
+  return `${trimmedBaseText}${/[.!?…:;»"]$/u.test(trimmedBaseText) ? "" : "."} ${trimmedNextText}`;
+}
+
+function quoteEducationMeta(value: string) {
+  const trimmedValue = value.trim();
+
+  if (!trimmedValue) {
+    return "";
+  }
+
+  return /^«.*»$/u.test(trimmedValue) ? trimmedValue : `«${trimmedValue}»`;
+}
+
+function getEducationDescription(item: SpecialistEducationItem) {
+  return appendSentencePart(item.institution, quoteEducationMeta(getEducationMeta(item)));
+}
+
+function ProfileEducationDocumentButton({
+  document,
+  educationTitle,
+}: {
+  document: SpecialistAttachedDocument;
+  educationTitle: string;
+}) {
   const isImage = document.mimeType.startsWith("image/");
   const isPdf = document.mimeType === "application/pdf";
+  const [generatedPdfPreviewUrl, setGeneratedPdfPreviewUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isPdf || document.previewUrl) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setGeneratedPdfPreviewUrl(createPdfDocumentPreviewUrl(document.name) ?? null);
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [document.name, document.previewUrl, isPdf]);
+
+  const previewUrl = isImage
+    ? document.previewUrl || document.url
+    : document.previewUrl || generatedPdfPreviewUrl;
+  const zoomUrl = isImage ? document.url || previewUrl : previewUrl;
+  const buttonContent = <span>Смотреть диплом</span>;
+  const buttonClassNameValue = "app-link-underline inline-flex w-fit rounded-none p-0 type-caption-medium text-[var(--accent-primary)]";
+
+  if (!previewUrl || !zoomUrl) {
+    return (
+      <a
+        href={document.url}
+        target="_blank"
+        rel="noreferrer"
+        className={buttonClassNameValue}
+      >
+        {buttonContent}
+      </a>
+    );
+  }
 
   return (
-    <Modal.Backdrop
-      isOpen
-      className="fixed inset-0 z-50 bg-[var(--overlay-scrim-strong)]"
-    >
-      <Modal.Container className="flex min-h-dvh items-center justify-center !p-4">
-        <Modal.Dialog
-          aria-label="Проверенный документ"
-          className="surface-elevated grid max-h-[calc(100dvh-32px)] w-full max-w-[840px] overflow-hidden rounded-[28px] outline-none"
-        >
-          <Modal.Body className="grid gap-4 p-4 min-[480px]:p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="grid gap-1">
-                <h3 className="type-h3 font-semibold text-[var(--label-primary)]">
-                  {document.name}
-                </h3>
-                <p className="type-caption text-[var(--label-secondary)]">
-                  Документ проверен модерацией
-                </p>
-                <p className="type-caption text-[var(--label-tertiary)]">
-                  {educationTitle}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Закрыть просмотр документа"
-                className="interactive-quaternary inline-flex size-10 flex-none items-center justify-center rounded-full text-[var(--label-secondary)]"
-                onClick={onClose}
-              >
-                <CloseIcon />
-              </button>
-            </div>
-
-            <div className="min-h-[320px] overflow-hidden rounded-[20px] bg-[var(--fill-secondary)]">
-              {isImage ? (
-                <img
-                  src={document.url}
-                  alt={document.name}
-                  className="max-h-[70dvh] w-full object-contain"
-                />
-              ) : isPdf ? (
-                <iframe
-                  title={document.name}
-                  src={document.url}
-                  className="h-[70dvh] w-full"
-                />
-              ) : (
-                <div className="flex min-h-[320px] items-center justify-center p-6">
-                  <a
-                    href={document.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={buttonClassName({ variant: "primary" })}
-                  >
-                    Открыть документ
-                  </a>
-                </div>
-              )}
-            </div>
-          </Modal.Body>
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal.Backdrop>
+    <ZoomableImage
+      alt={`${document.name}. ${educationTitle}`}
+      src={previewUrl}
+      trigger={buttonContent}
+      triggerClassName={buttonClassNameValue}
+      wrapperClassName="contents"
+      zoomSrc={zoomUrl}
+    />
   );
 }
 
@@ -197,50 +226,38 @@ export function ProfileEducationSection({
   education: SpecialistEducationItem[];
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [selectedDocument, setSelectedDocument] = useState<{
-    document: SpecialistAttachedDocument;
-    educationTitle: string;
-  } | null>(null);
   const shouldClamp = education.length > 2;
   const visibleEducation = shouldClamp && !isExpanded
     ? education.slice(0, 2)
     : education;
 
   return (
-    <section className="surface-elevated rounded-[28px] p-4 min-[480px]:p-6">
+    <section className="surface-elevated rounded-[28px] p-4 min-[480px]:p-5">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         Образование
       </h4>
       {visibleEducation.length > 0 ? (
         <div className="mt-5 grid gap-6 type-body text-[var(--label-primary)]">
           {visibleEducation.map((item, index) => {
-            const verifiedDocuments = (item.documents ?? []).filter(
-              (document) => document.status === "verified",
+            const educationDocuments = (item.documents ?? []).filter(
+              (document) => Boolean(document.url),
             );
             const educationTitle = getEducationTitle(item) || item.institution;
+            const educationDescription = getEducationDescription(item);
 
             return (
               <div key={`${item.year}-${index}`} className="grid gap-1">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span>{item.year}</span>
-                  {verifiedDocuments.map((document) => (
-                    <button
-                      key={document.id}
-                      type="button"
-                      aria-label={`Открыть документ ${document.name}`}
-                      className="inline-flex size-8 items-center justify-center rounded-full bg-[var(--color-accent-soft)] text-[var(--accent-primary)]"
-                      onClick={() => setSelectedDocument({ document, educationTitle })}
-                    >
-                      <DocumentIcon />
-                    </button>
-                  ))}
-                </div>
-                <div>{item.institution}</div>
-                {item.program || item.qualification || item.approach ? (
-                  <div className="type-caption text-[var(--label-secondary)]">
-                    {[item.program, item.qualification, item.approach]
-                      .filter(Boolean)
-                      .join(" · ")}
+                <div>{getEducationYearLabel(item)}</div>
+                <div>{educationDescription}</div>
+                {educationDocuments.length > 0 ? (
+                  <div className="mt-1 flex flex-wrap gap-3">
+                    {educationDocuments.map((document) => (
+                      <ProfileEducationDocumentButton
+                        key={document.id}
+                        document={document}
+                        educationTitle={educationTitle}
+                      />
+                    ))}
                   </div>
                 ) : null}
               </div>
@@ -250,17 +267,12 @@ export function ProfileEducationSection({
       ) : null}
       {shouldClamp ? (
         <div className="mt-4">
-          <ExpandToggle
+          <ExpandableContentToggle
             expanded={isExpanded}
-            onClick={() => setIsExpanded((currentValue) => !currentValue)}
+            onToggle={() => setIsExpanded((currentValue) => !currentValue)}
           />
         </div>
       ) : null}
-      <SpecialistDocumentPreviewModal
-        document={selectedDocument?.document ?? null}
-        educationTitle={selectedDocument?.educationTitle ?? ""}
-        onClose={() => setSelectedDocument(null)}
-      />
     </section>
   );
 }
@@ -284,7 +296,7 @@ export function ProfileContactsSection({
   }
 
   return (
-    <section className="surface-elevated rounded-[28px] p-4 min-[480px]:p-6">
+    <section className="surface-elevated rounded-[28px] p-4 min-[480px]:p-5">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         Контакты
       </h4>
@@ -332,7 +344,7 @@ function TherapyMethodItem({ specialty }: { specialty: string }) {
 
 export function ProfileTherapyMethodsSection({ specialties }: { specialties: string[] }) {
   return (
-    <section className="surface-elevated grid gap-5 rounded-[28px] p-4 min-[480px]:p-6">
+    <section className="surface-elevated grid gap-5 rounded-[28px] p-4 min-[480px]:p-5">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         Метод терапии
       </h4>
@@ -347,7 +359,7 @@ export function ProfileTherapyMethodsSection({ specialties }: { specialties: str
 
 export function ProfileWorkTopicsSection({ workTopics }: { workTopics: string[] }) {
   return (
-    <section className="surface-elevated grid gap-5 rounded-[28px] p-4 min-[480px]:p-6">
+    <section className="surface-elevated grid gap-5 rounded-[28px] p-4 min-[480px]:p-5">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         Работает с темами
       </h4>

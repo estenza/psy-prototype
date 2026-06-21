@@ -61,7 +61,7 @@ export function createPdfDocumentPreviewUrl(fileName: string) {
   context.fill();
 
   context.fillStyle = "#FFFFFF";
-  context.font = "700 34px Helvetica Neue, Arial, sans-serif";
+  context.font = "700 34px Golos Text, Arial, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillText("PDF", pageX + 99, pageY + 70);
@@ -81,7 +81,7 @@ export function createPdfDocumentPreviewUrl(fileName: string) {
   }
 
   context.fillStyle = "#6B7280";
-  context.font = "500 26px Helvetica Neue, Arial, sans-serif";
+  context.font = "500 26px Golos Text, Arial, sans-serif";
   context.textAlign = "center";
   context.textBaseline = "top";
 

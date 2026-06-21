@@ -255,7 +255,7 @@ function SpecialistBirthDateMonthPicker({
             className={cn(
               "relative inline-flex h-10 items-center justify-center rounded-full px-3 type-caption-medium text-[var(--label-primary)] transition-colors",
               !isDisabled
-                ? "hover:bg-[var(--color-accent-soft)]"
+                ? "hover:bg-[var(--accent-primary-soft)]"
                 : "",
               isDisabled
                 ? "cursor-default text-[var(--label-quaternary)]"
@@ -502,7 +502,7 @@ function SpecialistBirthDateYearPicker({
           <button
             key={year}
             aria-selected={isSelected}
-            className="relative inline-flex h-10 items-center justify-center rounded-full px-3 type-caption-medium text-[var(--label-primary)] transition-colors hover:bg-[var(--color-accent-soft)]"
+            className="relative inline-flex h-10 items-center justify-center rounded-full px-3 type-caption-medium text-[var(--label-primary)] transition-colors hover:bg-[var(--accent-primary-soft)]"
             role="option"
             type="button"
             onClick={() => {
@@ -1154,7 +1154,7 @@ export function AdminUserEditorModal({
       )}
 
       {submittedMessage ? (
-        <div className="mt-6 rounded-[20px] bg-[var(--color-accent-soft)] px-4 py-3 type-body text-[var(--accent-primary)]">
+        <div className="mt-6 rounded-[20px] bg-[var(--accent-primary-soft)] px-4 py-3 type-body text-[var(--accent-primary)]">
           {submittedMessage}
         </div>
       ) : null}
@@ -1617,7 +1617,7 @@ export function AdminUserEditorModal({
                             type="button"
                             variant="secondary"
                             size="sm"
-                            className="w-full bg-[var(--color-accent-soft)] text-[var(--accent-primary)] hover:bg-[var(--color-accent-soft-hover)] data-[hovered=true]:bg-[var(--color-accent-soft-hover)]"
+                            className="w-full bg-[var(--accent-primary-soft)] text-[var(--accent-primary)] hover:bg-[var(--accent-primary-soft-hover)] data-[hovered=true]:bg-[var(--accent-primary-soft-hover)]"
                             onPress={handleSpecialistBirthDateCancel}
                           >
                             Отменить
@@ -1823,7 +1823,7 @@ export function AdminUserEditorModal({
                         key={specialty}
                         color="default"
                         variant="soft"
-                        className="gap-1 rounded-full bg-[var(--color-accent-soft)] px-3 text-[var(--accent-primary)]"
+                        className="gap-1 rounded-full bg-[var(--accent-primary-soft)] px-3 text-[var(--accent-primary)]"
                       >
                         <Chip.Label className="type-body">
                           {specialty}
@@ -1934,7 +1934,7 @@ export function AdminUserEditorModal({
                         key={workTopic}
                         color="default"
                         variant="soft"
-                        className="gap-1 rounded-full bg-[var(--color-accent-soft)] px-3 text-[var(--accent-primary)]"
+                        className="gap-1 rounded-full bg-[var(--accent-primary-soft)] px-3 text-[var(--accent-primary)]"
                       >
                         <Chip.Label className="type-body">
                           {workTopic}
