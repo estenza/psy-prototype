@@ -132,6 +132,19 @@ export function IgnoreAuthorIcon() {
   );
 }
 
+export function CircleBanIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M10 1.25C14.8325 1.25 18.75 5.16751 18.75 10C18.75 14.8325 14.8325 18.75 10 18.75C5.16751 18.75 1.25 14.8325 1.25 10C1.25 5.16751 5.16751 1.25 10 1.25ZM5.43164 15.6279C6.67862 16.6414 8.26789 17.25 10 17.25C14.0041 17.25 17.25 14.0041 17.25 10C17.25 8.26789 16.6414 6.67862 15.6279 5.43164L5.43164 15.6279ZM10 2.75C5.99594 2.75 2.75 5.99594 2.75 10C2.75 11.7316 3.35816 13.3206 4.37109 14.5674L14.5674 4.37109C13.3206 3.35816 11.7316 2.75 10 2.75Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 export function NotIgnoreAuthorIcon() {
   return (
     <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" aria-hidden="true">

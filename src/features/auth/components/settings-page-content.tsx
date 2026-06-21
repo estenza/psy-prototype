@@ -6,7 +6,7 @@ import { startTransition, useEffect, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { ThemePreferenceCard } from "@/components/theme/theme-preference-card";
 import { buttonClassName } from "@/components/ui/button-styles";
-import { IgnoreAuthorIcon } from "@/components/ui/icons";
+import { CircleBanIcon, IgnoreAuthorIcon } from "@/components/ui/icons";
 import { AuthField } from "@/features/auth/components/auth-field";
 import { IgnoredAuthorsSettingsCard } from "@/features/auth/components/ignored-authors-settings-card";
 import { SettingsDeleteAccountButton } from "@/features/auth/components/settings-delete-account-button";
@@ -135,7 +135,11 @@ function PrivacyAndSafetySubsectionIcon({
 }: {
   subsectionId: PrivacyAndSafetySubsectionId;
 }) {
-  if (subsectionId === "ignored_authors" || subsectionId === "blocked_authors") {
+  if (subsectionId === "blocked_authors") {
+    return <CircleBanIcon />;
+  }
+
+  if (subsectionId === "ignored_authors") {
     return <IgnoreAuthorIcon />;
   }
 
