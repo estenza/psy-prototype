@@ -429,29 +429,31 @@ export function AuthOnboarding({
             </p>
           ) : null}
 
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            className="w-full"
-            disabled={isSubmitting || isGeneratingName}
-            onClick={() => {
-              void generateAnotherDisplayName();
-            }}
-          >
-            {isGeneratingName ? "Генерируем..." : "Сгенерировать другое имя"}
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="md"
+              className="w-full"
+              disabled={isSubmitting || isGeneratingName}
+              onClick={() => {
+                void generateAnotherDisplayName();
+              }}
+            >
+              {isGeneratingName ? "Генерируем..." : "Сгенерировать другое имя"}
+            </Button>
 
-          <Button
-            type="submit"
-            variant="primary"
-            size="md"
-            className="w-full"
-            disabled={isSubmitting || isGeneratingName}
-            isLoading={isSubmitting}
-          >
-            Продолжить с этим
-          </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="md"
+              className="w-full"
+              disabled={isSubmitting || isGeneratingName}
+              isLoading={isSubmitting}
+            >
+              Продолжить с этим
+            </Button>
+          </div>
 
           <p className="type-caption text-left text-label-tertiary">
             Отображаемое имя можно будет поменять позже в любой момент
