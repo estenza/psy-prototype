@@ -81,7 +81,7 @@ function buildPoolConfig(): PoolConfig {
   };
 }
 
-export const LATEST_AUTH_POSTGRES_MIGRATION = "0019_specialist_application_rejected_status";
+export const LATEST_AUTH_POSTGRES_MIGRATION = "0024_content_reports_mvp";
 const AUTH_POSTGRES_MIGRATION_LOCK_ID = 825441337;
 const AUTH_POSTGRES_MIGRATIONS_DIR = join(process.cwd(), "database", "migrations");
 

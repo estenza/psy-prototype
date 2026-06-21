@@ -225,10 +225,13 @@ function createSpecialistApplicationsTable(database: DatabaseSync) {
       submitted_at TEXT NOT NULL,
       reviewed_at TEXT,
       reviewed_by_user_id TEXT,
+      viewed_at TEXT,
+      viewed_by_user_id TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL,
-      FOREIGN KEY (reviewed_by_user_id) REFERENCES users (id) ON DELETE SET NULL
+      FOREIGN KEY (reviewed_by_user_id) REFERENCES users (id) ON DELETE SET NULL,
+      FOREIGN KEY (viewed_by_user_id) REFERENCES users (id) ON DELETE SET NULL
     );
 
     CREATE INDEX IF NOT EXISTS specialist_applications_status_submitted_idx
@@ -239,6 +242,47 @@ function createSpecialistApplicationsTable(database: DatabaseSync) {
 
     CREATE INDEX IF NOT EXISTS specialist_applications_email_submitted_idx
       ON specialist_applications (email, submitted_at DESC);
+  `);
+}
+
+function ensureSpecialistApplicationsTableColumns(database: DatabaseSync) {
+  const columns = new Set(
+    readTableColumns(database, "specialist_applications").map((column) => column.name),
+  );
+
+  if (!columns.has("viewed_at")) {
+    database.exec("ALTER TABLE specialist_applications ADD COLUMN viewed_at TEXT;");
+  }
+
+  if (!columns.has("viewed_by_user_id")) {
+    database.exec("ALTER TABLE specialist_applications ADD COLUMN viewed_by_user_id TEXT;");
+  }
+
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS specialist_applications_new_submitted_idx
+      ON specialist_applications (submitted_at DESC)
+      WHERE status IN ('pending_review', 'pending_changes')
+        AND viewed_at IS NULL;
+  `);
+}
+
+function repairDuplicateActiveSpecialistApplications(database: DatabaseSync) {
+  database.exec(`
+    DELETE FROM specialist_applications
+    WHERE id IN (
+      SELECT id
+      FROM (
+        SELECT
+          id,
+          row_number() OVER (
+            PARTITION BY lower(email)
+            ORDER BY submitted_at DESC, updated_at DESC, id DESC
+          ) AS duplicate_rank
+        FROM specialist_applications
+        WHERE status IN ('pending_review', 'pending_changes')
+      )
+      WHERE duplicate_rank > 1
+    );
   `);
 }
 
@@ -269,6 +313,8 @@ function migrateSpecialistApplicationsRejectedStatus(database: DatabaseSync) {
       submitted_at,
       reviewed_at,
       reviewed_by_user_id,
+      viewed_at,
+      viewed_by_user_id,
       created_at,
       updated_at
     )
@@ -282,6 +328,8 @@ function migrateSpecialistApplicationsRejectedStatus(database: DatabaseSync) {
       submitted_at,
       reviewed_at,
       reviewed_by_user_id,
+      NULL,
+      NULL,
       created_at,
       updated_at
     FROM specialist_applications_legacy_status;
@@ -300,7 +348,7 @@ function createSpecialistApplicationId(database: DatabaseSync) {
   for (let attempt = 0; attempt < 12; attempt += 1) {
     const id = String(randomInt(SPECIALIST_APPLICATION_ID_MIN, SPECIALIST_APPLICATION_ID_MAX));
     const row = database
-      .prepare("SELECT 1 AS exists FROM specialist_applications WHERE id = ? LIMIT 1")
+      .prepare("SELECT 1 AS record_exists FROM specialist_applications WHERE id = ? LIMIT 1")
       .get(id);
 
     if (!row) {
@@ -550,6 +598,25 @@ function createUserIgnoredAuthorsTable(database: DatabaseSync) {
   `);
 }
 
+function createUserBlockedAuthorsTable(database: DatabaseSync) {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS user_blocked_authors (
+      user_id TEXT NOT NULL,
+      blocked_user_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, blocked_user_id),
+      FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+      FOREIGN KEY (blocked_user_id) REFERENCES users (id) ON DELETE CASCADE,
+      CHECK (user_id <> blocked_user_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS user_blocked_authors_user_id_idx
+      ON user_blocked_authors (user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS user_blocked_authors_blocked_user_id_idx
+      ON user_blocked_authors (blocked_user_id);
+  `);
+}
+
 function createUserBookmarksTable(database: DatabaseSync) {
   database.exec(`
     CREATE TABLE IF NOT EXISTS user_bookmarked_posts (
@@ -609,6 +676,7 @@ function createNotificationsTables(database: DatabaseSync) {
       direct_replies_enabled INTEGER NOT NULL DEFAULT 1 CHECK (direct_replies_enabled IN (0, 1)),
       followed_post_replies_enabled INTEGER NOT NULL DEFAULT 1 CHECK (followed_post_replies_enabled IN (0, 1)),
       followed_author_posts_enabled INTEGER NOT NULL DEFAULT 1 CHECK (followed_author_posts_enabled IN (0, 1)),
+      new_followers_enabled INTEGER NOT NULL DEFAULT 1 CHECK (new_followers_enabled IN (0, 1)),
       system_messages_enabled INTEGER NOT NULL DEFAULT 1 CHECK (system_messages_enabled IN (0, 1)),
       updated_at TEXT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
@@ -684,6 +752,17 @@ function migrateNotificationPreferenceColumns(database: DatabaseSync) {
     "bookmarked_post_replies_enabled",
     "followed_post_replies_enabled",
   );
+
+  const columns = new Set(
+    readTableColumns(database, "user_notification_preferences").map((column) => column.name),
+  );
+
+  if (!columns.has("new_followers_enabled")) {
+    database.exec(`
+      ALTER TABLE user_notification_preferences
+        ADD COLUMN new_followers_enabled INTEGER NOT NULL DEFAULT 1 CHECK (new_followers_enabled IN (0, 1));
+    `);
+  }
 }
 
 function migrateNotificationOutboxEventTypes(database: DatabaseSync) {
@@ -884,7 +963,15 @@ function createContentReportsTable(database: DatabaseSync) {
   database.exec(`
     CREATE TABLE IF NOT EXISTS content_reports (
       id TEXT PRIMARY KEY,
-      object_type TEXT NOT NULL CHECK (object_type IN ('post', 'comment')),
+      object_type TEXT NOT NULL CHECK (
+        object_type IN (
+          'post',
+          'comment',
+          'expert_post',
+          'specialist_article',
+          'specialist_profile'
+        )
+      ),
       object_id TEXT NOT NULL,
       post_id TEXT,
       comment_id TEXT,
@@ -892,20 +979,25 @@ function createContentReportsTable(database: DatabaseSync) {
       content_author_user_id TEXT NOT NULL,
       reason TEXT NOT NULL CHECK (
         reason IN (
-          'spam',
-          'abuse',
-          'illegal',
-          'pornography',
-          'violence',
+          'abuse_threats',
+          'unsafe_communication',
+          'dangerous_advice',
+          'self_harm_violence',
+          'spam_fraud',
+          'privacy',
           'misleading',
-          'politics',
           'other'
         )
       ),
       details TEXT,
-      status TEXT NOT NULL DEFAULT 'open' CHECK (
-        status IN ('open', 'reviewed', 'dismissed', 'action_taken')
+      status TEXT NOT NULL DEFAULT 'new' CHECK (
+        status IN ('new', 'in_review', 'accepted', 'rejected', 'closed')
       ),
+      priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('normal', 'high')),
+      target_snapshot_title TEXT,
+      target_snapshot_text TEXT,
+      target_snapshot_metadata TEXT,
+      admin_note TEXT,
       resolved_by_user_id TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
@@ -915,6 +1007,8 @@ function createContentReportsTable(database: DatabaseSync) {
         (object_type = 'post' AND post_id = object_id AND comment_id IS NULL)
         OR
         (object_type = 'comment' AND comment_id = object_id AND post_id IS NOT NULL)
+        OR
+        (object_type IN ('expert_post', 'specialist_article', 'specialist_profile'))
       ),
       FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
       FOREIGN KEY (comment_id) REFERENCES post_comments (id) ON DELETE CASCADE,
@@ -931,10 +1025,163 @@ function createContentReportsTable(database: DatabaseSync) {
       ON content_reports (object_type, created_at DESC);
     CREATE INDEX IF NOT EXISTS content_reports_reason_idx
       ON content_reports (reason, created_at DESC);
+    CREATE INDEX IF NOT EXISTS content_reports_priority_idx
+      ON content_reports (priority, created_at DESC);
+    CREATE INDEX IF NOT EXISTS content_reports_object_idx
+      ON content_reports (object_type, object_id);
     CREATE INDEX IF NOT EXISTS content_reports_reporter_user_id_idx
       ON content_reports (reporter_user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS content_reports_content_author_user_id_idx
       ON content_reports (content_author_user_id, created_at DESC);
+  `);
+}
+
+function migrateContentReportsTable(database: DatabaseSync) {
+  if (!tableExists(database, "content_reports")) {
+    return;
+  }
+
+  const columns = new Set(readTableColumns(database, "content_reports").map((column) => column.name));
+  const schemaRow = database
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'content_reports' LIMIT 1")
+    .get() as { sql?: string } | undefined;
+  const tableSql = schemaRow?.sql ?? "";
+  const isModern =
+    columns.has("priority")
+    && columns.has("target_snapshot_title")
+    && columns.has("target_snapshot_text")
+    && columns.has("target_snapshot_metadata")
+    && columns.has("admin_note")
+    && tableSql.includes("self_harm_violence");
+
+  if (isModern) {
+    return;
+  }
+
+  database.exec(`
+    PRAGMA foreign_keys = OFF;
+
+    CREATE TABLE IF NOT EXISTS content_reports_next (
+      id TEXT PRIMARY KEY,
+      object_type TEXT NOT NULL CHECK (
+        object_type IN (
+          'post',
+          'comment',
+          'expert_post',
+          'specialist_article',
+          'specialist_profile'
+        )
+      ),
+      object_id TEXT NOT NULL,
+      post_id TEXT,
+      comment_id TEXT,
+      reporter_user_id TEXT NOT NULL,
+      content_author_user_id TEXT NOT NULL,
+      reason TEXT NOT NULL CHECK (
+        reason IN (
+          'abuse_threats',
+          'unsafe_communication',
+          'dangerous_advice',
+          'self_harm_violence',
+          'spam_fraud',
+          'privacy',
+          'misleading',
+          'other'
+        )
+      ),
+      details TEXT,
+      status TEXT NOT NULL DEFAULT 'new' CHECK (
+        status IN ('new', 'in_review', 'accepted', 'rejected', 'closed')
+      ),
+      priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('normal', 'high')),
+      target_snapshot_title TEXT,
+      target_snapshot_text TEXT,
+      target_snapshot_metadata TEXT,
+      admin_note TEXT,
+      resolved_by_user_id TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      resolved_at TEXT,
+      UNIQUE (object_type, object_id, reporter_user_id),
+      CHECK (
+        (object_type = 'post' AND post_id = object_id AND comment_id IS NULL)
+        OR
+        (object_type = 'comment' AND comment_id = object_id AND post_id IS NOT NULL)
+        OR
+        (object_type IN ('expert_post', 'specialist_article', 'specialist_profile'))
+      ),
+      FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
+      FOREIGN KEY (comment_id) REFERENCES post_comments (id) ON DELETE CASCADE,
+      FOREIGN KEY (reporter_user_id) REFERENCES users (id) ON DELETE CASCADE,
+      FOREIGN KEY (content_author_user_id) REFERENCES users (id) ON DELETE CASCADE,
+      FOREIGN KEY (resolved_by_user_id) REFERENCES users (id) ON DELETE SET NULL
+    );
+
+    INSERT OR IGNORE INTO content_reports_next (
+      id,
+      object_type,
+      object_id,
+      post_id,
+      comment_id,
+      reporter_user_id,
+      content_author_user_id,
+      reason,
+      details,
+      status,
+      priority,
+      target_snapshot_title,
+      target_snapshot_text,
+      target_snapshot_metadata,
+      admin_note,
+      resolved_by_user_id,
+      created_at,
+      updated_at,
+      resolved_at
+    )
+    SELECT
+      content_reports.id,
+      content_reports.object_type,
+      content_reports.object_id,
+      content_reports.post_id,
+      content_reports.comment_id,
+      content_reports.reporter_user_id,
+      content_reports.content_author_user_id,
+      CASE content_reports.reason
+        WHEN 'spam' THEN 'spam_fraud'
+        WHEN 'abuse' THEN 'abuse_threats'
+        WHEN 'violence' THEN 'self_harm_violence'
+        WHEN 'misleading' THEN 'misleading'
+        ELSE 'other'
+      END,
+      content_reports.details,
+      CASE content_reports.status
+        WHEN 'reviewed' THEN 'in_review'
+        WHEN 'dismissed' THEN 'rejected'
+        WHEN 'action_taken' THEN 'accepted'
+        ELSE 'new'
+      END,
+      CASE
+        WHEN content_reports.reason = 'violence' THEN 'high'
+        ELSE 'normal'
+      END,
+      posts.title,
+      COALESCE(posts.excerpt, post_comments.body_text),
+      NULL,
+      NULL,
+      content_reports.resolved_by_user_id,
+      content_reports.created_at,
+      content_reports.updated_at,
+      content_reports.resolved_at
+    FROM content_reports
+    LEFT JOIN posts
+      ON posts.id = content_reports.post_id
+    LEFT JOIN post_comments
+      ON post_comments.id = content_reports.comment_id;
+
+    DROP TABLE content_reports;
+    ALTER TABLE content_reports_next RENAME TO content_reports;
+
+    PRAGMA foreign_keys = ON;
   `);
 }
 
@@ -1109,14 +1356,18 @@ function initializeDatabase(database: DatabaseSync) {
   repairSpecialistModeratorFlags(database);
   createSpecialistApplicationsTable(database);
   migrateSpecialistApplicationsRejectedStatus(database);
+  ensureSpecialistApplicationsTableColumns(database);
   repairPendingSpecialistApplicationRecords(database);
+  repairDuplicateActiveSpecialistApplications(database);
   migrateLegacyPostTables(database);
   createPostsTable(database);
   ensurePostsTableColumns(database);
   createUserIgnoredAuthorsTable(database);
+  createUserBlockedAuthorsTable(database);
   createUserBookmarksTable(database);
   createUserFollowsTable(database);
   createPostCommentsTables(database);
+  migrateContentReportsTable(database);
   createContentReportsTable(database);
   migrateLegacyNotificationTypes(database);
   createNotificationsTables(database);

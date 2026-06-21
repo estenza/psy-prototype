@@ -223,4 +223,29 @@ jobs:
 
       - name: Smoke check production health
         run: |
-          curl --fail --show-error --silent --location --retry 5 --retry-delay 3 https://vnutri.live/api/health
+          curl --fail --show-error --silent --location --retry 5 --retry-delay 3 \
+            --output /tmp/production-health.json \
+            https://vnutri.live/api/health
+
+          node <<'NODE'
+          const fs = require("node:fs");
+          const response = JSON.parse(fs.readFileSync("/tmp/production-health.json", "utf8"));
+
+          const checks = [
+            ["status", response.status === "ok"],
+            ["db", response.db === "ok"],
+            ["appEnv", response.appEnv === "production"],
+            ["migration", typeof response.migration === "string" && response.migration.length > 0],
+          ];
+
+          const failedChecks = checks
+            .filter(([, passed]) => !passed)
+            .map(([name]) => name);
+
+          if (failedChecks.length > 0) {
+            console.error(`::error::Production health check failed: ${failedChecks.join(", ")}`);
+            process.exit(1);
+          }
+
+          console.log(`Production health is ok: env=${response.appEnv}, db=${response.db}, migration=${response.migration}, commit=${response.commit || "unknown"}.`);
+          NODE
