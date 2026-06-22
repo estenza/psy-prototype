@@ -4,6 +4,7 @@ import { toast } from "@/components/feedback/toast";
 import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
+  CircleBanIcon,
   FlagIcon,
   IgnoreAuthorIcon,
   LinkActionIcon,
@@ -127,7 +128,7 @@ export function ProfileMoreMenu({
       {
         id: "block",
         label: "В черный список",
-        icon: <IgnoreAuthorIcon />,
+        icon: <CircleBanIcon />,
         onSelect: () => {
           void runIfAuthorized(async () => {
             await requestBlockAuthor(userId);

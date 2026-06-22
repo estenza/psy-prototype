@@ -51,9 +51,51 @@ type SettingsMenuContentProps = {
   showNavigation?: boolean;
 };
 
+type SettingsMobileHeaderModel = {
+  backHref: string;
+  title: string;
+};
+
 const settingsPrimaryCardHeightClassName =
   "min-[720px]:min-h-[calc(100dvh-var(--app-header-height)-92px-40px)]";
 const settingsEmbeddedPanelClassName = "h-full min-h-0 overflow-hidden";
+
+function getSettingsMobileHeaderModel({
+  activeAccountSubsectionId,
+  activePrivacyAndSafetySubsectionId,
+  activeSectionTitle,
+}: {
+  activeAccountSubsectionId?: AccountSubsectionId;
+  activePrivacyAndSafetySubsectionId?: PrivacyAndSafetySubsectionId;
+  activeSectionTitle: string;
+}): SettingsMobileHeaderModel {
+  const activeAccountSubsection = ACCOUNT_SUBSECTIONS.find(
+    (subsection) => subsection.id === activeAccountSubsectionId,
+  );
+
+  if (activeAccountSubsection) {
+    return {
+      backHref: "/settings/account",
+      title: activeAccountSubsection.title,
+    };
+  }
+
+  const activePrivacyAndSafetySubsection = PRIVACY_AND_SAFETY_SUBSECTIONS.find(
+    (subsection) => subsection.id === activePrivacyAndSafetySubsectionId,
+  );
+
+  if (activePrivacyAndSafetySubsection) {
+    return {
+      backHref: "/settings/privacy_and_safety",
+      title: activePrivacyAndSafetySubsection.title,
+    };
+  }
+
+  return {
+    backHref: "/settings",
+    title: activeSectionTitle,
+  };
+}
 
 export function SettingsDesktopRedirect() {
   const router = useRouter();
@@ -375,6 +417,7 @@ export function SettingsPageContent({
   ignoredAuthors,
   notificationPreferences,
 }: SettingsPageContentProps) {
+  const router = useRouter();
   const [email, setEmail] = useState(currentUser.email);
   const activeSection = SETTINGS_SECTIONS.find((section) => section.id === activeSectionId)
     ?? DEFAULT_SETTINGS_SECTION;
@@ -384,10 +427,28 @@ export function SettingsPageContent({
   const activeAccountSubsection = ACCOUNT_SUBSECTIONS.find(
     (subsection) => subsection.id === activeAccountSubsectionId,
   );
+  const mobileHeader = getSettingsMobileHeaderModel({
+    activeAccountSubsectionId,
+    activePrivacyAndSafetySubsectionId,
+    activeSectionTitle: activeSection.title,
+  });
+
+  function handleMobileHeaderBack() {
+    startTransition(() => {
+      router.push(mobileHeader.backHref);
+    });
+  }
 
   return (
     <section className="w-full min-w-0 min-[480px]:min-h-[calc(100dvh-var(--app-header-height))]">
       <div className="min-w-0 min-[480px]:min-h-[calc(100dvh-var(--app-header-height))]">
+        <div className="min-[720px]:hidden">
+          <PageHeader
+            onBack={handleMobileHeaderBack}
+            title={mobileHeader.title}
+          />
+        </div>
+
         <div className="hidden min-[720px]:mb-0 min-[720px]:block min-[720px]:w-[320px]">
           <SettingsMenuContent
             activeAccountSubsectionId={activeAccountSubsectionId}

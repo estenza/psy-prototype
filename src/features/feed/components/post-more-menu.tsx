@@ -8,6 +8,7 @@ import { ResponsiveActionMenu } from "@/components/ui/responsive-action-menu";
 import {
   ArrowTurnRightIcon,
   BellIcon,
+  CircleBanIcon,
   DeleteOutlineIcon,
   EditOutlineIcon,
   EyeOffIcon,
@@ -58,7 +59,8 @@ function resolveMenuIcon(actionId: PostMenuActionId) {
   if (actionId === "follow-author") return <PersonPlusIcon />;
   if (actionId === "follow") return <BellIcon />;
   if (actionId === "profile-favorite") return <ArrowTurnRightIcon />;
-  if (actionId === "hide" || actionId === "block-author") return <IgnoreAuthorIcon />;
+  if (actionId === "hide") return <IgnoreAuthorIcon />;
+  if (actionId === "block-author") return <CircleBanIcon />;
   if (actionId === "report") return <FlagIcon />;
   return <EyeOffIcon />;
 }

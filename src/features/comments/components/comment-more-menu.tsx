@@ -4,10 +4,10 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
+  CircleBanIcon,
   DeleteOutlineIcon,
   EditOutlineIcon,
   FlagIcon,
-  IgnoreAuthorIcon,
 } from "@/components/ui/icons";
 import { MoreMenuButton } from "@/components/ui/more-menu-button";
 import { ResponsiveActionMenu } from "@/components/ui/responsive-action-menu";
@@ -98,7 +98,7 @@ export function CommentMoreMenu({
           {
             id: "block",
             label: "Заблокировать",
-            icon: <IgnoreAuthorIcon />,
+            icon: <CircleBanIcon />,
             disabled: false,
             onSelect: onBlock,
           },
