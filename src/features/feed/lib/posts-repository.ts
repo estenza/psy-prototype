@@ -56,6 +56,7 @@ type PostRow = {
   viewer_liked: boolean | number | null;
   viewer_bookmarked: boolean | number | null;
   viewer_profile_favorite: boolean | number | null;
+  viewer_author_following?: boolean | number | null;
   feed_priority?: boolean | number | string | null;
 };
 
@@ -368,6 +369,7 @@ function mapPost(row: PostRow, currentUser: SessionUser | null): Post {
       views: row.views_count,
     },
     viewer: {
+      authorFollowing: readBoolean(row.viewer_author_following),
       isAuthor,
       liked: readBoolean(row.viewer_liked),
       bookmarked: readBoolean(row.viewer_bookmarked),
@@ -489,6 +491,7 @@ export async function listPostsPage(
         CASE WHEN viewer_reaction.id IS NULL THEN FALSE ELSE TRUE END AS viewer_liked,
         CASE WHEN viewer_bookmark.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_bookmarked,
         CASE WHEN viewer_profile_favorite.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_profile_favorite,
+        CASE WHEN followed_author.followed_user_id IS NULL THEN FALSE ELSE TRUE END AS viewer_author_following,
         CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END AS feed_priority
       FROM posts
       INNER JOIN users ON users.id = posts.author_user_id
@@ -570,6 +573,7 @@ export async function listPostsPage(
         CASE WHEN viewer_reaction.id IS NULL THEN 0 ELSE 1 END AS viewer_liked,
         CASE WHEN viewer_bookmark.post_id IS NULL THEN 0 ELSE 1 END AS viewer_bookmarked,
         CASE WHEN viewer_profile_favorite.post_id IS NULL THEN 0 ELSE 1 END AS viewer_profile_favorite,
+        CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END AS viewer_author_following,
         CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END AS feed_priority
       FROM posts
       INNER JOIN users ON users.id = posts.author_user_id
@@ -670,7 +674,8 @@ export async function listPostsByAuthorUserId(
         ${PG_POST_COLUMNS},
         CASE WHEN viewer_reaction.id IS NULL THEN FALSE ELSE TRUE END AS viewer_liked,
         CASE WHEN viewer_bookmark.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_bookmarked,
-        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_profile_favorite
+        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_profile_favorite,
+        CASE WHEN followed_author.followed_user_id IS NULL THEN FALSE ELSE TRUE END AS viewer_author_following
       FROM posts
       INNER JOIN users ON users.id = posts.author_user_id
       LEFT JOIN post_reactions AS viewer_reaction
@@ -683,6 +688,9 @@ export async function listPostsByAuthorUserId(
       LEFT JOIN user_bookmarked_posts AS viewer_bookmark
         ON viewer_bookmark.post_id = posts.id
         AND viewer_bookmark.user_id = $2
+      LEFT JOIN user_followed_authors AS followed_author
+        ON followed_author.follower_user_id = $2
+        AND followed_author.followed_user_id = posts.author_user_id
       WHERE posts.author_user_id = $1
         AND posts.status = 'published'
       ORDER BY posts.created_at DESC`,
@@ -703,7 +711,8 @@ export async function listPostsByAuthorUserId(
         users.specialist_status AS author_specialist_status,
         CASE WHEN viewer_reaction.id IS NULL THEN 0 ELSE 1 END AS viewer_liked,
         CASE WHEN viewer_bookmark.post_id IS NULL THEN 0 ELSE 1 END AS viewer_bookmarked,
-        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN 0 ELSE 1 END AS viewer_profile_favorite
+        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN 0 ELSE 1 END AS viewer_profile_favorite,
+        CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END AS viewer_author_following
       FROM posts
       INNER JOIN users ON users.id = posts.author_user_id
       LEFT JOIN post_reactions AS viewer_reaction
@@ -716,11 +725,20 @@ export async function listPostsByAuthorUserId(
       LEFT JOIN user_bookmarked_posts AS viewer_bookmark
         ON viewer_bookmark.post_id = posts.id
         AND viewer_bookmark.user_id = ?
+      LEFT JOIN user_followed_authors AS followed_author
+        ON followed_author.follower_user_id = ?
+        AND followed_author.followed_user_id = posts.author_user_id
       WHERE posts.author_user_id = ?
         AND posts.status = 'published'
       ORDER BY posts.created_at DESC`,
     )
-    .all(currentUser?.id ?? null, currentUser?.id ?? null, currentUser?.id ?? null, authorUserId) as PostRow[];
+    .all(
+      currentUser?.id ?? null,
+      currentUser?.id ?? null,
+      currentUser?.id ?? null,
+      currentUser?.id ?? null,
+      authorUserId,
+    ) as PostRow[];
 
   return rows.map((row) => mapPost(row, currentUser));
 }
@@ -735,7 +753,8 @@ export async function listProfileFavoritePostsByUserId(
         ${PG_POST_COLUMNS},
         CASE WHEN viewer_reaction.id IS NULL THEN FALSE ELSE TRUE END AS viewer_liked,
         CASE WHEN viewer_bookmark.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_bookmarked,
-        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_profile_favorite
+        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_profile_favorite,
+        CASE WHEN followed_author.followed_user_id IS NULL THEN FALSE ELSE TRUE END AS viewer_author_following
       FROM user_profile_favorite_posts AS profile_favorite
       INNER JOIN posts ON posts.id = profile_favorite.post_id
       INNER JOIN users ON users.id = posts.author_user_id
@@ -749,6 +768,9 @@ export async function listProfileFavoritePostsByUserId(
       LEFT JOIN user_bookmarked_posts AS viewer_bookmark
         ON viewer_bookmark.post_id = posts.id
         AND viewer_bookmark.user_id = $2
+      LEFT JOIN user_followed_authors AS followed_author
+        ON followed_author.follower_user_id = $2
+        AND followed_author.followed_user_id = posts.author_user_id
       LEFT JOIN user_ignored_authors AS ignored_author
         ON ignored_author.user_id = $2
         AND ignored_author.ignored_user_id = posts.author_user_id
@@ -777,7 +799,8 @@ export async function listProfileFavoritePostsByUserId(
         users.specialist_status AS author_specialist_status,
         CASE WHEN viewer_reaction.id IS NULL THEN 0 ELSE 1 END AS viewer_liked,
         CASE WHEN viewer_bookmark.post_id IS NULL THEN 0 ELSE 1 END AS viewer_bookmarked,
-        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN 0 ELSE 1 END AS viewer_profile_favorite
+        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN 0 ELSE 1 END AS viewer_profile_favorite,
+        CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END AS viewer_author_following
       FROM user_profile_favorite_posts AS profile_favorite
       INNER JOIN posts ON posts.id = profile_favorite.post_id
       INNER JOIN users ON users.id = posts.author_user_id
@@ -791,6 +814,9 @@ export async function listProfileFavoritePostsByUserId(
       LEFT JOIN user_bookmarked_posts AS viewer_bookmark
         ON viewer_bookmark.post_id = posts.id
         AND viewer_bookmark.user_id = ?
+      LEFT JOIN user_followed_authors AS followed_author
+        ON followed_author.follower_user_id = ?
+        AND followed_author.followed_user_id = posts.author_user_id
       LEFT JOIN user_ignored_authors AS ignored_author
         ON ignored_author.user_id = ?
         AND ignored_author.ignored_user_id = posts.author_user_id
@@ -804,6 +830,7 @@ export async function listProfileFavoritePostsByUserId(
       ORDER BY profile_favorite.created_at DESC`,
     )
     .all(
+      currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,
@@ -825,7 +852,8 @@ export async function listBookmarkedPostsByUserId(
         ${PG_POST_COLUMNS},
         CASE WHEN viewer_reaction.id IS NULL THEN FALSE ELSE TRUE END AS viewer_liked,
         CASE WHEN viewer_bookmark.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_bookmarked,
-        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_profile_favorite
+        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_profile_favorite,
+        CASE WHEN followed_author.followed_user_id IS NULL THEN FALSE ELSE TRUE END AS viewer_author_following
       FROM user_bookmarked_posts AS bookmark
       INNER JOIN posts ON posts.id = bookmark.post_id
       INNER JOIN users ON users.id = posts.author_user_id
@@ -839,6 +867,9 @@ export async function listBookmarkedPostsByUserId(
       LEFT JOIN user_profile_favorite_posts AS viewer_profile_favorite
         ON viewer_profile_favorite.post_id = posts.id
         AND viewer_profile_favorite.user_id = $2
+      LEFT JOIN user_followed_authors AS followed_author
+        ON followed_author.follower_user_id = $2
+        AND followed_author.followed_user_id = posts.author_user_id
       LEFT JOIN user_ignored_authors AS ignored_author
         ON ignored_author.user_id = $2
         AND ignored_author.ignored_user_id = posts.author_user_id
@@ -867,7 +898,8 @@ export async function listBookmarkedPostsByUserId(
         users.specialist_status AS author_specialist_status,
         CASE WHEN viewer_reaction.id IS NULL THEN 0 ELSE 1 END AS viewer_liked,
         CASE WHEN viewer_bookmark.post_id IS NULL THEN 0 ELSE 1 END AS viewer_bookmarked,
-        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN 0 ELSE 1 END AS viewer_profile_favorite
+        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN 0 ELSE 1 END AS viewer_profile_favorite,
+        CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END AS viewer_author_following
       FROM user_bookmarked_posts AS bookmark
       INNER JOIN posts ON posts.id = bookmark.post_id
       INNER JOIN users ON users.id = posts.author_user_id
@@ -881,6 +913,9 @@ export async function listBookmarkedPostsByUserId(
       LEFT JOIN user_profile_favorite_posts AS viewer_profile_favorite
         ON viewer_profile_favorite.post_id = posts.id
         AND viewer_profile_favorite.user_id = ?
+      LEFT JOIN user_followed_authors AS followed_author
+        ON followed_author.follower_user_id = ?
+        AND followed_author.followed_user_id = posts.author_user_id
       LEFT JOIN user_ignored_authors AS ignored_author
         ON ignored_author.user_id = ?
         AND ignored_author.ignored_user_id = posts.author_user_id
@@ -894,6 +929,7 @@ export async function listBookmarkedPostsByUserId(
       ORDER BY bookmark.created_at DESC`,
     )
     .all(
+      currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,
@@ -915,7 +951,8 @@ export async function findPostById(postId: string, currentUser: SessionUser | nu
           ${PG_POST_COLUMNS},
           CASE WHEN viewer_reaction.id IS NULL THEN FALSE ELSE TRUE END AS viewer_liked,
           CASE WHEN viewer_bookmark.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_bookmarked,
-          CASE WHEN viewer_profile_favorite.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_profile_favorite
+          CASE WHEN viewer_profile_favorite.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_profile_favorite,
+          CASE WHEN followed_author.followed_user_id IS NULL THEN FALSE ELSE TRUE END AS viewer_author_following
         FROM posts
         INNER JOIN users ON users.id = posts.author_user_id
         LEFT JOIN post_reactions AS viewer_reaction
@@ -928,6 +965,9 @@ export async function findPostById(postId: string, currentUser: SessionUser | nu
         LEFT JOIN user_bookmarked_posts AS viewer_bookmark
           ON viewer_bookmark.post_id = posts.id
           AND viewer_bookmark.user_id = $2
+        LEFT JOIN user_followed_authors AS followed_author
+          ON followed_author.follower_user_id = $2
+          AND followed_author.followed_user_id = posts.author_user_id
          WHERE posts.id = $1
            AND (
              posts.status = 'published'
@@ -953,7 +993,8 @@ export async function findPostById(postId: string, currentUser: SessionUser | nu
         users.specialist_status AS author_specialist_status,
         CASE WHEN viewer_reaction.id IS NULL THEN 0 ELSE 1 END AS viewer_liked,
         CASE WHEN viewer_bookmark.post_id IS NULL THEN 0 ELSE 1 END AS viewer_bookmarked,
-        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN 0 ELSE 1 END AS viewer_profile_favorite
+        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN 0 ELSE 1 END AS viewer_profile_favorite,
+        CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END AS viewer_author_following
       FROM posts
       INNER JOIN users ON users.id = posts.author_user_id
       LEFT JOIN post_reactions AS viewer_reaction
@@ -966,6 +1007,9 @@ export async function findPostById(postId: string, currentUser: SessionUser | nu
       LEFT JOIN user_bookmarked_posts AS viewer_bookmark
         ON viewer_bookmark.post_id = posts.id
         AND viewer_bookmark.user_id = ?
+      LEFT JOIN user_followed_authors AS followed_author
+        ON followed_author.follower_user_id = ?
+        AND followed_author.followed_user_id = posts.author_user_id
       WHERE posts.id = ?
         AND (
           posts.status = 'published'
@@ -975,6 +1019,7 @@ export async function findPostById(postId: string, currentUser: SessionUser | nu
       LIMIT 1`,
     )
     .get(
+      currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,
       currentUser?.id ?? null,

@@ -452,6 +452,8 @@ export function useFeed({
       }
 
       if (actionId === "follow-author") {
+        const nextFollowing = !postToFollow.viewer.authorFollowing;
+
         void runIfAuthorized(async () => {
           const response = await fetch("/api/follows/authors", {
             method: "POST",
@@ -460,20 +462,44 @@ export function useFeed({
             },
             body: JSON.stringify({
               followedUserId: postToFollow.author.id,
-              following: true,
+              following: nextFollowing,
             }),
           });
 
           if (!response.ok) {
             const payload = (await response.json().catch(() => null)) as PostRouteErrorResponse | null;
-            throw new Error(payload?.error ?? "Не удалось подписаться на автора.");
+            throw new Error(payload?.error ?? "Не удалось обновить подписку на автора.");
           }
 
-          toast.success(`Вы подписаны на ${postToFollow.author.name}`);
+          setPosts((currentPosts) => {
+            const updatedPosts = currentPosts.map((post) => (
+              post.author.id === postToFollow.author.id
+                ? {
+                    ...post,
+                    viewer: {
+                      ...post.viewer,
+                      authorFollowing: nextFollowing,
+                    },
+                  }
+                : post
+            ));
+
+            if (feedScope === "following" && !nextFollowing) {
+              return updatedPosts.filter((post) => post.author.id !== postToFollow.author.id);
+            }
+
+            return updatedPosts;
+          });
+
+          toast.success(
+            nextFollowing
+              ? `Вы подписаны на ${postToFollow.author.name}`
+              : `Вы отписались от ${postToFollow.author.name}`,
+          );
         }).catch((error: unknown) => {
           const message = error instanceof Error
             ? error.message
-            : "Не удалось подписаться на автора.";
+            : "Не удалось обновить подписку на автора.";
           toast.danger(message);
         });
         return;

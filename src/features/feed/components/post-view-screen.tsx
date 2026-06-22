@@ -251,6 +251,8 @@ export function PostViewScreen({
 
     if (actionId === "follow" || actionId === "follow-author") {
       if (actionId === "follow-author") {
+        const nextFollowing = !currentPost.viewer.authorFollowing;
+
         void runIfAuthorized(async () => {
           const response = await fetch("/api/follows/authors", {
             method: "POST",
@@ -259,20 +261,32 @@ export function PostViewScreen({
             },
             body: JSON.stringify({
               followedUserId: currentPost.author.id,
-              following: true,
+              following: nextFollowing,
             }),
           });
 
           if (!response.ok) {
             const payload = (await response.json().catch(() => null)) as PostRouteErrorResponse | null;
-            throw new Error(payload?.error ?? "Не удалось подписаться на автора.");
+            throw new Error(payload?.error ?? "Не удалось обновить подписку на автора.");
           }
 
-          toast.success(`Вы подписаны на ${currentPost.author.name}`);
+          setPost({
+            ...currentPost,
+            viewer: {
+              ...currentPost.viewer,
+              authorFollowing: nextFollowing,
+            },
+          });
+
+          toast.success(
+            nextFollowing
+              ? `Вы подписаны на ${currentPost.author.name}`
+              : `Вы отписались от ${currentPost.author.name}`,
+          );
         }).catch((error: unknown) => {
           const message = error instanceof Error
             ? error.message
-            : "Не удалось подписаться на автора.";
+            : "Не удалось обновить подписку на автора.";
           toast.danger(message);
         });
         return;

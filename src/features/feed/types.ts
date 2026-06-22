@@ -29,6 +29,7 @@ export type Post = {
     views: number;
   };
   viewer: {
+    authorFollowing: boolean;
     isAuthor: boolean;
     liked: boolean;
     bookmarked: boolean;
@@ -97,6 +98,7 @@ export type ApiPostRecord = {
     views?: number;
   };
   viewer_state: {
+    author_following?: boolean;
     is_author?: boolean;
     liked: boolean;
     bookmarked: boolean;
