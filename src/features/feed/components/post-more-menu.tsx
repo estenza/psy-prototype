@@ -92,7 +92,7 @@ export function PostMoreMenu({ onAction, post }: PostMoreMenuProps) {
           : undefined,
       label:
         action.id === "follow-author"
-          ? `Начать читать ${authorName}`
+          ? `Подписаться на ${authorName}`
           : action.id === "profile-favorite" && post.viewer.profileFavorite
             ? "Убрать из Избранного"
           : action.id === "hide"

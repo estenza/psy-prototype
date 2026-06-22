@@ -38,7 +38,7 @@ const NOTIFICATION_PREFERENCE_ITEMS: Array<{
   {
     key: "followedAuthorPosts",
     title: "Новые посты авторов",
-    description: "Публикации пользователей и специалистов, которых вы читаете.",
+    description: "Публикации пользователей и специалистов, на которых вы подписаны.",
   },
   {
     key: "newFollowers",

@@ -317,7 +317,7 @@ export function AuthOnboarding({
           <div className="flex flex-col gap-3">
             {[
               {
-                description: "Читать, публиковать, участвовать в комментариях",
+                description: "Подписываться, публиковать, участвовать в комментариях",
                 role: "user" as const,
                 title: "Я ищу поддержку",
               },

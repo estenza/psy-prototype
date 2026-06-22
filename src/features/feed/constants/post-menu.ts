@@ -42,7 +42,7 @@ export const COMMUNITY_POST_MENU_ACTIONS = [
   {
     id: "follow-author",
     icon: "person-plus",
-    label: "Начать читать автора",
+    label: "Подписаться на автора",
   },
   {
     id: "follow",
