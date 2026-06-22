@@ -52,6 +52,8 @@ export type Post = {
 
 export type ViewMode = "card" | "compact";
 
+export type FeedScope = "all" | "following";
+
 export type FeedSortMode = "Новые" | "Обсуждают";
 
 export type FeedTopicFilter = PostTopic | "all";

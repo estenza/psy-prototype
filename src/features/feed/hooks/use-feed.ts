@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "@/components/feedback/toast";
 import { useAuthClient } from "@/features/auth/components/auth-required-provider";
 import { useAuthRequiredAction } from "@/features/auth/hooks/use-auth-required-action";
@@ -46,6 +46,7 @@ import {
 } from "@/features/topic-creation/lib/create-topic-navigation";
 import type {
   FeedPageInfo,
+  FeedScope,
   FeedSortMode,
   FeedTopicFilter,
   Post,
@@ -102,13 +103,78 @@ export function useFeed({
     null,
   );
   const [activeTopic, setActiveTopic] = useState<FeedTopicFilter>("all");
+  const [feedScope, setFeedScope] = useState<FeedScope>("all");
   const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
   const [sortMode, setSortMode] = useState<FeedSortMode>(initialSortMode);
+  const didMountRef = useRef(false);
   const filteredPosts =
     activeTopic === "all"
       ? posts
       : posts.filter((post) => post.topic === activeTopic);
   const feed = sortFeed(filteredPosts, sortMode);
+
+  const buildPostsSearchParams = useCallback((cursor?: string | null) => {
+    const searchParams = new URLSearchParams();
+
+    if (cursor) {
+      searchParams.set("cursor", cursor);
+    }
+
+    if (activeTopic !== "all") {
+      searchParams.set("topic", activeTopic);
+    }
+
+    if (feedScope !== "all") {
+      searchParams.set("scope", feedScope);
+    }
+
+    return searchParams;
+  }, [activeTopic, feedScope]);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+
+    const abortController = new AbortController();
+    const searchParams = buildPostsSearchParams();
+
+    void fetch(`/api/posts?${searchParams.toString()}`, {
+      cache: "no-store",
+      signal: abortController.signal,
+    })
+      .then(async (response) => {
+        const payload = await response.json().catch(() => null) as PostsResponsePayload | PostRouteErrorResponse | null;
+
+        if (!response.ok) {
+          throw new Error(
+            payload && "error" in payload
+              ? payload.error
+              : "Не удалось загрузить ленту.",
+          );
+        }
+
+        const postsPayload = payload as PostsResponsePayload;
+        setPosts(normalizePostsDates(postsPayload.posts));
+        setPageInfo(postsPayload.pageInfo ?? null);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+
+        toast.danger(
+          error instanceof Error
+            ? error.message
+            : "Не удалось загрузить ленту.",
+        );
+      });
+
+    return () => {
+      abortController.abort();
+    };
+  }, [buildPostsSearchParams]);
 
   const loadMorePosts = () => {
     if (isLoadingMore || !pageInfo?.hasNextPage || !pageInfo.endCursor) {
@@ -117,12 +183,7 @@ export function useFeed({
 
     setIsLoadingMore(true);
 
-    const searchParams = new URLSearchParams();
-    searchParams.set("cursor", pageInfo.endCursor);
-
-    if (activeTopic !== "all") {
-      searchParams.set("topic", activeTopic);
-    }
+    const searchParams = buildPostsSearchParams(pageInfo.endCursor);
 
     void fetch(`/api/posts?${searchParams.toString()}`, {
       cache: "no-store",
@@ -531,12 +592,14 @@ export function useFeed({
   return {
     activeTopic,
     feed,
+    feedScope,
     handlePostMenuAction,
     highlightedPostId,
     isLoadingMore,
     loadMorePosts,
     pageInfo,
     setActiveTopic,
+    setFeedScope,
     sortMode,
     setSortMode,
     viewMode,

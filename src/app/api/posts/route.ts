@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
     const page = await listFeedPosts(currentUser, {
       cursor: requestUrl.searchParams.get("cursor"),
       limit,
+      scope: requestUrl.searchParams.get("scope"),
       topic: requestUrl.searchParams.get("topic"),
     });
 

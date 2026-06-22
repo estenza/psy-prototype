@@ -26,12 +26,14 @@ export function FeedSection({
   const {
     activeTopic,
     feed,
+    feedScope,
     handlePostMenuAction,
     highlightedPostId,
     isLoadingMore,
     loadMorePosts,
     pageInfo,
     setActiveTopic,
+    setFeedScope,
     sortMode,
     setSortMode,
     viewMode,
@@ -39,13 +41,36 @@ export function FeedSection({
     toggleBookmark,
     toggleLike,
   } = useFeed({ initialPageInfo, initialPosts });
+  const emptyTitle = feedScope === "following"
+    ? "В подписках пока пусто"
+    : activeTopic === "all"
+      ? "Пока никто ничего не запостил :("
+      : "Пока здесь пусто";
+  const emptyDescription = feedScope === "following"
+    ? "Подпишитесь на авторов, и их публикации появятся здесь"
+    : activeTopic === "all"
+      ? "Напишите первый пост, и он сразу появится в ленте"
+      : "В этой теме ещё нет публикаций. Можно выбрать другую тему, вернуться к общей ленте или написать первый пост.";
+  const emptyAction = feedScope === "all" && activeTopic === "all" ? (
+    <Link
+      href="/create-topic?returnTo=%2F"
+      className={buttonClassName({
+        className: "type-caption-medium h-11 px-6",
+        variant: "primary",
+      })}
+    >
+      Написать
+    </Link>
+  ) : null;
 
   return (
     <section className="mx-auto w-full min-w-0 max-w-[var(--app-shell-primary-column-width)]">
       <FeedToolbar
         activeTopic={activeTopic}
+        feedScope={feedScope}
         sortMode={sortMode}
         viewMode={viewMode}
+        onFeedScopeChange={setFeedScope}
         onTopicChange={setActiveTopic}
         onSortModeChange={setSortMode}
         onViewModeChange={setViewMode}
@@ -118,23 +143,9 @@ export function FeedSection({
             })
           ) : (
             <ContentPlaceholder
-              title={activeTopic === "all"
-                ? "Пока никто ничего не запостил :("
-                : "Пока здесь пусто"}
-              description={activeTopic === "all"
-                ? "Напишите первый пост, и он сразу появится в ленте"
-                : "В этой теме ещё нет публикаций. Можно выбрать другую тему, вернуться к общей ленте или написать первый пост."}
-              action={activeTopic === "all" ? (
-                <Link
-                  href="/create-topic?returnTo=%2F"
-                  className={buttonClassName({
-                    className: "type-caption-medium h-11 px-6",
-                    variant: "primary",
-                  })}
-                >
-                  Написать
-                </Link>
-              ) : null}
+              title={emptyTitle}
+              description={emptyDescription}
+              action={emptyAction}
             />
           )}
 

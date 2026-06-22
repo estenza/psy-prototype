@@ -27,7 +27,7 @@ import {
   TOPIC_TITLE_MAX_LENGTH,
 } from "@/features/topic-creation/constants";
 import { POST_CONTENT_TYPES } from "@/features/feed/constants/post-mutation";
-import type { Post, PostContentType } from "@/features/feed/types";
+import type { FeedScope, Post, PostContentType } from "@/features/feed/types";
 import type { PostIntent, PostTopic } from "@/types/post-taxonomy";
 
 type PostRow = {
@@ -82,6 +82,7 @@ type FeedCursor = {
 export type ListPostsOptions = {
   cursor?: string | null;
   limit?: number;
+  scope?: FeedScope | null;
   topic?: PostTopic | "all" | null;
 };
 
@@ -310,6 +311,10 @@ function normalizeFeedTopic(topic: ListPostsOptions["topic"]) {
   return normalizePostTopic(topic);
 }
 
+function normalizeFeedScope(scope: ListPostsOptions["scope"]): FeedScope {
+  return scope === "following" ? "following" : "all";
+}
+
 function normalizePostSubtopic(topic: PostTopic | null, subtopic: string | null | undefined) {
   if (!topic) {
     return null;
@@ -473,6 +478,7 @@ export async function listPostsPage(
 ): Promise<PostsPage> {
   const limit = normalizeFeedLimit(options.limit);
   const cursor = decodeFeedCursor(options.cursor);
+  const scope = normalizeFeedScope(options.scope);
   const topic = normalizeFeedTopic(options.topic);
   const fetchLimit = limit + 1;
 
@@ -514,22 +520,24 @@ export async function listPostsPage(
         AND blocked_author.user_id IS NULL
         AND viewer_report.id IS NULL
         AND ($2::text IS NULL OR posts.topic = $2)
+        AND ($3::text <> 'following' OR followed_author.followed_user_id IS NOT NULL)
         AND (
-          $3::integer IS NULL
+          $4::integer IS NULL
           OR (
             CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END,
             posts.created_at,
             posts.id
-          ) < ($3::integer, $4::timestamptz, $5::text)
+          ) < ($4::integer, $5::timestamptz, $6::text)
         )
       ORDER BY
         CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END DESC,
         posts.created_at DESC,
         posts.id DESC
-      LIMIT $6`,
+      LIMIT $7`,
       [
         currentUser?.id ?? null,
         topic,
+        scope,
         cursor?.priority ?? null,
         cursor?.createdAt ?? null,
         cursor?.id ?? null,
@@ -593,6 +601,7 @@ export async function listPostsPage(
         AND blocked_author.user_id IS NULL
         AND viewer_report.id IS NULL
         AND (? IS NULL OR posts.topic = ?)
+        AND (? <> 'following' OR followed_author.followed_user_id IS NOT NULL)
         AND (
           ? IS NULL
           OR CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END < ?
@@ -622,6 +631,7 @@ export async function listPostsPage(
       currentUser?.id ?? null,
       topic,
       topic,
+      scope,
       cursor?.priority ?? null,
       cursor?.priority ?? null,
       cursor?.priority ?? null,
