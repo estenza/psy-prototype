@@ -22,6 +22,14 @@ const ADMIN_ALLOWED_EXACT_PATHS = new Set(["/favicon.ico"]);
 const HIDDEN_PUBLIC_HOSTS = new Set(["vnutri.live", "www.vnutri.live"]);
 const HIDDEN_PUBLIC_ALLOWED_PATHS = new Set(["/api/health"]);
 
+function getDemoPrivateHost() {
+  return normalizeHost(process.env.DEMO_PRIVATE_HOST);
+}
+
+function isReadOnlyMethod(method: string) {
+  return method !== "GET" && method !== "HEAD";
+}
+
 function isAdminRoute(pathname: string) {
   return (
     pathname === "/admin"
@@ -72,6 +80,22 @@ export function proxy(request: NextRequest) {
   const normalizedRequestHost = normalizeHost(requestHost);
 
   const adminConsoleRequest = isAdminConsoleHost(requestHost);
+  const demoMode = process.env.DEMO_MODE === "true";
+  const demoPrivateHost = getDemoPrivateHost();
+  const demoPrivateRequest = Boolean(demoPrivateHost && normalizedRequestHost === demoPrivateHost);
+
+  if (demoMode) {
+    const privateMutationRequest = demoPrivateRequest || adminConsoleRequest;
+    const response =
+      !isReadOnlyMethod(request.method) && !privateMutationRequest
+        ? isApiPath(request.nextUrl.pathname)
+          ? NextResponse.json({ error: "Демонстрационная версия доступна только для чтения." }, { status: 403 })
+          : new NextResponse("Демонстрационная версия доступна только для чтения.", { status: 403 })
+        : NextResponse.next();
+    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  }
 
   if (
     normalizedRequestHost

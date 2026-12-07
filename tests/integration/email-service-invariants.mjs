@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -64,8 +64,16 @@ test("email events schema stores metadata without message bodies or OTP codes", 
 test("Postbox real mode is required by the latest auth migration and env example", async () => {
   const postgresSource = await readProjectFile("src/lib/auth-postgres.ts");
   const envExample = await readProjectFile("infra/vm/app.env.example");
+  const migrationFiles = (await readdir(join(projectRoot, "database/migrations")))
+    .filter((name) => /^\d+_[\w-]+\.sql$/.test(name))
+    .sort();
+  const expectedLatestMigration = migrationFiles.at(-1)?.replace(/\.sql$/, "");
 
-  assert.match(postgresSource, /LATEST_AUTH_POSTGRES_MIGRATION = "0027_email_events"/);
+  assert.match(
+    postgresSource,
+    /LATEST_AUTH_POSTGRES_MIGRATION\s*=\s*readAuthPostgresMigrationFiles\(\)\.at\(-1\)\?\.version/,
+  );
+  assert.equal(expectedLatestMigration, "0028_admin_content_section_views");
   assert.match(envExample, /EMAIL_DELIVERY_MODE=real/);
   assert.match(envExample, /EMAIL_PROVIDER=postbox/);
   assert.match(envExample, /POSTBOX_API_KEY_ID=/);

@@ -18,6 +18,21 @@ export type AuthPostgresTransaction = {
   ): Promise<QueryResult<T>>;
 };
 
+const AUTH_POSTGRES_MIGRATIONS_DIR = join(process.cwd(), "database", "migrations");
+
+function readAuthPostgresMigrationFiles() {
+  return readdirSync(AUTH_POSTGRES_MIGRATIONS_DIR)
+    .filter((fileName) => /^\d+_[\w-]+\.sql$/.test(fileName))
+    .sort()
+    .map((fileName) => ({
+      path: join(AUTH_POSTGRES_MIGRATIONS_DIR, fileName),
+      version: basename(fileName, ".sql"),
+    }));
+}
+
+export const LATEST_AUTH_POSTGRES_MIGRATION =
+  readAuthPostgresMigrationFiles().at(-1)?.version ?? "0000_no_migrations";
+
 function getSslConfig(): PoolConfig["ssl"] {
   const sslMode = process.env.AUTH_DATABASE_SSL?.trim()?.toLowerCase();
 
@@ -100,19 +115,7 @@ function buildPoolConfig(): PoolConfig {
   };
 }
 
-export const LATEST_AUTH_POSTGRES_MIGRATION = "0027_email_events";
 const AUTH_POSTGRES_MIGRATION_LOCK_ID = 825441337;
-const AUTH_POSTGRES_MIGRATIONS_DIR = join(process.cwd(), "database", "migrations");
-
-function readAuthPostgresMigrationFiles() {
-  return readdirSync(AUTH_POSTGRES_MIGRATIONS_DIR)
-    .filter((fileName) => /^\d+_[\w-]+\.sql$/.test(fileName))
-    .sort()
-    .map((fileName) => ({
-      path: join(AUTH_POSTGRES_MIGRATIONS_DIR, fileName),
-      version: basename(fileName, ".sql"),
-    }));
-}
 
 function buildMissingMigrationMessage() {
   return [

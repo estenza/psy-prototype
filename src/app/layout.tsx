@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { cookies } from "next/headers";
-import { Golos_Text } from "next/font/google";
 import { AppToastProvider } from "@/components/feedback/app-toast-provider";
 import { AppI18nProvider } from "@/components/i18n/app-i18n-provider";
 import { EnvironmentAttributes } from "@/components/layout/environment-attributes";
@@ -22,11 +22,11 @@ const SITE_DESCRIPTION = "Психологическая платформа";
 const APP_LANGUAGE = "ru";
 const APP_LOCALE = "ru-RU";
 const publicAppUrl = buildPublicAppUrl();
-const golosText = Golos_Text({
+const golosText = localFont({
+  src: "./fonts/GolosText[wght].ttf",
   display: "swap",
-  subsets: ["cyrillic", "latin"],
   variable: "--font-golos-text",
-  weight: "variable",
+  weight: "400 900",
 });
 
 export const metadata: Metadata = {
