@@ -14,7 +14,7 @@ export default async function DraftsPage() {
     <AccountSectionShell
       activeSection="drafts"
       title="Черновики"
-      description="Быстрый доступ к сохранённым локально наброскам постов."
+      description="Быстрый доступ к сохранённым локально наброскам постов"
     >
       <DraftsOverviewCard />
     </AccountSectionShell>

@@ -1,14 +1,14 @@
 import { AdminBrowserRedirect } from "@/features/admin/components/admin-browser-redirect";
+import { AdminContentSectionViewedMarker } from "@/features/admin/components/admin-content-section-viewed-marker";
 import { AdminConsoleShell } from "@/features/admin/components/admin-console-shell";
 import { requireModeratorPageAccess } from "@/features/admin/lib/admin-access";
+import { getAdminConsoleCounters } from "@/features/admin/lib/admin-content-section-views";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 import { AdminCommentsWorkspace } from "@/features/comments/components/admin-comments-workspace";
 import {
   listAdminComments,
   normalizeAdminCommentsFilters,
 } from "@/features/comments/lib/admin-comments-repository";
-import { getUncheckedAdminReportsCounts } from "@/features/reports/lib/reports-service";
-import { countNewSpecialistApplications } from "@/features/specialists/lib/specialist-applications-repository";
 
 export default async function AdminCommentsPage({
   searchParams,
@@ -32,20 +32,20 @@ export default async function AdminCommentsPage({
 
   const resolvedSearchParams = await searchParams;
   const filters = normalizeAdminCommentsFilters(resolvedSearchParams);
-  const [comments, newApplicationsCount, uncheckedReportsCounts] = await Promise.all([
+  const [comments, counters] = await Promise.all([
     listAdminComments(filters),
-    countNewSpecialistApplications(),
-    getUncheckedAdminReportsCounts(),
+    getAdminConsoleCounters(),
   ]);
 
   return (
     <AdminConsoleShell
       contentClassName="min-w-[1180px]"
       currentUser={currentUser}
-      newApplicationsCount={newApplicationsCount}
+      {...counters}
+      newCommentsCount={0}
       selectedHref="/admin/comments"
-      uncheckedReportsCounts={uncheckedReportsCounts}
     >
+      <AdminContentSectionViewedMarker sectionKey="comments" />
       <AdminCommentsWorkspace comments={comments} filters={filters} />
     </AdminConsoleShell>
   );

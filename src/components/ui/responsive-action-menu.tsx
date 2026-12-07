@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownPopover } from "@/components/ui/dropdown-popover";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 
 export type ResponsiveActionMenuItem<TId extends string> = {
@@ -65,11 +66,7 @@ export function ResponsiveActionMenu<TId extends string>({
           isMobile: true,
           open: () => setOpen(true),
         })}
-        <Drawer.Root isOpen={actualIsOpen} onOpenChange={setOpen}>
-          <Drawer.Backdrop variant="opaque">
-            <Drawer.Content placement="bottom">
-              <Drawer.Dialog className="rounded-t-[28px] p-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-[480px]:rounded-t-[16px]">
-                <Drawer.Handle />
+        <MobileBottomSheet isOpen={actualIsOpen} onOpenChange={setOpen}>
                 {drawerTitle ? (
                   <Drawer.Header className="px-1 pb-2 pt-1">
                     <Drawer.Heading className="type-h3 font-semibold text-[var(--label-primary)]">
@@ -114,10 +111,7 @@ export function ResponsiveActionMenu<TId extends string>({
                     Отмена
                   </Button>
                 </Drawer.Footer>
-              </Drawer.Dialog>
-            </Drawer.Content>
-          </Drawer.Backdrop>
-        </Drawer.Root>
+        </MobileBottomSheet>
       </>
     );
   }

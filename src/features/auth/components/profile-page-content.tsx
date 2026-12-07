@@ -23,7 +23,6 @@ import type { ProfileCommentItem } from "@/features/comments/types";
 import type { Post } from "@/features/feed/types";
 
 type ProfilePrimaryColumnProps = {
-  favoritePosts: Post[];
   followers: AuthorFollowListUser[];
   followSummary: AuthorFollowSummary;
   following: AuthorFollowListUser[];
@@ -36,7 +35,6 @@ type ProfilePrimaryColumnProps = {
 };
 
 export function ProfilePrimaryColumn({
-  favoritePosts,
   followers,
   followSummary,
   following,
@@ -46,32 +44,14 @@ export function ProfilePrimaryColumn({
   user,
   viewerIsOwner,
 }: ProfilePrimaryColumnProps) {
-  const isSpecialist = user.role === "specialist";
   const isVerifiedSpecialist = user.role === "specialist"
     && user.specialistStatus === "verified";
   const profileDescription = user.profileDescription?.trim() ?? "";
-  const profileActionsTopClassName = isSpecialist
-    ? "top-[148px] min-[480px]:top-[180px]"
-    : "top-4 min-[480px]:top-5";
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-2">
       <section className="surface-elevated overflow-hidden rounded-[28px]">
-        <div className="relative p-6">
-          <div className={`absolute right-6 z-20 ${profileActionsTopClassName}`}>
-            <ProfileHeaderActions
-              avatarSeed={user.id}
-              avatarSourceUrl={user.avatarSourceUrl}
-              avatarUrl={user.avatarUrl}
-              displayName={user.displayName}
-              profileDescription={user.profileDescription}
-              profilePath={profilePath}
-              userHandle={user.displayName}
-              userId={user.id}
-              viewerIsOwner={viewerIsOwner}
-            />
-          </div>
-
+        <div className="relative p-4 min-[480px]:p-6">
           <div className="flex flex-col gap-4">
             <div className="relative z-10">
               <UserAvatar
@@ -83,7 +63,7 @@ export function ProfilePrimaryColumn({
               />
             </div>
 
-            <div className="flex min-w-0 flex-1 flex-col pr-12">
+            <div className="flex min-w-0 flex-1 flex-col">
               <div className="inline-flex max-w-full items-start gap-1">
                 <div className="flex min-w-0 flex-col gap-0">
                   <h1 className="type-h1 inline-flex max-w-full items-center gap-1 font-semibold text-[var(--label-primary)]">
@@ -100,10 +80,22 @@ export function ProfilePrimaryColumn({
               <ProfileFollowPanel
                 followedUserId={user.id}
                 initialSummary={followSummary}
-                actionTopClassName={profileActionsTopClassName}
                 profilePath={profilePath}
                 userHandle={user.displayName}
                 viewerIsOwner={viewerIsOwner}
+                actionSlot={(
+                  <ProfileHeaderActions
+                    avatarSeed={user.id}
+                    avatarSourceUrl={user.avatarSourceUrl}
+                    avatarUrl={user.avatarUrl}
+                    displayName={user.displayName}
+                    profileDescription={user.profileDescription}
+                    profilePath={profilePath}
+                    userHandle={user.displayName}
+                    userId={user.id}
+                    viewerIsOwner={viewerIsOwner}
+                  />
+                )}
               >
                 {profileDescription && user.role !== "specialist" ? (
                   <p className="pt-4 whitespace-pre-wrap type-body text-[var(--label-primary)]">
@@ -142,7 +134,6 @@ export function ProfilePrimaryColumn({
 
       <ProfileActivityTabs
         posts={posts}
-        favoritePosts={favoritePosts}
         displayName={user.displayName}
         replies={replies}
         viewerIsOwner={viewerIsOwner}
@@ -161,7 +152,10 @@ export function ProfilePageContent(props: ProfilePrimaryColumnProps) {
         <HistoryPageHeader
           alwaysUseFallback
           fallbackHref={props.returnFallbackHref ?? "/"}
-          title="Профиль"
+          hideBackOnMobile={props.viewerIsOwner}
+          title={props.user.role === "specialist"
+            ? "Профиль специалиста"
+            : "Профиль"}
         />
       }
       sectionClassName="w-full min-w-0"

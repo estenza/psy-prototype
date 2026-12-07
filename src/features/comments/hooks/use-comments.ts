@@ -198,7 +198,7 @@ export function useComments(pageId: string) {
         return;
       }
 
-      toast.success("Жалоба отправлена. Мы посмотрим материал.");
+      toast.success("Жалоба отправлена. Мы проверим материал.");
     } catch (actionError) {
       throw new Error(
         actionError instanceof Error

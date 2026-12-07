@@ -17,7 +17,7 @@ export const fieldControlSelectTriggerClassName =
   "h-12 min-h-12 rounded-[16px] px-4 py-[12px] type-body shadow-none";
 
 export const fieldControlSelectButtonClassName =
-  "flex min-h-[48px] w-full items-center justify-between gap-3 rounded-[16px] bg-[var(--field-background)] px-4 py-[12px] text-left type-body shadow-none";
+  "flex min-h-[48px] w-full items-center justify-between gap-3 rounded-[16px] border border-[var(--separator-primary)] bg-[var(--field-background)] px-4 py-[12px] text-left type-body shadow-none";
 
 export const fieldControlDateTriggerClassName =
   "field-control-date-trigger min-h-[48px] w-full rounded-[16px] px-4 py-[12px] type-body shadow-none";

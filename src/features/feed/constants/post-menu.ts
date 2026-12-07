@@ -6,7 +6,6 @@ export type PostMenuActionId =
   | "follow-author"
   | "follow"
   | "show-less"
-  | "profile-favorite"
   | "hide"
   | "block-author"
   | "report";
@@ -50,11 +49,6 @@ export const COMMUNITY_POST_MENU_ACTIONS = [
     label: "Следить за постом",
   },
   {
-    id: "profile-favorite",
-    icon: "bookmark",
-    label: "Добавить в Избранное",
-  },
-  {
     id: "hide",
     icon: "ignore",
     label: "Игнорировать автора",
@@ -70,7 +64,7 @@ export const COMMUNITY_POST_MENU_ACTIONS = [
     label: "Пожаловаться на пост",
   },
 ] as const satisfies ReadonlyArray<{
-  icon: "bell" | "bookmark" | "eye-off" | "flag" | "ignore" | "person-plus";
+  icon: "bell" | "eye-off" | "flag" | "ignore" | "person-plus";
   id: PostMenuActionId;
   label: string;
 }>;

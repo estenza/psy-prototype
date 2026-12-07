@@ -54,13 +54,34 @@ import type {
   ViewMode,
 } from "@/features/feed/types";
 
+function getFeedTopicFilterParts(activeTopic: FeedTopicFilter) {
+  if (activeTopic === "all") {
+    return {
+      subtopic: null,
+      topic: null,
+    };
+  }
+
+  if (activeTopic.startsWith("subtopic:")) {
+    return {
+      subtopic: activeTopic.slice("subtopic:".length),
+      topic: null,
+    };
+  }
+
+  return {
+    subtopic: null,
+    topic: activeTopic,
+  };
+}
+
 type UseFeedOptions = {
   initialPageInfo?: FeedPageInfo;
   initialPosts: Post[];
   initialViewMode?: ViewMode;
   initialSortMode?: FeedSortMode;
   removeFromFeedWhenBookmarkRemoved?: boolean;
-  removeFromFeedWhenProfileFavoriteRemoved?: boolean;
+  disableRemoteRefresh?: boolean;
 };
 
 function sortFeed(posts: Post[], sortMode: FeedSortMode): Post[] {
@@ -91,7 +112,7 @@ export function useFeed({
   initialViewMode = DEFAULT_VIEW_MODE,
   initialSortMode = DEFAULT_FEED_SORT_MODE,
   removeFromFeedWhenBookmarkRemoved = false,
-  removeFromFeedWhenProfileFavoriteRemoved = false,
+  disableRemoteRefresh = false,
 }: UseFeedOptions) {
   const router = useRouter();
   const { user } = useAuthClient();
@@ -107,10 +128,18 @@ export function useFeed({
   const [viewMode, setViewMode] = useState<ViewMode>(initialViewMode);
   const [sortMode, setSortMode] = useState<FeedSortMode>(initialSortMode);
   const didMountRef = useRef(false);
-  const filteredPosts =
-    activeTopic === "all"
-      ? posts
-      : posts.filter((post) => post.topic === activeTopic);
+  const activeTopicParts = getFeedTopicFilterParts(activeTopic);
+  const filteredPosts = posts.filter((post) => {
+    if (activeTopicParts.subtopic) {
+      return post.subtopic === activeTopicParts.subtopic;
+    }
+
+    if (activeTopicParts.topic) {
+      return post.topic === activeTopicParts.topic;
+    }
+
+    return true;
+  });
   const feed = sortFeed(filteredPosts, sortMode);
 
   const buildPostsSearchParams = useCallback((cursor?: string | null) => {
@@ -120,8 +149,12 @@ export function useFeed({
       searchParams.set("cursor", cursor);
     }
 
-    if (activeTopic !== "all") {
-      searchParams.set("topic", activeTopic);
+    if (activeTopicParts.topic) {
+      searchParams.set("topic", activeTopicParts.topic);
+    }
+
+    if (activeTopicParts.subtopic) {
+      searchParams.set("subtopic", activeTopicParts.subtopic);
     }
 
     if (feedScope !== "all") {
@@ -129,9 +162,13 @@ export function useFeed({
     }
 
     return searchParams;
-  }, [activeTopic, feedScope]);
+  }, [activeTopicParts.subtopic, activeTopicParts.topic, feedScope]);
 
   useEffect(() => {
+    if (disableRemoteRefresh) {
+      return undefined;
+    }
+
     if (!didMountRef.current) {
       didMountRef.current = true;
       return;
@@ -174,10 +211,10 @@ export function useFeed({
     return () => {
       abortController.abort();
     };
-  }, [buildPostsSearchParams]);
+  }, [buildPostsSearchParams, disableRemoteRefresh]);
 
   const loadMorePosts = () => {
-    if (isLoadingMore || !pageInfo?.hasNextPage || !pageInfo.endCursor) {
+    if (disableRemoteRefresh || isLoadingMore || !pageInfo?.hasNextPage || !pageInfo.endCursor) {
       return;
     }
 
@@ -348,44 +385,6 @@ export function useFeed({
     });
   };
 
-  const setProfileFavorite = (postId: Post["id"], favorited: boolean) => {
-    void runIfAuthorized(async () => {
-      const response = await fetch(`/api/posts/${postId}/profile-favorite`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ favorited }),
-      });
-
-      if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as PostRouteErrorResponse | null;
-        throw new Error(payload?.error ?? "Не удалось обновить избранное.");
-      }
-
-      const payload = await response.json() as PostMutationResponse;
-
-      setPosts((current) =>
-        removeFromFeedWhenProfileFavoriteRemoved && !favorited
-          ? current.filter((post) => post.id !== payload.post.id)
-          : current.map((post) => (
-              post.id === payload.post.id
-                ? normalizePostDates(payload.post)
-                : post
-            )),
-      );
-
-      toast.success(favorited ? "Пост добавлен в профиль" : "Пост убран из профиля");
-    }, undefined, {
-      methodTitle: "Войдите, чтобы сохранять интересное",
-    }).catch((error: unknown) => {
-      const message = error instanceof Error
-        ? error.message
-        : "Не удалось обновить избранное.";
-      toast.danger(message);
-    });
-  };
-
   const handlePostMenuAction = async (
     actionId: PostMenuActionId,
     postId: Post["id"],
@@ -430,17 +429,6 @@ export function useFeed({
         setPosts((current) => current.filter((post) => post.id !== postId));
         toast.success("Пост удалён");
       });
-      return;
-    }
-
-    if (actionId === "profile-favorite") {
-      const postToFavorite = posts.find((post) => post.id === postId);
-
-      if (!postToFavorite) {
-        return;
-      }
-
-      setProfileFavorite(postId, !postToFavorite.viewer.profileFavorite);
       return;
     }
 
@@ -610,7 +598,7 @@ export function useFeed({
           return;
         }
 
-        toast.success("Жалоба отправлена. Мы посмотрим материал.");
+        toast.success("Жалоба отправлена. Мы проверим материал.");
       });
     }
   };

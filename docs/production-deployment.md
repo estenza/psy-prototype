@@ -174,18 +174,19 @@ Recommended runtime feature secrets:
 - `DOMAIN_EVENTS_WORKER_SECRET`
   shared secret for the notification/domain-events worker endpoint
 
-At least one OTP delivery channel should be configured for production auth
-codes. The workflow warns but does not fail if neither channel is present.
+Transactional email should use Yandex Cloud Postbox in production. See
+`docs/email-postbox-setup.md` for DNS and verification steps.
 
-SMTP channel:
+Postbox channel:
 
-- `AUTH_EMAIL_FROM`
-- `AUTH_SMTP_HOST`
-- `AUTH_SMTP_PORT`
-- `AUTH_SMTP_SECURE`
-- `AUTH_SMTP_USERNAME`
-- `AUTH_SMTP_PASSWORD`
-- `AUTH_SMTP_HELO_HOST`
+- `EMAIL_DELIVERY_MODE`
+- `EMAIL_PROVIDER`
+- `EMAIL_FROM`
+- `EMAIL_REPLY_TO`
+- `POSTBOX_SMTP_HOST`
+- `POSTBOX_SMTP_PORT`
+- `POSTBOX_API_KEY_ID`
+- `POSTBOX_API_KEY_SECRET`
 
 Telegram channel:
 

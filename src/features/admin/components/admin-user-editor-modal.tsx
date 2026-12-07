@@ -1753,15 +1753,15 @@ export function AdminUserEditorModal({
               <section className="grid gap-3">
                 <div className="grid gap-2 text-sm">
                   <span className={fieldControlLabelClassName}>
-                    Психотерапевтические подходы
+                    Подход
                   </span>
                   <Select.Root<object, "multiple">
-                    aria-label="Психотерапевтические подходы"
+                    aria-label="Подход"
                     selectionMode="multiple"
                     value={specialties}
                     onChange={handleSpecialtiesValueChange}
                     className="w-full"
-                    placeholder="Выберите подходы"
+                    placeholder="Выберите подход"
                   >
                     <Select.Trigger
                       data-invalid={formErrors.specialties ? "true" : undefined}
@@ -1775,7 +1775,7 @@ export function AdminUserEditorModal({
                         >
                           {specialties.length > 0
                             ? `Выбрано: ${specialties.length}/${ADMIN_SPECIALTY_MAX_SELECTED}`
-                            : "Выберите подходы"}
+                            : "Выберите подход"}
                         </span>
                       </Select.Value>
                       <Select.Indicator className="right-4 text-[var(--label-quaternary)]" />
@@ -1783,7 +1783,7 @@ export function AdminUserEditorModal({
 
                     <Select.Popover placement="bottom start">
                       <ListBox
-                        aria-label="Психотерапевтические подходы"
+                        aria-label="Подход"
                         className="dropdown-menu-default max-h-[360px] overflow-y-auto type-body"
                       >
                         <ListBox.Section>

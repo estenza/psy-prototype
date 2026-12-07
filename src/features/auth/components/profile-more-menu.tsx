@@ -197,7 +197,7 @@ export function ProfileMoreMenu({
         return;
       }
 
-      toast.success("Жалоба отправлена. Мы посмотрим материал.");
+      toast.success("Жалоба отправлена. Мы проверим материал.");
     } catch (error) {
       setReportErrorMessage(
         error instanceof Error

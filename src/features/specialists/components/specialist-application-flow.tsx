@@ -18,6 +18,7 @@ import type {
   ReactNode,
 } from "react";
 import { Button } from "@/components/ui/button";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import {
   SelectField,
   fieldControlInputClassName,
@@ -217,7 +218,7 @@ const FLOW_CATEGORIES: Array<{
   { id: "questionnaire", label: "Анкета" },
   { id: "education", label: "Высшее образование" },
   { id: "additional-education", label: "Доп. образование" },
-  { id: "methods", label: "Методы" },
+  { id: "methods", label: "Подход" },
   { id: "practice", label: "Практика" },
   { id: "supervision", label: "Супервизия" },
   { id: "profile", label: "О вас" },
@@ -1626,11 +1627,7 @@ function MobileFlowNavigation({
         </button>
       </div>
 
-      <Drawer.Root isOpen={isOpen} onOpenChange={onOpenChange}>
-        <Drawer.Backdrop variant="opaque">
-          <Drawer.Content placement="bottom">
-            <Drawer.Dialog className="rounded-t-[28px] p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
-              <Drawer.Handle />
+      <MobileBottomSheet isOpen={isOpen} onOpenChange={onOpenChange}>
               <Drawer.Body className="m-0 p-0">
                 <FlowSidebar
                   activeIndex={activeIndex}
@@ -1641,10 +1638,7 @@ function MobileFlowNavigation({
                   }}
                 />
               </Drawer.Body>
-            </Drawer.Dialog>
-          </Drawer.Content>
-        </Drawer.Backdrop>
-      </Drawer.Root>
+      </MobileBottomSheet>
     </>
   );
 }
@@ -2766,7 +2760,7 @@ export function SpecialistApplicationFlow() {
         };
       case "methods-choice":
         return {
-          title: "Какой психотерапевтический метод вы изучили?",
+          title: "Какой психотерапевтический подход вы изучили?",
           content: (
             <div className="grid gap-6">
               {draft.trainings.map((training, index) => (
@@ -2785,7 +2779,7 @@ export function SpecialistApplicationFlow() {
                       {draft.trainings.length > 1 ? (
                         <div className="flex items-center justify-between gap-3">
                           <p className="type-body font-semibold text-[var(--label-primary)]">
-                            Метод {index + 1}
+                            Подход {index + 1}
                           </p>
                           {index > 0 ? (
                             <Button
@@ -2809,8 +2803,8 @@ export function SpecialistApplicationFlow() {
                         })}
                       />
                       <SelectField
-                        label="Метод"
-                        placeholder="Выберите метод"
+                        label="Подход"
+                        placeholder="Выберите подход"
                         value={training.approach}
                         options={METHOD_SELECT_OPTIONS}
                         onChange={(value) => updateTrainingItem(index, { approach: value })}
@@ -2923,7 +2917,7 @@ export function SpecialistApplicationFlow() {
                 onPress={addTrainingItem}
               >
                 <FlowPlusCircleIcon />
-                Добавить метод
+                Добавить подход
               </Button>
             </div>
           ),

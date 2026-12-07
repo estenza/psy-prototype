@@ -12,7 +12,7 @@ export const REPORT_REASONS = [
   { value: "dangerous_advice", label: "Опасный совет" },
   { value: "self_harm_violence", label: "Самоповреждение, суицид или насилие" },
   { value: "spam_fraud", label: "Спам, реклама или мошенничество" },
-  { value: "privacy", label: "Нарушение приватности" },
+  { value: "privacy", label: "Конфиденциальный или опубликованный без согласия контент" },
   { value: "misleading", label: "Недостоверная или вводящая в заблуждение информация" },
   { value: "other", label: "Другое" },
 ] as const satisfies ReadonlyArray<{

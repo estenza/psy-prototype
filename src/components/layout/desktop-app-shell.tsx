@@ -3,13 +3,12 @@
 import PullToRefresh from "react-simple-pull-to-refresh";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode, RefObject } from "react";
+import type { ReactNode } from "react";
 import { AppMobileTabBar } from "@/components/layout/app-header";
+import { BackToTopButton } from "@/components/layout/back-to-top-button";
 import { MenuColumn } from "@/components/layout/menu-column";
 import { PrimaryColumn } from "@/components/layout/primary-column";
 import { SidebarColumn } from "@/components/layout/sidebar-column";
-import { buttonClassName } from "@/components/ui/button-styles";
-import { ChevronDownIcon } from "@/components/ui/icons";
 import { DEFAULT_ACTIVE_SECTION, navItems } from "@/constants/navigation";
 import type { NavigationItemKey } from "@/types/navigation";
 
@@ -78,107 +77,6 @@ function MobilePullToRefreshShell({ children }: { children: ReactNode }) {
     >
       {children}
     </PullToRefresh>
-  );
-}
-
-function BackToTopButton({
-  scrollContainerRef,
-}: {
-  scrollContainerRef: RefObject<HTMLElement | null>;
-}) {
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    let animationFrameId = 0;
-
-    function syncVisibility() {
-      animationFrameId = 0;
-
-      const scrollContainer = scrollContainerRef.current;
-      const scrollTop = scrollContainer?.scrollTop ?? window.scrollY;
-      const scrollHeight = scrollContainer?.scrollHeight ?? document.documentElement.scrollHeight;
-      const clientHeight = scrollContainer?.clientHeight ?? window.innerHeight;
-      const maxScrollTop = Math.max(scrollHeight - clientHeight, 0);
-      const nextIsVisible = maxScrollTop > 0 && scrollTop >= maxScrollTop * 0.15;
-
-      setIsVisible((currentIsVisible) => (
-        currentIsVisible === nextIsVisible ? currentIsVisible : nextIsVisible
-      ));
-    }
-
-    function scheduleSyncVisibility() {
-      if (animationFrameId !== 0) {
-        return;
-      }
-
-      animationFrameId = window.requestAnimationFrame(syncVisibility);
-    }
-
-    const scrollContainer = scrollContainerRef.current;
-    const resizeObserver = typeof ResizeObserver === "undefined"
-      ? null
-      : new ResizeObserver(scheduleSyncVisibility);
-
-    scrollContainer?.addEventListener("scroll", scheduleSyncVisibility, { passive: true });
-    window.addEventListener("scroll", scheduleSyncVisibility, { passive: true });
-    window.addEventListener("resize", scheduleSyncVisibility);
-
-    if (scrollContainer && resizeObserver) {
-      resizeObserver.observe(scrollContainer);
-      Array.from(scrollContainer.children).forEach((child) => {
-        resizeObserver.observe(child);
-      });
-    }
-
-    syncVisibility();
-
-    return () => {
-      if (animationFrameId !== 0) {
-        window.cancelAnimationFrame(animationFrameId);
-      }
-
-      scrollContainer?.removeEventListener("scroll", scheduleSyncVisibility);
-      window.removeEventListener("scroll", scheduleSyncVisibility);
-      window.removeEventListener("resize", scheduleSyncVisibility);
-      resizeObserver?.disconnect();
-    };
-  }, [scrollContainerRef]);
-
-  const handleClick = useCallback(() => {
-    scrollContainerRef.current?.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
-  }, [scrollContainerRef]);
-
-  if (!isVisible) {
-    return null;
-  }
-
-  return (
-    <div
-      className="pointer-events-none fixed bottom-12 z-30 hidden min-[1140px]:block"
-      style={{
-        left: "min(calc(50vw + var(--app-shell-primary-column-half-width) + var(--app-shell-column-gap)), calc(100vw - 148px))",
-      }}
-    >
-      <button
-        type="button"
-        className={buttonClassName({
-          className: "pointer-events-auto gap-2 px-4 shadow-none",
-          size: "s",
-          variant: "tertiary",
-        })}
-        onClick={handleClick}
-      >
-        <ChevronDownIcon className="h-3 w-3 rotate-180" />
-        <span>Наверх</span>
-      </button>
-    </div>
   );
 }
 

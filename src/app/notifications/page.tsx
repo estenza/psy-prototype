@@ -17,7 +17,7 @@ export default async function NotificationsPage() {
   return (
     <AccountSectionShell
       activeSection={null}
-      header={<HistoryPageHeader title="Уведомления" />}
+      header={<HistoryPageHeader hideBackOnMobile title="Уведомления" />}
       contentClassName="flex w-full min-w-0 flex-col gap-0"
     >
       <NotificationsPageContent

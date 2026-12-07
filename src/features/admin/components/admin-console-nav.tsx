@@ -44,6 +44,8 @@ const EMPTY_UNCHECKED_REPORTS_COUNTS: AdminReportsUncheckedCounts = {
 
 type AdminConsoleNavProps = {
   newApplicationsCount?: number;
+  newCommentsCount?: number;
+  newPostsCount?: number;
   selectedHref: string;
   uncheckedReportsCounts?: AdminReportsUncheckedCounts;
 };
@@ -71,6 +73,8 @@ function adminMenuItemClassName({
 
 export function AdminConsoleNav({
   newApplicationsCount = 0,
+  newCommentsCount = 0,
+  newPostsCount = 0,
   selectedHref,
   uncheckedReportsCounts = EMPTY_UNCHECKED_REPORTS_COUNTS,
 }: AdminConsoleNavProps) {
@@ -104,6 +108,22 @@ export function AdminConsoleNav({
     return queryString ? `${REPORTS_MENU_HREF}?${queryString}` : REPORTS_MENU_HREF;
   }
 
+  function getMenuItemBadgeCount(href: string) {
+    if (href === "/admin/applications") {
+      return newApplicationsCount;
+    }
+
+    if (href === "/admin/posts") {
+      return newPostsCount;
+    }
+
+    if (href === "/admin/comments") {
+      return newCommentsCount;
+    }
+
+    return 0;
+  }
+
   function handleItemClick(
     event: MouseEvent<HTMLAnchorElement>,
     href: string,
@@ -120,8 +140,8 @@ export function AdminConsoleNav({
     <nav aria-label="Админская навигация" className="flex flex-col items-stretch">
       {ADMIN_MENU_ITEMS.map((item) => {
         const isActive = isItemActive(item.href);
-        const isApplicationsItem = item.href === "/admin/applications";
-        const shouldShowApplicationsBadge = isApplicationsItem && newApplicationsCount > 0;
+        const badgeCount = getMenuItemBadgeCount(item.href);
+        const shouldShowBadge = badgeCount > 0;
 
         return (
           <Link
@@ -129,8 +149,8 @@ export function AdminConsoleNav({
             href={item.href}
             aria-current={isActive ? "page" : undefined}
             aria-label={
-              shouldShowApplicationsBadge
-                ? `${item.label}, ${newApplicationsCount} новых`
+              shouldShowBadge
+                ? `${item.label}, ${badgeCount} новых`
                 : undefined
             }
             onClick={(event) => handleItemClick(event, item.href)}
@@ -140,9 +160,9 @@ export function AdminConsoleNav({
             })}
           >
             <span className="min-w-0 truncate">{item.label}</span>
-            {shouldShowApplicationsBadge ? (
+            {shouldShowBadge ? (
               <span className="ml-auto inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--accent-primary)] px-2 text-[12px] font-semibold leading-none text-white">
-                {newApplicationsCount > 99 ? "99+" : newApplicationsCount}
+                {badgeCount > 99 ? "99+" : badgeCount}
               </span>
             ) : null}
           </Link>

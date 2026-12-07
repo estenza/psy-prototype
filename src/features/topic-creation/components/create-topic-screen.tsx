@@ -635,6 +635,7 @@ export function CreateTopicScreen() {
           <section className="min-w-0">
             <div className={hasInitializedDraft ? "" : "invisible"}>
               <PageHeader
+                hideBackOnMobile
                 onBack={handleBack}
                 title={isEditing ? "Редактировать пост" : createTitle}
                 titleAs="h4"

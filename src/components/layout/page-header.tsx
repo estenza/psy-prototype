@@ -8,6 +8,7 @@ type PageHeaderProps = {
   backButtonClassName?: string;
   backLabel?: string;
   className?: string;
+  hideBackOnMobile?: boolean;
   onBack?: () => void;
   title?: ReactNode;
   titleAs?: ElementType;
@@ -22,6 +23,7 @@ export function PageHeader({
   backButtonClassName,
   backLabel,
   className = "",
+  hideBackOnMobile = false,
   onBack,
   title,
   titleAs: TitleTag = "h3",
@@ -35,7 +37,7 @@ export function PageHeader({
         <div className="flex min-w-0 items-center gap-4">
           {onBack ? (
             <BackNavigationButton
-              className={backButtonClassName}
+              className={`${hideBackOnMobile ? "max-[480px]:hidden" : ""} ${backButtonClassName ?? ""}`.trim()}
               label={backLabel}
               onClick={onBack}
             />

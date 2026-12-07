@@ -8,6 +8,7 @@ type HistoryPageHeaderProps = {
   alwaysUseFallback?: boolean;
   action?: ReactNode;
   fallbackHref?: string;
+  hideBackOnMobile?: boolean;
   title?: React.ReactNode;
 };
 
@@ -15,6 +16,7 @@ export function HistoryPageHeader({
   alwaysUseFallback = false,
   action,
   fallbackHref = "/",
+  hideBackOnMobile = false,
   title,
 }: HistoryPageHeaderProps) {
   const router = useRouter();
@@ -33,6 +35,7 @@ export function HistoryPageHeader({
   return (
     <PageHeader
       action={action}
+      hideBackOnMobile={hideBackOnMobile}
       onBack={handleBack}
       title={title}
     />

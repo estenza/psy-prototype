@@ -27,13 +27,17 @@ type MenuColumnProps = {
   customContent?: ReactNode;
 };
 
-function getNavigationAuthModalTitle(itemKey: NavigationItemKey) {
+function getNavigationAuthModalTitle(itemKey: NavigationItemKey | "notifications") {
   if (itemKey === "bookmarks") {
     return "Войдите, чтобы сохранять интересное";
   }
 
   if (itemKey === "profile") {
     return "Войдите, чтобы смотреть свой профиль";
+  }
+
+  if (itemKey === "notifications") {
+    return "Войдите, чтобы получать уведомления";
   }
 
   return undefined;

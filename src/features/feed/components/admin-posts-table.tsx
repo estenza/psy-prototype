@@ -19,6 +19,7 @@ import { toast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { DropdownPopover } from "@/components/ui/dropdown-popover";
+import { MoreMenuButton } from "@/components/ui/more-menu-button";
 import {
   TextareaField,
   TextInputField,
@@ -30,7 +31,6 @@ import {
   CheckIndicatorIcon,
   ChevronDownIcon,
   CloseIcon,
-  MoreHorizontalIcon,
 } from "@/components/ui/icons";
 import { buildPublicProfilePath } from "@/features/auth/lib/profile";
 import { CommentsSection } from "@/features/comments/components/comments-section";
@@ -280,16 +280,12 @@ function AdminPostMoreMenu({
 }) {
   return (
     <Dropdown.Root>
-      <Dropdown.Trigger
-        aria-label="Еще"
-        className={buttonClassName({
-          className: "cursor-pointer text-[var(--label-primary)]",
-          isIconOnly: true,
-          size: "sm",
-          variant: "quaternary",
-        })}
-      >
-        <MoreHorizontalIcon />
+      <Dropdown.Trigger>
+        <MoreMenuButton
+          ariaLabel="Еще"
+          className="text-[var(--label-primary)]"
+          isTooltipDisabled
+        />
       </Dropdown.Trigger>
 
       <DropdownPopover placement="bottom end" className="min-w-[220px]">
@@ -1112,16 +1108,12 @@ export function AdminPostsTable({
                         onKeyDown={(event) => event.stopPropagation()}
                       >
                         <Dropdown.Root>
-                          <Dropdown.Trigger
-                            aria-label="Открыть меню действий"
-                            className={buttonClassName({
-                              className: "cursor-pointer text-[var(--label-primary)]",
-                              isIconOnly: true,
-                              size: "sm",
-                              variant: "quaternary",
-                            })}
-                          >
-                            <MoreHorizontalIcon />
+                          <Dropdown.Trigger>
+                            <MoreMenuButton
+                              ariaLabel="Открыть меню действий"
+                              className="text-[var(--label-primary)]"
+                              isTooltipDisabled
+                            />
                           </Dropdown.Trigger>
 
                           <DropdownPopover placement="bottom end" className="min-w-[220px]">

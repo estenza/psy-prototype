@@ -16,11 +16,10 @@ import { buildCreateTopicHref } from "@/features/topic-creation/lib/create-topic
 import type { CommentNode, CommentsViewer } from "@/features/comments/types";
 import type { Post } from "@/features/feed/types";
 
-type ProfileActivityTabKey = "posts" | "replies" | "favorites";
+type ProfileActivityTabKey = "posts" | "replies";
 
 type ProfileActivityTabsProps = {
   displayName: string;
-  favoritePosts: Post[];
   posts: Post[];
   replies: ProfileCommentItem[];
   viewerIsOwner: boolean;
@@ -28,13 +27,19 @@ type ProfileActivityTabsProps = {
 
 function EmptyState({
   description,
+  placeholderClassName,
   title,
 }: {
   description: string;
+  placeholderClassName?: string;
   title: string;
 }) {
   return (
-    <ContentPlaceholder title={title} description={description} />
+    <ContentPlaceholder
+      title={title}
+      description={description}
+      className={placeholderClassName}
+    />
   );
 }
 
@@ -84,6 +89,9 @@ const readOnlyViewer: CommentsViewer = {
   kind: "anonymous",
   isAuthenticated: false,
 };
+
+const PROFILE_EMPTY_PLACEHOLDER_CLASS_NAME =
+  "flex min-h-[280px] flex-col items-center justify-center min-[480px]:min-h-[340px]";
 
 function RepliesPanel({
   displayName,
@@ -173,8 +181,9 @@ function RepliesPanel({
           ? "У вас пока нет комментариев"
           : `${displayName} пока не оставил(а) комментариев`}
         description={viewerIsOwner
-          ? "Когда вы начнёте комментировать посты, ваши комментарии появятся здесь."
-          : "Когда здесь появятся комментарии, они будут показаны в отдельной вкладке профиля."}
+          ? "Начните комментировать посты и ваши комментарии появятся здесь"
+          : "Когда здесь появятся комментарии, они будут показаны в отдельной вкладке профиля"}
+        placeholderClassName={PROFILE_EMPTY_PLACEHOLDER_CLASS_NAME}
       />
     );
   }
@@ -227,7 +236,6 @@ function RepliesPanel({
 
 export function ProfileActivityTabs({
   displayName,
-  favoritePosts,
   posts,
   replies,
   viewerIsOwner,
@@ -235,7 +243,6 @@ export function ProfileActivityTabs({
   const [selectedKey, setSelectedKey] = useState<ProfileActivityTabKey>("posts");
   const activePanelContentRef = useRef<HTMLDivElement | null>(null);
   const [panelMinHeight, setPanelMinHeight] = useState(0);
-  const favoritePostsCount = favoritePosts.length;
   const postsCount = posts.length;
   const repliesCount = replies.length;
   const pathname = usePathname();
@@ -286,7 +293,7 @@ export function ProfileActivityTabs({
       }}
       className="w-full gap-0"
     >
-      <Tabs.ListContainer className="relative px-4 pt-4 after:absolute after:bottom-0 after:left-4 after:right-4 after:border-b after:border-border">
+      <Tabs.ListContainer className="relative px-0 pt-4 after:absolute after:bottom-0 after:left-0 after:right-0 after:border-b after:border-border">
         <Tabs.List aria-label="Разделы активности профиля" className="relative z-10 !w-fit !border-b-0 justify-start gap-0">
           <Tabs.Tab key="posts" id="posts" className="h-12 !w-auto flex-none !px-5 type-body">
             <span className="inline-flex items-center gap-1.5">
@@ -302,13 +309,6 @@ export function ProfileActivityTabs({
             </span>
             <Tabs.Indicator />
           </Tabs.Tab>
-          <Tabs.Tab key="favorites" id="favorites" className="h-12 !w-auto flex-none !px-5 type-body">
-            <span className="inline-flex items-center gap-1.5">
-              <span>Избранное</span>
-              <span className={getCounterClassName("favorites")}>{favoritePostsCount}</span>
-            </span>
-            <Tabs.Indicator />
-          </Tabs.Tab>
         </Tabs.List>
       </Tabs.ListContainer>
 
@@ -321,7 +321,8 @@ export function ProfileActivityTabs({
               : `${displayName} пока не создал(а) постов`}
             emptyDescription={viewerIsOwner
               ? "Напишите ваш первый пост"
-              : "Когда здесь появятся публикации, они будут показаны в таком же формате, как на главной странице."}
+              : "Когда здесь появятся публикации, они будут показаны в таком же формате, как на главной странице"}
+            emptyPlaceholderClassName={PROFILE_EMPTY_PLACEHOLDER_CLASS_NAME}
             emptyAction={viewerIsOwner ? (
               <Link
                 href={createPostHref}
@@ -347,20 +348,6 @@ export function ProfileActivityTabs({
         </div>
       </Tabs.Panel>
 
-      <Tabs.Panel className="!px-0 !pb-0 pt-0" key="favorites" id="favorites" style={panelMinHeightStyle}>
-        <div ref={selectedKey === "favorites" ? activePanelContentRef : undefined}>
-          <ProfilePostsSection
-            initialPosts={favoritePosts}
-            emptyTitle={viewerIsOwner
-              ? "Тут пока пусто"
-              : `${displayName} пока ничего не добавил(а) в избранное`}
-            emptyDescription={viewerIsOwner
-              ? "Добавляйте посты в избранное, чтобы сохранять их у себя в профиле"
-              : "Когда здесь появятся посты, их можно будет открыть из профиля."}
-            removeFromFeedWhenProfileFavoriteRemoved={viewerIsOwner}
-          />
-        </div>
-      </Tabs.Panel>
     </Tabs>
   );
 }

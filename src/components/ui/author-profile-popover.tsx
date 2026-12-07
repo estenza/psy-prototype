@@ -9,6 +9,7 @@ import { toast } from "@/components/feedback/toast";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { useDrawerNavigation } from "@/components/ui/drawer-navigation-context";
 import { CheckIndicatorIcon, VerifiedSpecialistIcon } from "@/components/ui/icons";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { ProfileTextLink } from "@/components/ui/profile-text-link";
 import { UserAvatar } from "@/features/auth/components/user-avatar";
 import { useAuthRequiredAction } from "@/features/auth/hooks/use-auth-required-action";
@@ -487,14 +488,11 @@ export function AuthorProfilePopover({
       {resolvedRole === "specialist" && resolvedSpecialties.length > 0 ? (
         <div className="flex flex-col gap-2">
           <div className="text-label-tertiary text-[14px] leading-4">
-            Подходы
+            Подход
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-x-4 gap-y-2 type-body text-[var(--label-primary)]">
             {resolvedSpecialties.map((specialty) => (
-              <span
-                key={specialty}
-                className="rounded-full bg-[var(--accent-primary-soft)] px-3 py-1 text-[14px] leading-4 text-[var(--accent-primary)]"
-              >
+              <span key={specialty}>
                 {specialty}
               </span>
             ))}
@@ -669,18 +667,15 @@ export function AuthorProfilePopover({
       </button>
 
       {isMobileViewport ? (
-        <Drawer.Root isOpen={isOpen} onOpenChange={handleProfilePopoverOpenChange}>
-          <Drawer.Backdrop variant="opaque">
-            <Drawer.Content placement="bottom">
-              <Drawer.Dialog className="rounded-t-[28px] p-0 pb-[calc(8px+env(safe-area-inset-bottom))] max-[480px]:rounded-t-[16px]">
-                <Drawer.Handle />
+        <MobileBottomSheet
+          isOpen={isOpen}
+          onOpenChange={handleProfilePopoverOpenChange}
+          className="p-0 pb-[calc(8px+env(safe-area-inset-bottom))]"
+        >
                 <Drawer.Body className="m-0 max-h-[70vh] p-0">
                   {profileCardContent}
                 </Drawer.Body>
-              </Drawer.Dialog>
-            </Drawer.Content>
-          </Drawer.Backdrop>
-        </Drawer.Root>
+        </MobileBottomSheet>
       ) : (
         <Popover.Content
           isOpen={isOpen}

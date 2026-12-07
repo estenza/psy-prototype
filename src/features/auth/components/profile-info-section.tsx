@@ -2,8 +2,10 @@
 
 import { Popover } from "@heroui/react";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { ExpandableContentToggle } from "@/components/ui/expandable-content-toggle";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { ZoomableImage } from "@/components/ui/zoomable-image";
 import {
   QuestionButtonIcon,
@@ -16,13 +18,14 @@ import type {
   SpecialistAttachedDocument,
   SpecialistEducationItem,
 } from "@/features/auth/types";
+import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 
 export function ProfileAboutSection({ description }: { description: string }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const shouldClamp = description.length > 320;
 
   return (
-    <section className="surface-elevated rounded-[28px] p-6">
+    <section className="surface-elevated rounded-[28px] px-4 py-3 min-[480px]:px-6 min-[480px]:py-5">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         О психологе
       </h4>
@@ -232,7 +235,7 @@ export function ProfileEducationSection({
     : education;
 
   return (
-    <section className="surface-elevated rounded-[28px] p-6">
+    <section className="surface-elevated rounded-[28px] px-4 py-3 min-[480px]:px-6 min-[480px]:py-5">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         Образование
       </h4>
@@ -296,7 +299,10 @@ export function ProfileContactsSection({
   }
 
   return (
-    <section className="surface-elevated rounded-[28px] p-6">
+    <section
+      id="specialist-contacts"
+      className="surface-elevated scroll-mt-24 rounded-[28px] px-4 py-3 min-[480px]:px-6 min-[480px]:py-5"
+    >
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         Контакты
       </h4>
@@ -321,6 +327,50 @@ export function ProfileContactsSection({
 }
 
 function TherapyMethodItem({ specialty }: { specialty: string }) {
+  const isMobileViewport = useMobileViewport();
+  const [isInfoSheetOpen, setIsInfoSheetOpen] = useState(false);
+  const description = getTherapeuticApproachDescription(specialty);
+
+  if (isMobileViewport) {
+    return (
+      <span className="inline-flex items-center gap-2 type-body text-[var(--label-primary)]">
+        <span>{specialty}</span>
+        <button
+          type="button"
+          aria-label={`Что такое ${specialty}`}
+          className={questionButtonClassName}
+          onClick={() => setIsInfoSheetOpen(true)}
+        >
+          <QuestionButtonIcon />
+        </button>
+        <MobileBottomSheet
+          isOpen={isInfoSheetOpen}
+          onOpenChange={setIsInfoSheetOpen}
+          ariaLabel={`Что такое ${specialty}`}
+        >
+          <div className="grid gap-5 px-1 pb-1 pt-1">
+            <div className="grid gap-2">
+              <h3 className="type-h3 font-semibold text-[var(--label-primary)]">
+                {specialty}
+              </h3>
+              <p className="type-body text-[var(--label-primary)]">
+                {description}
+              </p>
+            </div>
+            <Button
+              className="w-full"
+              size="md"
+              variant="secondary"
+              onPress={() => setIsInfoSheetOpen(false)}
+            >
+              Понятно
+            </Button>
+          </div>
+        </MobileBottomSheet>
+      </span>
+    );
+  }
+
   return (
     <span className="inline-flex items-center gap-2 type-body text-[var(--label-primary)]">
       <span>{specialty}</span>
@@ -333,7 +383,7 @@ function TherapyMethodItem({ specialty }: { specialty: string }) {
         </Popover.Trigger>
         <Popover.Content placement="top" className="max-w-[280px]">
           <Popover.Dialog className="p-3 type-caption text-[var(--label-primary)] outline-none">
-            {getTherapeuticApproachDescription(specialty)}
+            {description}
           </Popover.Dialog>
           <Popover.Arrow />
         </Popover.Content>
@@ -344,9 +394,9 @@ function TherapyMethodItem({ specialty }: { specialty: string }) {
 
 export function ProfileTherapyMethodsSection({ specialties }: { specialties: string[] }) {
   return (
-    <section className="surface-elevated grid gap-5 rounded-[28px] p-6">
+    <section className="surface-elevated grid gap-5 rounded-[28px] px-4 py-3 min-[480px]:px-6 min-[480px]:py-5">
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
-        Метод терапии
+        Подход
       </h4>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {specialties.map((specialty) => (
@@ -359,7 +409,10 @@ export function ProfileTherapyMethodsSection({ specialties }: { specialties: str
 
 export function ProfileWorkTopicsSection({ workTopics }: { workTopics: string[] }) {
   return (
-    <section className="surface-elevated grid gap-5 rounded-[28px] p-6">
+    <section
+      id="specialist-work-topics"
+      className="surface-elevated grid scroll-mt-24 gap-5 rounded-[28px] px-4 py-3 min-[480px]:px-6 min-[480px]:py-5"
+    >
       <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
         Работает с темами
       </h4>

@@ -3,6 +3,7 @@ import {
   AdminServiceError,
   createSpecialistApplication,
 } from "@/features/admin/lib/admin-service";
+import { sendSpecialistApplicationReceivedEmail } from "@/features/auth/lib/auth-email";
 import { EMAIL_PATTERN } from "@/features/auth/constants";
 import { consumeSpecialistApplicationEmailVerification } from "@/features/specialists/lib/specialist-applications-repository";
 import type {
@@ -20,6 +21,10 @@ function normalizeEmail(value: unknown) {
 }
 
 function readVerificationToken(value: unknown) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function readOptionalText(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
 
@@ -86,6 +91,13 @@ export async function POST(request: NextRequest) {
     }
 
     const user = await createSpecialistApplication(payload);
+
+    await sendSpecialistApplicationReceivedEmail({
+      firstName: readOptionalText(payload.firstName),
+      toEmail: email,
+    }).catch((error: unknown) => {
+      console.error("[api/specialist-applications/received-email]", error);
+    });
 
     return NextResponse.json<AdminManagedUserResponse>({
       ok: true,

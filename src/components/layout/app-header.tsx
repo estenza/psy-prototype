@@ -3,7 +3,7 @@
 import { SearchField as HeroSearchField } from "@heroui/react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
   MenuRailIcon,
@@ -44,6 +44,10 @@ function getNavigationAuthModalTitle(itemKey: NavigationItemKey | MobileTabItem[
 
   if (itemKey === "profile") {
     return "Войдите, чтобы смотреть свой профиль";
+  }
+
+  if (itemKey === "notifications") {
+    return "Войдите, чтобы получать уведомления";
   }
 
   return undefined;
@@ -179,7 +183,7 @@ function MobileTabBar({
               aria-current={isActive ? "page" : undefined}
               className={getMobileTabClassName(isActive)}
             >
-              <span className="flex h-8 w-8 items-center justify-center [&>svg]:h-6 [&>svg]:w-6">
+              <span className="flex h-8 w-8 items-center justify-center [&>svg]:h-8 [&>svg]:w-8">
                 {item.key === "home" ? (
                   <NavIcon name="forum" filled={isActive} />
                 ) : item.key === "search" ? (
@@ -284,6 +288,7 @@ export function AppHeader({
   const router = useRouter();
   const { openAuthModal, user } = useAuthClient();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const mobileMenuTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const isAdminHeader = adminMode;
   const homeHref = isAdminHeader ? "/admin/users" : "/";
   const currentSearch = searchParams.toString();
@@ -294,7 +299,7 @@ export function AppHeader({
   const profileHref = user ? (buildOwnProfilePath(user) ?? "/profile") : "/profile";
   const activeSection = resolveActiveSection(pathname, profileHref);
   const shouldShowSearch = showSearch && !isAdminHeader;
-  const shouldShowMobileHeader = pathname === "/";
+  const shouldShowMobileHeader = true;
   const mobileMenuItems = navItems.filter((item) => (
     item.key !== "forum"
     && item.key !== "drafts"
@@ -402,6 +407,36 @@ export function AppHeader({
 
     event.preventDefault();
     router.refresh();
+  }
+
+  function handleMobileMenuTouchStart(event: React.TouchEvent<HTMLElement>) {
+    if (event.touches.length !== 1) {
+      mobileMenuTouchStartRef.current = null;
+      return;
+    }
+
+    const touch = event.touches[0];
+    mobileMenuTouchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+    };
+  }
+
+  function handleMobileMenuTouchEnd(event: React.TouchEvent<HTMLElement>) {
+    const start = mobileMenuTouchStartRef.current;
+    mobileMenuTouchStartRef.current = null;
+
+    if (!start || event.changedTouches.length === 0) {
+      return;
+    }
+
+    const touch = event.changedTouches[0];
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+
+    if (deltaX < -48 && Math.abs(deltaY) < 80) {
+      setIsMobileMenuOpen(false);
+    }
   }
 
   function handleSearchGroupPointerDown(event: React.PointerEvent<HTMLDivElement>) {
@@ -608,12 +643,17 @@ export function AppHeader({
           <aside
             id="app-mobile-navigation"
             aria-label="Разделы"
+            onTouchStart={handleMobileMenuTouchStart}
+            onTouchEnd={handleMobileMenuTouchEnd}
+            onTouchCancel={() => {
+              mobileMenuTouchStartRef.current = null;
+            }}
             className={`surface-elevated border-separator relative flex h-full w-[320px] max-w-[86vw] flex-col overflow-y-auto border-r transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isMobileMenuOpen ? "translate-x-0" : "-translate-x-full"
             }`}
           >
             <div className="flex min-h-full flex-col px-3 pb-[calc(env(safe-area-inset-bottom)+20px)] pt-[calc(env(safe-area-inset-top)+18px)]">
-              <div className="px-3 pb-5 pt-2">
+              <div className="pb-5 pl-[56px] pr-3 pt-2">
                 <Link
                   href={homeHref}
                   onClick={() => setIsMobileMenuOpen(false)}
@@ -659,7 +699,7 @@ export function AppHeader({
                 })}
               </nav>
 
-              <div className="mt-auto px-3 pb-6 pt-5">
+              <div className="mt-auto pb-6 pl-[56px] pr-3 pt-5">
                 <LegalInfo />
               </div>
             </div>

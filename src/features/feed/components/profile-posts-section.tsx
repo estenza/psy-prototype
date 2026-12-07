@@ -11,22 +11,22 @@ import type { Post } from "@/features/feed/types";
 
 type ProfilePostsSectionProps = {
   emptyAction?: ReactNode;
+  emptyPlaceholderClassName?: string;
   emptyTitle: string;
   emptyDescription: string;
   flushTop?: boolean;
   initialPosts: Post[];
   removeFromFeedWhenBookmarkRemoved?: boolean;
-  removeFromFeedWhenProfileFavoriteRemoved?: boolean;
 };
 
 export function ProfilePostsSection({
   emptyAction = null,
+  emptyPlaceholderClassName = "",
   emptyTitle,
   emptyDescription,
   flushTop = false,
   initialPosts,
   removeFromFeedWhenBookmarkRemoved = false,
-  removeFromFeedWhenProfileFavoriteRemoved = false,
 }: ProfilePostsSectionProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -40,9 +40,9 @@ export function ProfilePostsSection({
     toggleLike,
     viewMode,
   } = useFeed({
+    disableRemoteRefresh: true,
     initialPosts,
     removeFromFeedWhenBookmarkRemoved,
-    removeFromFeedWhenProfileFavoriteRemoved,
   });
 
   return (
@@ -86,7 +86,7 @@ export function ProfilePostsSection({
                   }}
                 >
                   <div
-                    className={`surface-card feed-card-surface relative p-6 ${
+                    className={`surface-card feed-card-surface relative p-4 min-[480px]:p-6 ${
                       isHighlighted ? "feed-post-flash" : ""
                     }`}
                   >
@@ -108,6 +108,7 @@ export function ProfilePostsSection({
               titleAs="h4"
               description={emptyDescription}
               action={emptyAction}
+              className={emptyPlaceholderClassName}
             />
           )}
         </div>

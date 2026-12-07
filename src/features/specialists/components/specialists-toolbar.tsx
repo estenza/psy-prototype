@@ -8,6 +8,7 @@ import { CheckIndicatorIcon, ChevronDownIcon } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { DropdownPopover } from "@/components/ui/dropdown-popover";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { THERAPEUTIC_APPROACH_OPTIONS } from "@/features/specialists/lib/therapeutic-approaches";
 import { SPECIALIST_WORK_TOPIC_GROUPS } from "@/features/specialists/lib/specialist-work-topics";
 import { useMobileViewport } from "@/hooks/use-mobile-viewport";
@@ -203,11 +204,7 @@ function MultiSelectionMenu<TValue extends string>({
         >
           {trigger}
         </button>
-        <Drawer.Root isOpen={isDrawerOpen} onOpenChange={handleDrawerOpenChange}>
-          <Drawer.Backdrop variant="opaque">
-            <Drawer.Content placement="bottom">
-              <Drawer.Dialog className="rounded-t-[28px] p-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-[480px]:rounded-t-[16px]">
-                <Drawer.Handle />
+        <MobileBottomSheet isOpen={isDrawerOpen} onOpenChange={handleDrawerOpenChange}>
                 <Drawer.Header className="px-1 pb-2 pt-1">
                   <Drawer.Heading className="type-h3 font-semibold text-[var(--label-primary)]">
                     {drawerTitle}
@@ -256,10 +253,7 @@ function MultiSelectionMenu<TValue extends string>({
                     Показать
                   </Button>
                 </Drawer.Footer>
-              </Drawer.Dialog>
-            </Drawer.Content>
-          </Drawer.Backdrop>
-        </Drawer.Root>
+        </MobileBottomSheet>
       </>
     );
   }

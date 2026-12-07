@@ -2,10 +2,7 @@ import { redirect } from "next/navigation";
 import { ProfilePageContent } from "@/features/auth/components/profile-page-content";
 import { listAuthorPublishedComments } from "@/features/comments/lib/comments-service";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
-import {
-  listAuthorProfileFavoritePosts,
-  listAuthorProfilePosts,
-} from "@/features/feed/lib/post-query-service";
+import { listAuthorProfilePosts } from "@/features/feed/lib/post-query-service";
 import { buildOwnProfilePath } from "@/features/auth/lib/profile";
 import {
   getAuthorFollowSummary,
@@ -28,14 +25,12 @@ export default async function ProfilePage() {
 
   const [
     posts,
-    favoritePosts,
     replies,
     followSummary,
     followers,
     following,
   ] = await Promise.all([
     listAuthorProfilePosts(currentUser.id, currentUser),
-    listAuthorProfileFavoritePosts(currentUser.id, currentUser),
     listAuthorPublishedComments({
       authorUserId: currentUser.id,
       viewerUserId: currentUser.id,
@@ -48,7 +43,6 @@ export default async function ProfilePage() {
   return (
     <ProfilePageContent
       posts={posts}
-      favoritePosts={favoritePosts}
       followers={followers}
       followSummary={followSummary}
       following={following}

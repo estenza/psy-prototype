@@ -15,9 +15,11 @@ type SendEmailViaSmtpInput = {
   from: string;
   fromName?: string;
   heloHost?: string;
+  html?: string;
   host: string;
   password?: string;
   port: number;
+  replyTo?: string;
   secure?: boolean;
   subject: string;
   text: string;
@@ -40,6 +42,10 @@ function formatAddress(address: string, displayName?: string) {
 function encodeBody(text: string) {
   const base64 = Buffer.from(text, "utf8").toString("base64");
   return base64.match(/.{1,76}/g)?.join("\r\n") ?? "";
+}
+
+function buildMimeBoundary() {
+  return `vnutri-${randomUUID()}`;
 }
 
 function escapeSmtpBody(message: string) {
@@ -71,30 +77,70 @@ function getSupportedAuthMethods(capabilities: string[]) {
 function buildMessage({
   from,
   fromName,
+  html,
   host,
+  replyTo,
   subject,
   text,
   to,
 }: {
   from: string;
   fromName?: string;
+  html?: string;
   host: string;
+  replyTo?: string;
   subject: string;
   text: string;
   to: string;
 }) {
+  const messageId = `<${randomUUID()}@${host}>`;
   const headers = [
     `From: ${formatAddress(from, fromName)}`,
     `To: ${formatAddress(to)}`,
     `Subject: ${encodeMimeHeader(subject)}`,
     `Date: ${new Date().toUTCString()}`,
-    `Message-ID: <${randomUUID()}@${host}>`,
+    `Message-ID: ${messageId}`,
     "MIME-Version: 1.0",
-    'Content-Type: text/plain; charset="UTF-8"',
-    "Content-Transfer-Encoding: base64",
   ];
 
-  return `${headers.join("\r\n")}\r\n\r\n${encodeBody(text)}`;
+  if (replyTo) {
+    headers.push(`Reply-To: ${formatAddress(replyTo)}`);
+  }
+
+  if (!html) {
+    headers.push(
+      'Content-Type: text/plain; charset="UTF-8"',
+      "Content-Transfer-Encoding: base64",
+    );
+
+    return {
+      message: `${headers.join("\r\n")}\r\n\r\n${encodeBody(text)}`,
+      messageId,
+    };
+  }
+
+  const boundary = buildMimeBoundary();
+  headers.push(`Content-Type: multipart/alternative; boundary="${boundary}"`);
+
+  return {
+    message: [
+      headers.join("\r\n"),
+      "",
+      `--${boundary}`,
+      'Content-Type: text/plain; charset="UTF-8"',
+      "Content-Transfer-Encoding: base64",
+      "",
+      encodeBody(text),
+      `--${boundary}`,
+      'Content-Type: text/html; charset="UTF-8"',
+      "Content-Transfer-Encoding: base64",
+      "",
+      encodeBody(html),
+      `--${boundary}--`,
+      "",
+    ].join("\r\n"),
+    messageId,
+  };
 }
 
 function connectSocket({
@@ -319,9 +365,11 @@ export async function sendEmailViaSmtp({
   from,
   fromName,
   heloHost = "localhost",
+  html,
   host,
   password,
   port,
+  replyTo,
   secure = port === 465,
   subject,
   text,
@@ -371,10 +419,12 @@ export async function sendEmailViaSmtp({
     connection.writeLine("DATA");
     await connection.expectResponse([354]);
 
-    const message = buildMessage({
+    const { message, messageId } = buildMessage({
       from,
       fromName,
+      html,
       host,
+      replyTo,
       subject,
       text,
       to,
@@ -384,6 +434,10 @@ export async function sendEmailViaSmtp({
 
     connection.writeLine("QUIT");
     await connection.expectResponse([221]);
+
+    return {
+      messageId,
+    };
   } finally {
     connection.detach();
     socket.end();

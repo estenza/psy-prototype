@@ -3,7 +3,7 @@ import { CreateTopicEntry } from "@/features/topic-creation/components/create-to
 
 export const metadata: Metadata = {
   title: "Новый пост · внутри",
-  description: "Экран для создания нового поста на платформе внутри.",
+  description: "Экран для создания нового поста на платформе внутри",
 };
 
 export default async function CreateTopicPage() {

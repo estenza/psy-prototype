@@ -3,12 +3,9 @@ import { AdminBrowserRedirect } from "@/features/admin/components/admin-browser-
 import { AdminConsoleShell } from "@/features/admin/components/admin-console-shell";
 import { AdminSpecialistApplicationDetails } from "@/features/admin/components/admin-specialist-application-details";
 import { requireModeratorPageAccess } from "@/features/admin/lib/admin-access";
+import { getAdminConsoleCounters } from "@/features/admin/lib/admin-content-section-views";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
-import { getUncheckedAdminReportsCounts } from "@/features/reports/lib/reports-service";
-import {
-  countNewSpecialistApplications,
-  getSpecialistApplicationById,
-} from "@/features/specialists/lib/specialist-applications-repository";
+import { getSpecialistApplicationById } from "@/features/specialists/lib/specialist-applications-repository";
 
 export default async function AdminApplicationDetailsPage({
   params,
@@ -37,22 +34,19 @@ export default async function AdminApplicationDetailsPage({
     notFound();
   }
 
-  const [newApplicationsCount, uncheckedReportsCounts] = await Promise.all([
-    countNewSpecialistApplications(),
-    getUncheckedAdminReportsCounts(),
-  ]);
+  const counters = await getAdminConsoleCounters();
   const visibleNewApplicationsCount = application.viewedAt
-    ? newApplicationsCount
-    : Math.max(0, newApplicationsCount - 1);
+    ? counters.newApplicationsCount
+    : Math.max(0, counters.newApplicationsCount - 1);
 
   return (
     <AdminConsoleShell
       contentClassName="min-w-[1040px]"
       currentUser={currentUser}
+      {...counters}
       newApplicationsCount={visibleNewApplicationsCount}
       selectedHref="/admin/applications"
       title=""
-      uncheckedReportsCounts={uncheckedReportsCounts}
     >
       <AdminSpecialistApplicationDetails application={application} />
     </AdminConsoleShell>

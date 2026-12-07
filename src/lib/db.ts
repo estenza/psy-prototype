@@ -993,6 +993,17 @@ function createPostCommentsTables(database: DatabaseSync) {
   `);
 }
 
+function createAdminContentSectionViewsTable(database: DatabaseSync) {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS admin_content_section_views (
+      section_key TEXT PRIMARY KEY CHECK (section_key IN ('posts', 'comments')),
+      viewed_at TEXT NOT NULL,
+      viewed_by_user_id TEXT,
+      FOREIGN KEY (viewed_by_user_id) REFERENCES users (id) ON DELETE SET NULL
+    );
+  `);
+}
+
 function createContentReportsTable(database: DatabaseSync) {
   database.exec(`
     CREATE TABLE IF NOT EXISTS content_reports (
@@ -1241,7 +1252,7 @@ function createOtpCodesTable(database: DatabaseSync) {
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL,
       code_hash TEXT NOT NULL,
-      purpose TEXT NOT NULL CHECK(purpose IN ('sign-in', 'sign-up')),
+      purpose TEXT NOT NULL CHECK(purpose IN ('sign-in', 'sign-up', 'email-change')),
       expires_at TEXT NOT NULL,
       used_at TEXT,
       attempts INTEGER NOT NULL DEFAULT 0,
@@ -1250,6 +1261,84 @@ function createOtpCodesTable(database: DatabaseSync) {
 
     CREATE INDEX IF NOT EXISTS auth_otp_codes_email_idx
       ON auth_otp_codes(email, expires_at);
+  `);
+}
+
+function migrateOtpCodePurposeConstraint(database: DatabaseSync) {
+  const row = database
+    .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'auth_otp_codes' LIMIT 1")
+    .get() as { sql?: string } | undefined;
+
+  if (!row?.sql || row.sql.includes("'email-change'")) {
+    return;
+  }
+
+  database.exec(`
+    PRAGMA foreign_keys = OFF;
+    DROP TABLE IF EXISTS auth_otp_codes_legacy_purpose;
+    ALTER TABLE auth_otp_codes RENAME TO auth_otp_codes_legacy_purpose;
+  `);
+
+  createOtpCodesTable(database);
+
+  database.exec(`
+    INSERT INTO auth_otp_codes (
+      id,
+      email,
+      code_hash,
+      purpose,
+      expires_at,
+      used_at,
+      attempts,
+      created_at
+    )
+    SELECT
+      id,
+      email,
+      code_hash,
+      purpose,
+      expires_at,
+      used_at,
+      attempts,
+      created_at
+    FROM auth_otp_codes_legacy_purpose;
+
+    DROP TABLE auth_otp_codes_legacy_purpose;
+    PRAGMA foreign_keys = ON;
+  `);
+
+  createOtpCodesTable(database);
+}
+
+function createEmailEventsTable(database: DatabaseSync) {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS email_events (
+      id TEXT PRIMARY KEY,
+      user_id TEXT,
+      to_email TEXT NOT NULL,
+      template TEXT NOT NULL,
+      category TEXT NOT NULL CHECK(category IN ('auth', 'security', 'specialist_application', 'moderation', 'system')),
+      subject TEXT NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('queued', 'sent', 'failed', 'skipped')),
+      provider TEXT NOT NULL CHECK(provider IN ('postbox', 'telegram', 'console', 'disabled')),
+      provider_message_id TEXT,
+      error_message TEXT,
+      idempotency_key TEXT,
+      created_at TEXT NOT NULL,
+      sent_at TEXT,
+      failed_at TEXT,
+      FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS email_events_created_at_idx
+      ON email_events(created_at DESC);
+    CREATE INDEX IF NOT EXISTS email_events_status_category_idx
+      ON email_events(status, category, created_at DESC);
+    CREATE INDEX IF NOT EXISTS email_events_to_email_idx
+      ON email_events(to_email, created_at DESC);
+    CREATE INDEX IF NOT EXISTS email_events_idempotency_key_idx
+      ON email_events(idempotency_key)
+      WHERE idempotency_key IS NOT NULL;
   `);
 }
 
@@ -1402,6 +1491,7 @@ function initializeDatabase(database: DatabaseSync) {
   createUserBookmarksTable(database);
   createUserFollowsTable(database);
   createPostCommentsTables(database);
+  createAdminContentSectionViewsTable(database);
   migrateContentReportsTable(database);
   createContentReportsTable(database);
   migrateLegacyNotificationTypes(database);
@@ -1411,7 +1501,9 @@ function initializeDatabase(database: DatabaseSync) {
   migrateNotificationOutboxEventTypes(database);
   createSessionsTable(database);
   createPasswordResetTokensTable(database);
+  migrateOtpCodePurposeConstraint(database);
   createOtpCodesTable(database);
+  createEmailEventsTable(database);
   repairLegacySessionsForeignKey(database);
 }
 

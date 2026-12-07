@@ -37,7 +37,7 @@ export function NotificationsPageContent({
     return (
       <ContentPlaceholder
         title="Пока нет уведомлений"
-        description="Комментарии, подписки и важные сообщения появятся здесь."
+        description="Комментарии, подписки и важные сообщения появятся здесь"
       />
     );
   }

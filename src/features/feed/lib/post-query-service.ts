@@ -7,7 +7,6 @@ import {
   listBookmarkedPostsByUserId,
   listPostsPage,
   listPostsByAuthorUserId,
-  listProfileFavoritePostsByUserId,
 } from "@/features/feed/lib/posts-repository";
 import type { SessionUser } from "@/features/auth/types";
 import type { FeedScope } from "@/features/feed/types";
@@ -19,6 +18,7 @@ export type FeedPostsQuery = {
   cursor?: string | null;
   limit?: number;
   scope?: string | null;
+  subtopic?: string | null;
   topic?: string | null;
 };
 
@@ -30,6 +30,7 @@ export function listFeedPosts(
     cursor: query.cursor,
     limit: query.limit,
     scope: query.scope as FeedScope | null | undefined,
+    subtopic: query.subtopic,
     topic: query.topic as PostTopic | "all" | null | undefined,
   });
 }
@@ -54,13 +55,6 @@ export function listAuthorProfilePosts(
   viewer: SessionUser | null,
 ) {
   return listPostsByAuthorUserId(authorUserId, viewer);
-}
-
-export function listAuthorProfileFavoritePosts(
-  authorUserId: string,
-  viewer: SessionUser | null,
-) {
-  return listProfileFavoritePostsByUserId(authorUserId, viewer);
 }
 
 export function listViewerBookmarkedPosts(viewer: SessionUser) {

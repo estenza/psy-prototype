@@ -1090,6 +1090,8 @@ export async function updateAdminSpecialistApplicationStatus(
       firstName,
       preferredContactLabel: readApplicationPreferredContactLabel(application.payload),
       toEmail: application.email,
+    }).catch((error: unknown) => {
+      console.error("[admin/specialist-application/approval-email]", error);
     });
   }
 
@@ -1099,6 +1101,8 @@ export async function updateAdminSpecialistApplicationStatus(
       comment: rejectionComment,
       firstName,
       toEmail: application.email,
+    }).catch((error: unknown) => {
+      console.error("[admin/specialist-application/rejection-email]", error);
     });
   }
 
@@ -1242,6 +1246,10 @@ export async function banAdminManagedUser(
 
   if (!targetUser) {
     throw new AdminServiceError("Пользователь не найден.", 404);
+  }
+
+  if (targetUser.isBanned) {
+    throw new AdminServiceError("Пользователь уже забанен.", 409);
   }
 
   if (targetUser.isModerator && (await countModerators()) <= 1) {

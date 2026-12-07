@@ -32,6 +32,7 @@ export function ContentReportDialog({
   const [reason, setReason] = useState<ContentReportReason>(DEFAULT_REPORT_REASON);
   const [details, setDetails] = useState("");
   const [detailsError, setDetailsError] = useState<string | null>(null);
+  const shouldShowDetails = reason === "other";
 
   function handleClose() {
     if (!isSubmitting) {
@@ -40,9 +41,9 @@ export function ContentReportDialog({
   }
 
   async function handleSubmit() {
-    const normalizedDetails = details.trim();
+    const normalizedDetails = shouldShowDetails ? details.trim() : "";
 
-    if (reason === "other" && !normalizedDetails) {
+    if (shouldShowDetails && !normalizedDetails) {
       setDetailsError("Коротко опишите, что не так.");
       return;
     }
@@ -72,19 +73,23 @@ export function ContentReportDialog({
           className="modal-surface w-full max-w-[520px] p-5"
         >
           <Modal.Body className="flex flex-col gap-5 p-0">
-            <div className="flex flex-col gap-2">
+            <div>
               <h3 className="type-h3 font-bold text-[var(--label-primary)]">
                 На что жалуетесь?
               </h3>
-              <p className="type-caption text-[var(--label-secondary)]">
-                Выберите причину. Комментарий можно добавить, если нужен контекст.
-              </p>
             </div>
 
             <RadioGroup
               aria-label="Причина жалобы"
               value={reason}
-              onChange={(value) => setReason(value as ContentReportReason)}
+              onChange={(value) => {
+                const nextReason = value as ContentReportReason;
+                setReason(nextReason);
+
+                if (nextReason !== "other") {
+                  setDetailsError(null);
+                }
+              }}
               isDisabled={isSubmitting}
               orientation="horizontal"
               className="report-reason-radio-listbox"
@@ -105,21 +110,23 @@ export function ContentReportDialog({
               ))}
             </RadioGroup>
 
-            <TextareaField
-              disabled={isSubmitting}
-              error={detailsError ?? undefined}
-              label="Комментарий"
-              maxLength={1000}
-              minHeightClassName="min-h-[96px]"
-              onChange={(value) => {
-                setDetails(value);
-                if (detailsError) {
-                  setDetailsError(null);
-                }
-              }}
-              placeholder="Можете коротко описать, что не так"
-              value={details}
-            />
+            {shouldShowDetails ? (
+              <TextareaField
+                disabled={isSubmitting}
+                error={detailsError ?? undefined}
+                label="Комментарий"
+                maxLength={1000}
+                minHeightClassName="min-h-[96px]"
+                onChange={(value) => {
+                  setDetails(value);
+                  if (detailsError) {
+                    setDetailsError(null);
+                  }
+                }}
+                placeholder="Можете коротко описать, что не так"
+                value={details}
+              />
+            ) : null}
 
             {errorMessage ? (
               <p className="text-sm text-[var(--danger)]">

@@ -5,6 +5,7 @@ import { cn } from "@heroui/styles";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { CheckIndicatorIcon } from "@/components/ui/icons";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 
 export type MobileSelectionDrawerOption<TValue extends string> = {
   label: string;
@@ -39,11 +40,7 @@ export function MobileSelectionDrawer<TValue extends string>({
   value,
 }: MobileSelectionDrawerProps<TValue>) {
   return (
-    <Drawer.Root isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Drawer.Backdrop variant="opaque">
-        <Drawer.Content placement="bottom">
-          <Drawer.Dialog className="rounded-t-[28px] p-4 pb-[calc(16px+env(safe-area-inset-bottom))] max-[480px]:rounded-t-[16px]">
-            <Drawer.Handle />
+    <MobileBottomSheet isOpen={isOpen} onOpenChange={onOpenChange}>
             {title ? (
               <Drawer.Header className="px-1 pb-2 pt-1">
                 <Drawer.Heading className="type-h3 font-semibold text-[var(--label-primary)]">
@@ -95,9 +92,6 @@ export function MobileSelectionDrawer<TValue extends string>({
                 {footerLabel}
               </Button>
             </Drawer.Footer>
-          </Drawer.Dialog>
-        </Drawer.Content>
-      </Drawer.Backdrop>
-    </Drawer.Root>
+    </MobileBottomSheet>
   );
 }

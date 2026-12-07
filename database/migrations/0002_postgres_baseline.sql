@@ -355,7 +355,7 @@ CREATE TABLE IF NOT EXISTS auth_otp_codes (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL,
   code_hash TEXT NOT NULL,
-  purpose TEXT NOT NULL CHECK(purpose IN ('sign-in', 'sign-up')),
+  purpose TEXT NOT NULL CHECK(purpose IN ('sign-in', 'sign-up', 'email-change')),
   expires_at TIMESTAMPTZ NOT NULL,
   used_at TIMESTAMPTZ,
   attempts INTEGER NOT NULL DEFAULT 0,

@@ -1,11 +1,15 @@
 "use client";
 
+import { InputOTP, Modal, REGEXP_ONLY_DIGITS } from "@heroui/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useEffect, useState } from "react";
+import { startTransition, useEffect, useState, type FormEvent } from "react";
+import { toast } from "@/components/feedback/toast";
 import { PageHeader } from "@/components/layout/page-header";
 import { ThemePreferenceCard } from "@/components/theme/theme-preference-card";
+import { Button } from "@/components/ui/button";
 import { buttonClassName } from "@/components/ui/button-styles";
+import { fieldControlLabelClassName } from "@/components/ui/field-control";
 import { CircleBanIcon, IgnoreAuthorIcon } from "@/components/ui/icons";
 import { AuthField } from "@/features/auth/components/auth-field";
 import { IgnoredAuthorsSettingsCard } from "@/features/auth/components/ignored-authors-settings-card";
@@ -13,6 +17,8 @@ import { SettingsDeleteAccountButton } from "@/features/auth/components/settings
 import { SettingsSignOutButton } from "@/features/auth/components/settings-sign-out-button";
 import { TopicBackIcon } from "@/features/topic-creation/components/topic-creation-icons";
 import { NotificationPreferencesCard } from "@/features/notifications/components/notification-preferences-card";
+import { EMAIL_PATTERN } from "@/features/auth/constants";
+import { dispatchAuthStateChanged } from "@/features/auth/hooks/use-current-user";
 import {
   ACCOUNT_SUBSECTIONS,
   DEFAULT_SETTINGS_SECTION,
@@ -30,6 +36,11 @@ import type {
   IgnoredAuthorSummary,
   NotificationPreferences,
   SessionUser,
+} from "@/features/auth/types";
+import type {
+  AuthErrorResponse,
+  AuthMessageResponse,
+  AuthSuccessResponse,
 } from "@/features/auth/types";
 
 type SettingsPageContentProps = {
@@ -59,6 +70,15 @@ type SettingsMobileHeaderModel = {
 const settingsPrimaryCardHeightClassName =
   "min-[720px]:min-h-[calc(100dvh-var(--app-header-height)-92px-40px)]";
 const settingsEmbeddedPanelClassName = "h-full min-h-0 overflow-hidden";
+
+type ChangeEmailStep = "email" | "code";
+
+type ChangeEmailModalProps = {
+  currentEmail: string;
+  isOpen: boolean;
+  onClose: () => void;
+  onEmailChanged: (email: string) => void;
+};
 
 function getSettingsMobileHeaderModel({
   activeAccountSubsectionId,
@@ -242,9 +262,9 @@ function SettingsPlaceholderCard({
   title: string;
 }) {
   return (
-    <section className={embedded ? "p-6" : "surface-elevated rounded-[28px] p-6"}>
-      <SettingsCardTitle backHref={backHref} title={title} />
-      <div className="mt-5 rounded-[20px] bg-[var(--fill-control-subtle)] px-4 py-4 text-[14px] text-[var(--label-secondary)]">
+    <section className={embedded ? "px-5 pb-6 pt-4" : "surface-elevated rounded-[28px] p-6"}>
+      {!embedded ? <SettingsCardTitle backHref={backHref} title={title} /> : null}
+      <div className={`${embedded ? "" : "mt-5 "}rounded-[20px] bg-[var(--fill-control-subtle)] px-4 py-4 text-[14px] text-[var(--label-secondary)]`}>
         Содержимое подраздела появится здесь.
       </div>
     </section>
@@ -260,7 +280,7 @@ function AccountSubsectionList({
 }) {
   return (
     <section className={embedded ? `flex flex-col ${settingsEmbeddedPanelClassName}` : `surface-elevated flex flex-col overflow-hidden rounded-[28px] ${settingsPrimaryCardHeightClassName}`}>
-      <header className="px-5 pb-5 pt-5">
+      <header className="px-5 pb-5 pt-4">
         <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
           {title}
         </h4>
@@ -271,7 +291,7 @@ function AccountSubsectionList({
           <Link
             key={subsection.id}
             href={subsection.href}
-            className="flex w-full items-center justify-between gap-3 rounded-[18px] px-3 py-3.5 text-left text-[var(--label-primary)] transition-colors hover:bg-[var(--fill-quaternary)]"
+            className="flex w-full items-center justify-between gap-3 rounded-[18px] px-2 py-3.5 text-left text-[var(--label-primary)] transition-colors hover:bg-[var(--fill-quaternary)] min-[480px]:px-3"
           >
             <span className="flex min-w-0 items-center gap-3">
               <span className="flex h-10 w-10 flex-none items-center justify-center text-[var(--label-tertiary)]">
@@ -305,7 +325,7 @@ function PrivacyAndSafetySubsectionList({
 }) {
   return (
     <section className={embedded ? `flex flex-col ${settingsEmbeddedPanelClassName}` : `surface-elevated flex flex-col overflow-hidden rounded-[28px] ${settingsPrimaryCardHeightClassName}`}>
-      <header className="px-5 pb-5 pt-5">
+      <header className="px-5 pb-5 pt-4">
         <h4 className="type-h4 font-semibold text-[var(--label-primary)]">
           {title}
         </h4>
@@ -316,7 +336,7 @@ function PrivacyAndSafetySubsectionList({
           <Link
             key={subsection.id}
             href={subsection.href}
-            className="flex w-full items-center justify-between gap-3 rounded-[18px] px-3 py-3.5 text-left text-[var(--label-primary)] transition-colors hover:bg-[var(--fill-quaternary)]"
+            className="flex w-full items-center justify-between gap-3 rounded-[18px] px-2 py-3.5 text-left text-[var(--label-primary)] transition-colors hover:bg-[var(--fill-quaternary)] min-[480px]:px-3"
           >
             <span className="flex min-w-0 items-center gap-3">
               <span className="flex h-10 w-10 flex-none items-center justify-center text-[var(--label-tertiary)]">
@@ -382,10 +402,10 @@ export function SettingsMenuContent({
                 key={section.id}
                 href={section.href}
                 aria-current={isActive ? "page" : undefined}
-                className={`flex w-full items-center justify-between gap-3 rounded-[18px] px-3 py-3.5 text-left transition-colors ${
+                className={`flex w-full items-center justify-between gap-3 rounded-[18px] px-2 py-3.5 text-left transition-colors min-[480px]:px-3 ${
                   isActive
                     ? "bg-[var(--fill-selected-subtle)] text-[var(--label-primary)]"
-                    : "text-[var(--label-tertiary)] hover:bg-[var(--fill-quaternary)]"
+                    : "text-[var(--label-primary)] hover:bg-[var(--fill-quaternary)] min-[720px]:text-[var(--label-tertiary)]"
                 }`.trim()}
               >
                 <span className="min-w-0">
@@ -408,6 +428,377 @@ export function SettingsMenuContent({
   );
 }
 
+function EmailReadOnlyField({
+  email,
+  onChangeClick,
+}: {
+  email: string;
+  onChangeClick: () => void;
+}) {
+  return (
+    <div className="grid gap-2 text-sm">
+      <span className={fieldControlLabelClassName}>
+        Email
+      </span>
+      <div className="flex min-h-12 w-full items-center justify-between gap-4 rounded-[16px] border border-[var(--separator-primary)] px-4 py-3">
+        <span className="min-w-0 truncate type-body text-[var(--label-primary)]">
+          {email}
+        </span>
+        <button
+          type="button"
+          className="flex-none rounded-full px-0 py-1 type-body-medium text-[var(--label-primary)] transition-colors hover:text-[var(--label-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          onClick={onChangeClick}
+        >
+          Изменить
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ChangeEmailModal({
+  currentEmail,
+  isOpen,
+  onClose,
+  onEmailChanged,
+}: ChangeEmailModalProps) {
+  const [step, setStep] = useState<ChangeEmailStep>("email");
+  const [newEmail, setNewEmail] = useState("");
+  const [confirmedEmail, setConfirmedEmail] = useState("");
+  const [emailError, setEmailError] = useState("");
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState("");
+  const [debugOtpCode, setDebugOtpCode] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+
+    setStep("email");
+    setNewEmail("");
+    setConfirmedEmail("");
+    setEmailError("");
+    setCode("");
+    setCodeError("");
+    setDebugOtpCode("");
+    setIsSubmitting(false);
+  }, [isOpen]);
+
+  if (!isOpen) {
+    return null;
+  }
+
+  const normalizedCurrentEmail = currentEmail.trim().toLowerCase();
+  const normalizedNewEmail = newEmail.trim().toLowerCase();
+
+  function validateNewEmail() {
+    if (!EMAIL_PATTERN.test(normalizedNewEmail)) {
+      setEmailError("Укажите корректный email.");
+      return false;
+    }
+
+    if (normalizedNewEmail === normalizedCurrentEmail) {
+      setEmailError("Новый email совпадает с текущим.");
+      return false;
+    }
+
+    return true;
+  }
+
+  async function requestEmailCode(targetEmail: string, errorTarget: ChangeEmailStep = "email") {
+    setIsSubmitting(true);
+    setDebugOtpCode("");
+
+    try {
+      const response = await fetch("/api/auth/email-change/send-code", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email: targetEmail }),
+      });
+      const payload = (await response.json()) as AuthMessageResponse & AuthErrorResponse;
+
+      if (!response.ok) {
+        const message = payload.fieldErrors?.email ?? payload.error ?? "Не удалось отправить код.";
+
+        if (errorTarget === "code") {
+          setCodeError(message);
+        } else {
+          setEmailError(message);
+        }
+
+        return false;
+      }
+
+      setDebugOtpCode(payload.debugOtpCode ?? "");
+      return true;
+    } catch {
+      const message = "Не удалось отправить код. Попробуйте ещё раз.";
+
+      if (errorTarget === "code") {
+        setCodeError(message);
+      } else {
+        setEmailError(message);
+      }
+
+      return false;
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleEmailSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setEmailError("");
+
+    if (!validateNewEmail()) {
+      return;
+    }
+
+    const sent = await requestEmailCode(normalizedNewEmail);
+
+    if (!sent) {
+      return;
+    }
+
+    setConfirmedEmail(normalizedNewEmail);
+    setCode("");
+    setCodeError("");
+    setStep("code");
+  }
+
+  async function handleResendCode() {
+    const targetEmail = confirmedEmail || normalizedNewEmail;
+
+    if (!targetEmail) {
+      setStep("email");
+      return;
+    }
+
+    setEmailError("");
+    setCodeError("");
+    await requestEmailCode(targetEmail, "code");
+  }
+
+  async function handleCodeSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCodeError("");
+
+    if (code.trim().length !== 6) {
+      setCodeError("Введите код из 6 цифр.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch("/api/auth/email-change/confirm", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          code,
+          email: confirmedEmail,
+        }),
+      });
+      const payload = (await response.json()) as AuthSuccessResponse & AuthErrorResponse;
+
+      if (!response.ok) {
+        setCodeError(payload.error ?? "Не удалось подтвердить код.");
+        return;
+      }
+
+      onEmailChanged(payload.user.email);
+      toast.success("Email изменён");
+      onClose();
+    } catch {
+      setCodeError("Не удалось подтвердить код. Попробуйте ещё раз.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Modal.Backdrop
+      isOpen
+      variant="opaque"
+      isDismissable={!isSubmitting}
+      onClick={(event) => {
+        const target = event.target instanceof HTMLElement ? event.target : null;
+
+        if (target?.closest('[data-slot="modal-dialog"]')) {
+          return;
+        }
+
+        if (!isSubmitting) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-[320]"
+    >
+      <Modal.Container scroll="outside" className="!p-4">
+        <Modal.Dialog
+          aria-label={step === "email" ? "Изменить email" : "Подтвердите новый email"}
+          className="modal-surface w-full max-w-[420px] p-5"
+        >
+          <Modal.Body className="p-0">
+            {step === "email" ? (
+              <form onSubmit={handleEmailSubmit}>
+                <h3 className="type-h3 font-bold text-[var(--label-primary)]">
+                  Изменить email
+                </h3>
+                <p className="mt-2 type-body text-[var(--label-primary)]">
+                  Укажите новый email. Мы отправим на него код подтверждения.
+                </p>
+
+                <div className="mt-5">
+                  <AuthField
+                    name="new-email"
+                    type="email"
+                    label="Новый email"
+                    placeholder="name@example.com"
+                    value={newEmail}
+                    onChange={(value) => {
+                      setNewEmail(value);
+                      setEmailError("");
+                    }}
+                    error={emailError}
+                    autoComplete="email"
+                  />
+                </div>
+
+                {debugOtpCode ? (
+                  <p className="mt-4 type-caption rounded-2xl bg-[var(--fill-quaternary)] px-4 py-3 text-[var(--label-secondary)]">
+                    Локальный код: <span className="font-semibold text-[var(--label-primary)]">{debugOtpCode}</span>
+                  </p>
+                ) : null}
+
+                <div className="mt-6 flex w-full gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="!w-full !justify-center !text-[var(--label-primary)]"
+                    disabled={isSubmitting}
+                    onClick={onClose}
+                  >
+                    Отменить
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="!w-full !justify-center"
+                    disabled={isSubmitting}
+                    isLoading={isSubmitting}
+                  >
+                    Отправить код
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleCodeSubmit}>
+                <h3 className="type-h3 font-bold text-[var(--label-primary)]">
+                  Подтвердите новый email
+                </h3>
+                <p className="mt-2 type-body text-[var(--label-primary)]">
+                  Мы отправили код на <span className="font-medium">{confirmedEmail}</span>. Введите его, чтобы подтвердить изменение.
+                </p>
+
+                <div className="mt-5 grid gap-2">
+                  <span className={fieldControlLabelClassName}>
+                    Код из письма
+                  </span>
+                  <InputOTP
+                    maxLength={6}
+                    pattern={REGEXP_ONLY_DIGITS}
+                    value={code}
+                    isInvalid={Boolean(codeError)}
+                    isDisabled={isSubmitting}
+                    onChange={(value) => {
+                      setCode(value);
+                      setCodeError("");
+                    }}
+                    autoFocus
+                  >
+                    <InputOTP.Group>
+                      <InputOTP.Slot index={0} />
+                      <InputOTP.Slot index={1} />
+                      <InputOTP.Slot index={2} />
+                    </InputOTP.Group>
+                    <InputOTP.Separator />
+                    <InputOTP.Group>
+                      <InputOTP.Slot index={3} />
+                      <InputOTP.Slot index={4} />
+                      <InputOTP.Slot index={5} />
+                    </InputOTP.Group>
+                  </InputOTP>
+                  {codeError ? (
+                    <p className="type-caption text-[var(--danger)]">{codeError}</p>
+                  ) : null}
+                  {debugOtpCode ? (
+                    <p className="type-caption rounded-2xl bg-[var(--fill-quaternary)] px-4 py-3 text-[var(--label-secondary)]">
+                      Локальный код: <span className="font-semibold text-[var(--label-primary)]">{debugOtpCode}</span>
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <button
+                    type="button"
+                    className="app-link-underline-always type-caption font-semibold text-[var(--label-primary)] disabled:opacity-50"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      void handleResendCode();
+                    }}
+                  >
+                    Отправить код ещё раз
+                  </button>
+                  <button
+                    type="button"
+                    className="app-link-underline-always type-caption font-semibold text-[var(--label-primary)] disabled:opacity-50"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      setStep("email");
+                      setCode("");
+                      setCodeError("");
+                    }}
+                  >
+                    Изменить email
+                  </button>
+                </div>
+
+                <div className="mt-6 flex w-full gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="!w-full !justify-center !text-[var(--label-primary)]"
+                    disabled={isSubmitting}
+                    onClick={onClose}
+                  >
+                    Отменить
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="!w-full !justify-center"
+                    disabled={isSubmitting}
+                    isLoading={isSubmitting}
+                  >
+                    Подтвердить
+                  </Button>
+                </div>
+              </form>
+            )}
+          </Modal.Body>
+        </Modal.Dialog>
+      </Modal.Container>
+    </Modal.Backdrop>
+  );
+}
+
 export function SettingsPageContent({
   activeAccountSubsectionId,
   activePrivacyAndSafetySubsectionId,
@@ -419,6 +810,7 @@ export function SettingsPageContent({
 }: SettingsPageContentProps) {
   const router = useRouter();
   const [email, setEmail] = useState(currentUser.email);
+  const [isChangeEmailModalOpen, setIsChangeEmailModalOpen] = useState(false);
   const activeSection = SETTINGS_SECTIONS.find((section) => section.id === activeSectionId)
     ?? DEFAULT_SETTINGS_SECTION;
   const activePrivacyAndSafetySubsection = PRIVACY_AND_SAFETY_SUBSECTIONS.find(
@@ -437,6 +829,12 @@ export function SettingsPageContent({
     startTransition(() => {
       router.push(mobileHeader.backHref);
     });
+  }
+
+  function handleEmailChanged(nextEmail: string) {
+    setEmail(nextEmail);
+    dispatchAuthStateChanged();
+    router.refresh();
   }
 
   return (
@@ -479,23 +877,11 @@ export function SettingsPageContent({
 
             {activeAccountSubsectionId === "account_info" ? (
               <section className={settingsEmbeddedPanelClassName}>
-                <header className="px-6 pt-6">
-                  <SettingsCardTitle
-                    backHref="/settings/account"
-                    title="Учетная запись"
-                  />
-                </header>
-
                 <div className="px-6 py-6">
-                  <div className="max-w-[420px]">
-                    <AuthField
-                      name="settings-email"
-                      type="email"
-                      label="Email"
-                      placeholder="Email"
-                      value={email}
-                      onChange={setEmail}
-                      autoComplete="email"
+                  <div className="max-w-[520px]">
+                    <EmailReadOnlyField
+                      email={email}
+                      onChangeClick={() => setIsChangeEmailModalOpen(true)}
                     />
                   </div>
                   <div className="mt-5">
@@ -507,13 +893,6 @@ export function SettingsPageContent({
 
             {activeAccountSubsectionId === "deactivate_account" ? (
               <section className={settingsEmbeddedPanelClassName}>
-                <header className="px-6 pt-6">
-                  <SettingsCardTitle
-                    backHref="/settings/account"
-                    title="Отключение аккаунта"
-                  />
-                </header>
-
                 <div className="px-6 py-6">
                   <p className="max-w-[620px] type-caption text-[var(--label-tertiary)]">
                     Отключение аккаунта скрывает ваш аккаунт, ваши посты и комментарии от других пользователей.
@@ -580,6 +959,12 @@ export function SettingsPageContent({
           </div>
         </div>
       </div>
+      <ChangeEmailModal
+        currentEmail={email}
+        isOpen={isChangeEmailModalOpen}
+        onClose={() => setIsChangeEmailModalOpen(false)}
+        onEmailChanged={handleEmailChanged}
+      />
     </section>
   );
 }

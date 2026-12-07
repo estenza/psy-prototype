@@ -32,7 +32,7 @@ export function PostTableOfContents({
   return (
     <nav
       aria-label="Содержание поста"
-      className="surface-secondary rounded-2xl p-6"
+      className="surface-secondary rounded-2xl p-4"
     >
       <h4 className="type-body font-semibold text-label-primary">Содержание</h4>
       <ol className="mt-3 flex flex-col gap-2">

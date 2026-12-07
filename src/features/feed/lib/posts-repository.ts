@@ -84,6 +84,7 @@ export type ListPostsOptions = {
   cursor?: string | null;
   limit?: number;
   scope?: FeedScope | null;
+  subtopic?: string | null;
   topic?: PostTopic | "all" | null;
 };
 
@@ -312,6 +313,21 @@ function normalizeFeedTopic(topic: ListPostsOptions["topic"]) {
   return normalizePostTopic(topic);
 }
 
+function normalizeFeedSubtopic(subtopic: ListPostsOptions["subtopic"]) {
+  const normalizedSubtopic = subtopic?.trim();
+
+  if (!normalizedSubtopic) {
+    return null;
+  }
+
+  return Object.values(POST_TOPIC_SUBTOPICS).some((topicSubtopics) => (
+    topicSubtopics?.includes(normalizedSubtopic)
+    && normalizedSubtopic !== DEFAULT_POST_SUBTOPIC
+  ))
+    ? normalizedSubtopic
+    : null;
+}
+
 function normalizeFeedScope(scope: ListPostsOptions["scope"]): FeedScope {
   return scope === "following" ? "following" : "all";
 }
@@ -482,6 +498,7 @@ export async function listPostsPage(
   const cursor = decodeFeedCursor(options.cursor);
   const scope = normalizeFeedScope(options.scope);
   const topic = normalizeFeedTopic(options.topic);
+  const subtopic = normalizeFeedSubtopic(options.subtopic);
   const fetchLimit = limit + 1;
 
   if (isPostgresAuthEnabled()) {
@@ -523,23 +540,25 @@ export async function listPostsPage(
         AND blocked_author.user_id IS NULL
         AND viewer_report.id IS NULL
         AND ($2::text IS NULL OR posts.topic = $2)
-        AND ($3::text <> 'following' OR followed_author.followed_user_id IS NOT NULL)
+        AND ($3::text IS NULL OR posts.subtopic = $3)
+        AND ($4::text <> 'following' OR followed_author.followed_user_id IS NOT NULL)
         AND (
-          $4::integer IS NULL
+          $5::integer IS NULL
           OR (
             CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END,
             posts.created_at,
             posts.id
-          ) < ($4::integer, $5::timestamptz, $6::text)
+          ) < ($5::integer, $6::timestamptz, $7::text)
         )
       ORDER BY
         CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END DESC,
         posts.created_at DESC,
         posts.id DESC
-      LIMIT $7`,
+      LIMIT $8`,
       [
         currentUser?.id ?? null,
         topic,
+        subtopic,
         scope,
         cursor?.priority ?? null,
         cursor?.createdAt ?? null,
@@ -605,6 +624,7 @@ export async function listPostsPage(
         AND blocked_author.user_id IS NULL
         AND viewer_report.id IS NULL
         AND (? IS NULL OR posts.topic = ?)
+        AND (? IS NULL OR posts.subtopic = ?)
         AND (? <> 'following' OR followed_author.followed_user_id IS NOT NULL)
         AND (
           ? IS NULL
@@ -635,6 +655,8 @@ export async function listPostsPage(
       currentUser?.id ?? null,
       topic,
       topic,
+      subtopic,
+      subtopic,
       scope,
       cursor?.priority ?? null,
       cursor?.priority ?? null,
@@ -738,105 +760,6 @@ export async function listPostsByAuthorUserId(
       currentUser?.id ?? null,
       currentUser?.id ?? null,
       authorUserId,
-    ) as PostRow[];
-
-  return rows.map((row) => mapPost(row, currentUser));
-}
-
-export async function listProfileFavoritePostsByUserId(
-  profileUserId: string,
-  currentUser: SessionUser | null,
-) {
-  if (isPostgresAuthEnabled()) {
-    const rows = await queryPgRows<PostRow>(
-      `SELECT
-        ${PG_POST_COLUMNS},
-        CASE WHEN viewer_reaction.id IS NULL THEN FALSE ELSE TRUE END AS viewer_liked,
-        CASE WHEN viewer_bookmark.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_bookmarked,
-        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN FALSE ELSE TRUE END AS viewer_profile_favorite,
-        CASE WHEN followed_author.followed_user_id IS NULL THEN FALSE ELSE TRUE END AS viewer_author_following
-      FROM user_profile_favorite_posts AS profile_favorite
-      INNER JOIN posts ON posts.id = profile_favorite.post_id
-      INNER JOIN users ON users.id = posts.author_user_id
-      LEFT JOIN post_reactions AS viewer_reaction
-        ON viewer_reaction.post_id = posts.id
-        AND viewer_reaction.user_id = $2
-        AND viewer_reaction.reaction_type = 'like'
-      LEFT JOIN user_profile_favorite_posts AS viewer_profile_favorite
-        ON viewer_profile_favorite.post_id = posts.id
-        AND viewer_profile_favorite.user_id = $2
-      LEFT JOIN user_bookmarked_posts AS viewer_bookmark
-        ON viewer_bookmark.post_id = posts.id
-        AND viewer_bookmark.user_id = $2
-      LEFT JOIN user_followed_authors AS followed_author
-        ON followed_author.follower_user_id = $2
-        AND followed_author.followed_user_id = posts.author_user_id
-      LEFT JOIN user_ignored_authors AS ignored_author
-        ON ignored_author.user_id = $2
-        AND ignored_author.ignored_user_id = posts.author_user_id
-      LEFT JOIN user_blocked_authors AS blocked_author
-        ON blocked_author.user_id = $2
-        AND blocked_author.blocked_user_id = posts.author_user_id
-      WHERE profile_favorite.user_id = $1
-        AND posts.status = 'published'
-        AND ignored_author.user_id IS NULL
-        AND blocked_author.user_id IS NULL
-      ORDER BY profile_favorite.created_at DESC`,
-      [profileUserId, currentUser?.id ?? null],
-    );
-
-    return rows.map((row) => mapPost(row, currentUser));
-  }
-
-  const rows = getDatabase()
-    .prepare(
-      `SELECT
-        posts.*,
-        users.display_name AS author_display_name,
-        users.nickname AS author_nickname,
-        users.avatar_url AS author_avatar_url,
-        users.role AS author_role,
-        users.specialist_status AS author_specialist_status,
-        CASE WHEN viewer_reaction.id IS NULL THEN 0 ELSE 1 END AS viewer_liked,
-        CASE WHEN viewer_bookmark.post_id IS NULL THEN 0 ELSE 1 END AS viewer_bookmarked,
-        CASE WHEN viewer_profile_favorite.post_id IS NULL THEN 0 ELSE 1 END AS viewer_profile_favorite,
-        CASE WHEN followed_author.followed_user_id IS NULL THEN 0 ELSE 1 END AS viewer_author_following
-      FROM user_profile_favorite_posts AS profile_favorite
-      INNER JOIN posts ON posts.id = profile_favorite.post_id
-      INNER JOIN users ON users.id = posts.author_user_id
-      LEFT JOIN post_reactions AS viewer_reaction
-        ON viewer_reaction.post_id = posts.id
-        AND viewer_reaction.user_id = ?
-        AND viewer_reaction.reaction_type = 'like'
-      LEFT JOIN user_profile_favorite_posts AS viewer_profile_favorite
-        ON viewer_profile_favorite.post_id = posts.id
-        AND viewer_profile_favorite.user_id = ?
-      LEFT JOIN user_bookmarked_posts AS viewer_bookmark
-        ON viewer_bookmark.post_id = posts.id
-        AND viewer_bookmark.user_id = ?
-      LEFT JOIN user_followed_authors AS followed_author
-        ON followed_author.follower_user_id = ?
-        AND followed_author.followed_user_id = posts.author_user_id
-      LEFT JOIN user_ignored_authors AS ignored_author
-        ON ignored_author.user_id = ?
-        AND ignored_author.ignored_user_id = posts.author_user_id
-      LEFT JOIN user_blocked_authors AS blocked_author
-        ON blocked_author.user_id = ?
-        AND blocked_author.blocked_user_id = posts.author_user_id
-      WHERE profile_favorite.user_id = ?
-        AND posts.status = 'published'
-        AND ignored_author.user_id IS NULL
-        AND blocked_author.user_id IS NULL
-      ORDER BY profile_favorite.created_at DESC`,
-    )
-    .all(
-      currentUser?.id ?? null,
-      currentUser?.id ?? null,
-      currentUser?.id ?? null,
-      currentUser?.id ?? null,
-      currentUser?.id ?? null,
-      currentUser?.id ?? null,
-      profileUserId,
     ) as PostRow[];
 
   return rows.map((row) => mapPost(row, currentUser));
@@ -1287,85 +1210,6 @@ export async function setPostLike(params: {
 
   if (!updatedPost) {
     throw new PostRepositoryError("Не удалось загрузить пост после обновления лайка.", {
-      status: 500,
-    });
-  }
-
-  return updatedPost;
-}
-
-export async function setPostProfileFavorite(params: {
-  actor: SessionUser;
-  favorited: boolean;
-  postId: string;
-}) {
-  assertCanUsePostActivity(
-    params.actor,
-    "Добавление в профиль для этого аккаунта недоступно.",
-  );
-
-  const existingPost = await findPostById(params.postId, params.actor);
-
-  if (!existingPost) {
-    throw new PostRepositoryError("Пост не найден.", {
-      status: 404,
-    });
-  }
-
-  const timestamp = new Date().toISOString();
-
-  await runStorageUnitOfWork(async (unitOfWork) => {
-    if (unitOfWork.kind === "postgres") {
-      if (params.favorited) {
-        await unitOfWork.transaction.query(
-          `INSERT INTO user_profile_favorite_posts (
-            user_id,
-            post_id,
-            created_at
-          )
-          VALUES ($1, $2, $3)
-          ON CONFLICT (user_id, post_id) DO NOTHING`,
-          [params.actor.id, params.postId, timestamp],
-        );
-        return;
-      }
-
-      await unitOfWork.transaction.query(
-        `DELETE FROM user_profile_favorite_posts
-         WHERE user_id = $1
-           AND post_id = $2`,
-        [params.actor.id, params.postId],
-      );
-      return;
-    }
-
-    if (params.favorited) {
-      unitOfWork.database
-        .prepare(
-          `INSERT OR IGNORE INTO user_profile_favorite_posts (
-            user_id,
-            post_id,
-            created_at
-          )
-          VALUES (?, ?, ?)`,
-        )
-        .run(params.actor.id, params.postId, timestamp);
-      return;
-    }
-
-    unitOfWork.database
-      .prepare(
-        `DELETE FROM user_profile_favorite_posts
-           WHERE user_id = ?
-             AND post_id = ?`,
-      )
-      .run(params.actor.id, params.postId);
-  });
-
-  const updatedPost = await findPostById(params.postId, params.actor);
-
-  if (!updatedPost) {
-    throw new PostRepositoryError("Не удалось загрузить пост после обновления избранного.", {
       status: 500,
     });
   }

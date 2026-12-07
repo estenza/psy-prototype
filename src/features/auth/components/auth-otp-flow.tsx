@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { AuthField } from "@/features/auth/components/auth-field";
 import { YandexIdButton } from "@/features/auth/components/yandex-id-button";
+import { BackNavigationButton } from "@/features/topic-creation/components/back-navigation-button";
 import { buildPostAuthRedirectPath } from "@/features/auth/lib/profile";
 import {
   SpecialistEmailInUserFlowError,
@@ -325,26 +326,20 @@ export function AuthOtpFlow({
       {step === "email" && (
         <div>
           {!isPublishingFlow ? (
-            <button
-              type="button"
-              className="mb-4 flex items-center gap-1.5 text-[14px] text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
+            <BackNavigationButton
+              className="mb-4"
               onClick={() => setStep("method")}
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-                <path d="M10 3L5 8L10 13" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              Назад
-            </button>
+            />
           ) : null}
 
           <TitleTag className="type-h1 font-bold text-[var(--label-primary)]">
             {isPublishingFlow
-              ? "Посту нужен автор"
+              ? "Остался один шаг"
               : "Войти по почте"}
           </TitleTag>
           <p className="type-caption mt-1 text-[var(--label-tertiary)]">
             {isPublishingFlow
-              ? "Войдите по почте, чтобы опубликовать ваш первый пост. Можно использовать псевдоним и изменить его позже."
+              ? "Укажите email, чтобы мы отправили код подтверждения и опубликовали ваш пост. Пост будет опубликован под псевдонимом, который можно изменить позже."
               : "Отправим код подтверждения на ваш email"}
           </p>
 
@@ -379,20 +374,14 @@ export function AuthOtpFlow({
 
       {step === "otp" && (
         <div>
-          <button
-            type="button"
-            className="mb-4 flex items-center gap-1.5 text-[14px] text-[var(--label-secondary)] hover:text-[var(--label-primary)]"
+          <BackNavigationButton
+            className="mb-4"
             onClick={() => {
               setStep("email");
               setOtp("");
               setOtpError("");
             }}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-              <path d="M10 3L5 8L10 13" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Назад
-          </button>
+          />
 
           <TitleTag className="type-h1 font-bold text-[var(--label-primary)]">
             Введите код

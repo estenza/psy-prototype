@@ -62,7 +62,7 @@ const SPECIALISTS_COLUMNS = [
   { key: "identity", label: "Специалист", allowsSorting: true },
   { key: "accountType", label: "Тип аккаунта", allowsSorting: true },
   { key: "email", label: "Email", allowsSorting: true },
-  { key: "specialties", label: "Психотерапевтические подходы", allowsSorting: true },
+  { key: "specialties", label: "Подход", allowsSorting: true },
   { key: "status", label: "Статус", allowsSorting: true },
   { key: "createdAt", label: "Создан", allowsSorting: true },
   { key: "actions", label: "Действия", allowsSorting: false },
@@ -221,7 +221,7 @@ function AdminSpecialtiesCell({ specialties }: { specialties: string[] }) {
           ) : null}
           <Popover.Root>
             <Popover.Trigger
-              aria-label="Показать все психотерапевтические подходы"
+              aria-label="Показать подход полностью"
               className="inline p-0 align-baseline type-caption text-[var(--label-tertiary)]"
             >
               Еще {truncatedSpecialties.hiddenCount}

@@ -6,10 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { toast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import {
-  BookmarkIcon,
   ChatIcon,
   VerifiedSpecialistIcon,
 } from "@/components/ui/icons";
@@ -79,6 +77,8 @@ export function SpecialistCard({
     specialist.profileHref,
     returnTo,
   );
+  const workTopicsHref = `${profileHref}#specialist-work-topics`;
+  const contactsHref = `${profileHref}#specialist-contacts`;
 
   useLayoutEffect(() => {
     const actionRow = actionRowRef.current;
@@ -229,7 +229,7 @@ export function SpecialistCard({
                       <>
                         {", "}
                         <Link
-                          href={profileHref}
+                          href={workTopicsHref}
                           className="app-link-underline text-[var(--accent-primary)]"
                         >
                           ещё {hiddenTopicsCount}
@@ -282,7 +282,7 @@ export function SpecialistCard({
           <Button
             variant="tertiary"
             size="s"
-            onPress={() => router.push(profileHref)}
+            onPress={() => router.push(contactsHref)}
             data-specialist-card-action="contacts"
             className="type-caption inline-flex font-medium"
           >
@@ -304,17 +304,6 @@ export function SpecialistCard({
               })}
             </Button>
           ) : null}
-          <Button
-            isIconOnly
-            variant="tertiary"
-            size="s"
-            aria-label={`Добавить ${specialist.displayName} в избранное`}
-            onPress={() => toast.info("Избранные психологи скоро появятся.")}
-            data-specialist-card-action="favorite"
-            className="type-caption inline-flex font-medium"
-          >
-            <BookmarkIcon />
-          </Button>
         </div>
       </div>
     </article>

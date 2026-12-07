@@ -36,6 +36,7 @@ type AuthOnboardingProps = {
   onCancel?: () => void;
   onCloseHandlerChange?: (handler: (() => Promise<void>) | null) => void;
   onComplete?: (user: AuthUser) => Promise<void> | void;
+  presentation?: "modal" | "sheet";
 };
 
 type FieldErrors = Partial<
@@ -105,6 +106,7 @@ export function AuthOnboarding({
   onCancel,
   onCloseHandlerChange,
   onComplete,
+  presentation = "modal",
 }: AuthOnboardingProps) {
   const router = useRouter();
   const [user, setUser] = useState(currentUser);
@@ -272,7 +274,13 @@ export function AuthOnboarding({
   }, [currentStep, isSubmitting, shouldSkipRoleSelection, submitTo]);
 
   return (
-    <div className="modal-surface surface-elevated pointer-events-auto relative w-full max-w-[420px] p-6">
+    <div
+      className={
+        presentation === "modal"
+          ? "modal-surface surface-elevated pointer-events-auto relative w-full max-w-[420px] p-6"
+          : "pointer-events-auto relative w-full"
+      }
+    >
       <button
         type="button"
         aria-label="Закрыть"
@@ -483,7 +491,7 @@ export function AuthOnboarding({
 
           <OnboardingField
             label="Имя"
-            description="Нужно, чтобы пользователи видели, как к вам обращаться."
+            description="Нужно, чтобы пользователи видели, как к вам обращаться"
             value={firstName}
             onChange={(value) => {
               setFirstName(value);
@@ -499,7 +507,7 @@ export function AuthOnboarding({
 
           <OnboardingField
             label="Фамилия"
-            description="Нужна для полного публичного имени специалиста."
+            description="Нужна для полного публичного имени специалиста"
             value={lastName}
             onChange={(value) => {
               setLastName(value);

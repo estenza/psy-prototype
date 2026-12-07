@@ -6,7 +6,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { MoreMenuButton } from "@/components/ui/more-menu-button";
 import { ResponsiveActionMenu } from "@/components/ui/responsive-action-menu";
 import {
-  ArrowTurnRightIcon,
   BellIcon,
   CircleBanIcon,
   DeleteOutlineIcon,
@@ -58,7 +57,6 @@ function resolveMenuIcon(actionId: PostMenuActionId) {
 
   if (actionId === "follow-author") return <PersonPlusIcon />;
   if (actionId === "follow") return <BellIcon />;
-  if (actionId === "profile-favorite") return <ArrowTurnRightIcon />;
   if (actionId === "hide") return <IgnoreAuthorIcon />;
   if (actionId === "block-author") return <CircleBanIcon />;
   if (actionId === "report") return <FlagIcon />;
@@ -86,17 +84,11 @@ export function PostMoreMenu({ onAction, post }: PostMoreMenuProps) {
     return menuActions.map((action) => ({
       icon: resolveMenuIcon(action.id),
       id: action.id,
-      labelClassName:
-        action.id === "profile-favorite" && post.viewer.profileFavorite
-          ? "text-[var(--label-primary)]"
-          : undefined,
       label:
         action.id === "follow-author"
           ? post.viewer.authorFollowing
             ? `Отписаться от ${authorName}`
             : `Подписаться на ${authorName}`
-          : action.id === "profile-favorite" && post.viewer.profileFavorite
-            ? "Убрать из Избранного"
           : action.id === "hide"
             ? `Игнорировать ${authorName}`
           : action.id === "block-author"
@@ -176,7 +168,7 @@ export function PostMoreMenu({ onAction, post }: PostMoreMenuProps) {
           isOpen={isMenuOpen}
           onOpenChange={setIsMenuOpen}
           items={actions}
-          popoverClassName="w-[260px]"
+          popoverClassName="w-[320px]"
           renderTrigger={({ isOpen, isMobile, open }) => (
             <MoreMenuButton
               ariaLabel="Еще"

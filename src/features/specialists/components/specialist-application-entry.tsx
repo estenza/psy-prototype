@@ -65,53 +65,53 @@ function scrollToApplicationForm(event: MouseEvent<HTMLAnchorElement>) {
 const PROFILE_BENEFITS = [
   {
     title: "Понятный профиль",
-    description: "Образование, подходы, темы работы, стоимость и способы связи в одном месте.",
+    description: "Образование, подход, темы работы, стоимость и способы связи в одном месте",
   },
   {
     title: "Контакт с подходящими людьми",
-    description: "Пользователи смогут находить вас по темам, запросам и психотерапевтическому подходу.",
+    description: "Пользователи смогут находить вас по темам, запросам и психотерапевтическому подходу",
   },
   {
     title: "Участие в сообществе",
-    description: "После проверки вы сможете публиковать материалы и отвечать в обсуждениях как специалист.",
+    description: "После проверки вы сможете публиковать материалы и отвечать в обсуждениях как специалист",
   },
 ] as const;
 
 const PLACEMENT_VALUES = [
   {
     title: "Профильное образование",
-    description: "Высшее психологическое или смежное образование.",
+    description: "Высшее психологическое или смежное образование",
   },
   {
     title: "Психотерапевтический подход",
-    description: "Обучение методу, в котором вы работаете или проходите подготовку.",
+    description: "Обучение подходу, в котором вы работаете или проходите подготовку",
   },
   {
     title: "Этичная практика",
-    description: "Бережное общение, профессиональные границы и готовность соблюдать правила сообщества.",
+    description: "Бережное общение, профессиональные границы и готовность соблюдать правила сообщества",
   },
   {
     title: "Супервизия — плюс",
-    description: "Регулярная супервизия и опыт личной терапии повышают доверие к анкете.",
+    description: "Регулярная супервизия и опыт личной терапии повышают доверие к анкете",
   },
 ] as const;
 
 const PLACEMENT_STEPS = [
   {
     title: "Заполните заявку",
-    description: "Укажите образование, подходы, опыт и документы.",
+    description: "Укажите образование, подход, опыт и документы",
   },
   {
     title: "Мы проверим анкету",
-    description: "Посмотрим документы и сведения о практике.",
+    description: "Посмотрим документы и сведения о практике",
   },
   {
     title: "Проведём короткое знакомство",
-    description: "Обсудим опыт, подход и принципы работы.",
+    description: "Обсудим опыт, подход и принципы работы",
   },
   {
     title: "Подготовим профиль",
-    description: "Если всё подходит, вы сможете разместить публичную анкету.",
+    description: "Если всё подходит, вы сможете разместить публичную анкету",
   },
 ] as const;
 
@@ -125,9 +125,9 @@ function SpecialistApplicationIntroCard() {
   return (
     <section className="surface-elevated grid gap-5 rounded-[28px] p-6">
       <div className="grid gap-3">
-        <h2 className="type-h3 font-semibold text-[var(--label-primary)]">
-          Разместите анкету специалиста на «внутри.»
-        </h2>
+        <h1 className="type-h3 font-semibold text-[var(--label-primary)]">
+          Разместите вашу анкету на «внутри.»
+        </h1>
 
         <div className="grid gap-3 type-body text-[var(--label-secondary)]">
           <p>
@@ -177,13 +177,13 @@ function SpecialistApplicationBenefitsSection() {
         Что даст анкета
       </h2>
 
-      <div className="grid gap-3 min-[720px]:grid-cols-3">
+      <div className="grid gap-3 min-[720px]:grid-cols-2">
         {PROFILE_BENEFITS.map((item) => (
           <div key={item.title} className={INFO_TILE_CLASS_NAME}>
-            <h3 className="type-caption-medium text-[var(--label-primary)]">
+            <h3 className="type-body-medium text-[var(--label-primary)]">
               {item.title}
             </h3>
-            <p className="type-caption text-[var(--label-tertiary)]">
+            <p className="type-body text-[var(--label-tertiary)]">
               {item.description}
             </p>
           </div>
@@ -203,10 +203,10 @@ function SpecialistApplicationValuesSection() {
       <div className="grid gap-3 min-[720px]:grid-cols-2">
         {PLACEMENT_VALUES.map((item) => (
           <div key={item.title} className={INFO_TILE_CLASS_NAME}>
-            <h3 className="type-caption-medium text-[var(--label-primary)]">
+            <h3 className="type-body-medium text-[var(--label-primary)]">
               {item.title}
             </h3>
-            <p className="type-caption text-[var(--label-tertiary)]">
+            <p className="type-body text-[var(--label-tertiary)]">
               {item.description}
             </p>
           </div>
@@ -240,10 +240,10 @@ function SpecialistApplicationPlacementStepsSection() {
               </div>
 
               <div className="grid gap-1 pb-5 pt-1">
-                <h3 className="type-caption-medium text-[var(--label-primary)]">
+                <h3 className="type-body-medium text-[var(--label-primary)]">
                   {step.title}
                 </h3>
-                <p className="type-caption text-[var(--label-tertiary)]">
+                <p className="type-body text-[var(--label-tertiary)]">
                   {step.description}
                 </p>
               </div>
@@ -306,7 +306,7 @@ export function SpecialistApplicationEntry() {
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4" data-typography-system>
       <SpecialistApplicationIntroCard />
       <SpecialistApplicationBenefitsSection />
       <SpecialistApplicationValuesSection />

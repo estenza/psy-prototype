@@ -100,7 +100,7 @@ function buildPoolConfig(): PoolConfig {
   };
 }
 
-export const LATEST_AUTH_POSTGRES_MIGRATION = "0026_specialist_application_email_verification_purpose";
+export const LATEST_AUTH_POSTGRES_MIGRATION = "0027_email_events";
 const AUTH_POSTGRES_MIGRATION_LOCK_ID = 825441337;
 const AUTH_POSTGRES_MIGRATIONS_DIR = join(process.cwd(), "database", "migrations");
 

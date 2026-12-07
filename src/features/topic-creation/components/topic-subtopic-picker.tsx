@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { MoreIcon } from "@/components/ui/icons";
 import { DEFAULT_POST_SUBTOPIC, POST_TOPIC_SUBTOPICS } from "@/constants/post-taxonomy";
 import type { PostTopic } from "@/types/post-taxonomy";
 
@@ -217,9 +218,9 @@ export function TopicSubtopicPicker({
                 topic,
               }));
             }}
-            className={`${getChipClassName(false)} min-w-12 justify-center px-4`}
+            className={`${getChipClassName(false)} min-w-8 justify-center px-2`}
           >
-            ...
+            <MoreIcon />
           </button>
         ) : null}
       </div>
@@ -241,9 +242,9 @@ export function TopicSubtopicPicker({
         ))}
         <span
           ref={moreMeasureRef}
-          className={`${getChipClassName(false)} min-w-12 justify-center px-4`}
+          className={`${getChipClassName(false)} min-w-8 justify-center px-2`}
         >
-          ...
+          <MoreIcon />
         </span>
       </div>
     </div>

@@ -6,7 +6,7 @@ export const OTP_CODE_LENGTH = 6;
 export const OTP_TTL_SECONDS = 15 * 60;
 export const OTP_MAX_ATTEMPTS = 5;
 
-export type OtpPurpose = "sign-in" | "sign-up";
+export type OtpPurpose = "email-change" | "sign-in" | "sign-up";
 
 export function generateOtpCode(): string {
   return String(randomInt(0, 1_000_000)).padStart(OTP_CODE_LENGTH, "0");

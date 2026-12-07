@@ -277,6 +277,24 @@ body {
   filter: drop-shadow(0 0 10px color-mix(in srgb, currentColor 70%, transparent));
 }
 
+@media (width < 480px) {
+  .content-placeholder {
+    min-height: calc(100svh - var(--app-mobile-tabbar-height) - 176px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background-color: transparent;
+    border-color: transparent;
+    border-radius: 0;
+    box-shadow: none;
+    padding-block: 0;
+  }
+
+  .content-placeholder--mobile-page-centered {
+    min-height: calc(100svh - var(--app-mobile-tabbar-height) - 176px);
+  }
+}
+
 .app-mobile-pull-refresh__spinner {
   display: block;
   height: 32px;
@@ -488,11 +506,25 @@ textarea:placeholder-shown::selection {
 
   @media (width < 480px) {
     .surface-card {
-      border-radius: 16px;
+      border-radius: 24px;
+    }
+
+    :where(.surface-elevated, .surface-card):not(.modal-surface):not(.app-mobile-header):not(.app-mobile-tabbar-bar):where([class~="p-6"]) {
+      padding: 16px !important;
+    }
+
+    :where(.surface-elevated, .surface-card):not(.modal-surface):not(.app-mobile-header):not(.app-mobile-tabbar-bar):where([class~="px-6"]) {
+      padding-left: 16px !important;
+      padding-right: 16px !important;
+    }
+
+    :where(.surface-elevated, .surface-card):not(.modal-surface):not(.app-mobile-header):not(.app-mobile-tabbar-bar):where([class~="py-6"]) {
+      padding-bottom: 16px !important;
+      padding-top: 16px !important;
     }
 
     [class~="rounded-[28px]"] {
-      border-radius: 16px !important;
+      border-radius: 24px !important;
     }
   }
 

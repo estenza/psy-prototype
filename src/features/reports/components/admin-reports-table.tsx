@@ -14,10 +14,10 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { DropdownPopover } from "@/components/ui/dropdown-popover";
+import { MoreMenuButton } from "@/components/ui/more-menu-button";
 import {
   ChevronDownIcon,
   CloseIcon,
-  MoreHorizontalIcon,
 } from "@/components/ui/icons";
 import { buildPublicProfilePath } from "@/features/auth/lib/profile";
 import { CommentsSection } from "@/features/comments/components/comments-section";
@@ -714,17 +714,14 @@ export function AdminReportsTable({
                         onKeyDown={(event) => event.stopPropagation()}
                       >
                         <Dropdown.Root>
-                          <Dropdown.Trigger
-                            aria-label="Открыть меню действий"
-                            isDisabled={isBusy}
-                            className={buttonClassName({
-                              className: "cursor-pointer text-[var(--label-primary)] disabled:cursor-not-allowed disabled:opacity-50",
-                              isIconOnly: true,
-                              size: "sm",
-                              variant: "quaternary",
-                            })}
-                          >
-                            <MoreHorizontalIcon />
+                          <Dropdown.Trigger isDisabled={isBusy}>
+                            <MoreMenuButton
+                              ariaLabel="Открыть меню действий"
+                              className={isBusy
+                                ? "pointer-events-none text-[var(--label-primary)] opacity-50"
+                                : "text-[var(--label-primary)]"}
+                              isTooltipDisabled
+                            />
                           </Dropdown.Trigger>
 
                           <DropdownPopover placement="bottom end" className="min-w-[220px]">

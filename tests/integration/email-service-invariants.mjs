@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import test from "node:test";
+
+const projectRoot = process.cwd();
+
+async function readProjectFile(path) {
+  return readFile(join(projectRoot, path), "utf8");
+}
+
+test("email templates include every transactional scenario", async () => {
+  const source = await readProjectFile("src/lib/email/email-templates.ts");
+  const requiredTemplates = [
+    "auth_otp",
+    "email_change_otp",
+    "email_changed",
+    "password_reset",
+    "specialist_application_email_code",
+    "specialist_application_received",
+    "specialist_application_rejected",
+    "specialist_application_review_passed",
+  ];
+
+  for (const template of requiredTemplates) {
+    assert.match(source, new RegExp(`"${template}"`));
+  }
+});
+
+test("email events schema stores metadata without message bodies or OTP codes", async () => {
+  const migration = await readProjectFile("database/migrations/0027_email_events.sql");
+  const eventWriter = await readProjectFile("src/lib/email/email-events.ts");
+  const emailEventsSchema = migration.split("DO $$")[0];
+  const requiredCategories = [
+    "auth",
+    "security",
+    "specialist_application",
+    "moderation",
+    "system",
+  ];
+  const requiredStatuses = ["queued", "sent", "failed", "skipped"];
+  const requiredProviders = ["postbox", "telegram", "console", "disabled"];
+
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS email_events/);
+  assert.doesNotMatch(
+    emailEventsSchema,
+    /^\s*(html|body_html|body_text|message_body|text|code|otp|otp_code|code_hash)\s+/im,
+  );
+  assert.doesNotMatch(eventWriter, /\b(html|text|body|codeHash|code_hash)\b/);
+
+  for (const category of requiredCategories) {
+    assert.match(migration, new RegExp(`'${category}'`));
+  }
+
+  for (const status of requiredStatuses) {
+    assert.match(migration, new RegExp(`'${status}'`));
+  }
+
+  for (const provider of requiredProviders) {
+    assert.match(migration, new RegExp(`'${provider}'`));
+  }
+});
+
+test("Postbox real mode is required by the latest auth migration and env example", async () => {
+  const postgresSource = await readProjectFile("src/lib/auth-postgres.ts");
+  const envExample = await readProjectFile("infra/vm/app.env.example");
+
+  assert.match(postgresSource, /LATEST_AUTH_POSTGRES_MIGRATION = "0027_email_events"/);
+  assert.match(envExample, /EMAIL_DELIVERY_MODE=real/);
+  assert.match(envExample, /EMAIL_PROVIDER=postbox/);
+  assert.match(envExample, /POSTBOX_API_KEY_ID=/);
+  assert.match(envExample, /POSTBOX_API_KEY_SECRET=/);
+});

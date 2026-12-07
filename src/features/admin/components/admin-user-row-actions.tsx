@@ -4,10 +4,9 @@ import { Dropdown } from "@heroui/react";
 import { toast } from "@/components/feedback/toast";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { buttonClassName } from "@/components/ui/button-styles";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownPopover } from "@/components/ui/dropdown-popover";
-import { MoreHorizontalIcon } from "@/components/ui/icons";
+import { MoreMenuButton } from "@/components/ui/more-menu-button";
 import { AdminUserEditorModal } from "@/features/admin/components/admin-user-editor-modal";
 import type { AdminListedUser } from "@/features/admin/types";
 import type { SpecialistStatus } from "@/features/auth/types";
@@ -190,7 +189,7 @@ export function AdminUserRowActions({ user }: AdminUserRowActionsProps) {
     scheduleUndoableAction({
       actionKey: `ban:${user.id}`,
       commit: banUser,
-      description: `Действие будет выполнено через 2 секунды для ${accountName}.`,
+      description: `Действие будет выполнено через 2 секунды для ${accountName}`,
       errorMessage: "Не удалось заблокировать аккаунт.",
       pendingMessage: "Пользователь будет забанен",
       successMessage: "Пользователь забанен.",
@@ -206,7 +205,7 @@ export function AdminUserRowActions({ user }: AdminUserRowActionsProps) {
     scheduleUndoableAction({
       actionKey: `delete:${user.id}`,
       commit: deleteUser,
-      description: `Действие будет выполнено через 2 секунды для ${accountName}.`,
+      description: `Действие будет выполнено через 2 секунды для ${accountName}`,
       errorMessage: "Не удалось удалить аккаунт.",
       pendingMessage: "Аккаунт будет удален",
       successMessage: "Аккаунт удален.",
@@ -219,21 +218,17 @@ export function AdminUserRowActions({ user }: AdminUserRowActionsProps) {
     <>
       <div
         data-admin-row-action="true"
-        className="relative"
+        className="relative flex justify-center"
         onClick={(event) => event.stopPropagation()}
         onKeyDown={(event) => event.stopPropagation()}
       >
         <Dropdown.Root>
-          <Dropdown.Trigger
-            aria-label="Открыть меню действий"
-            className={buttonClassName({
-              className: "cursor-pointer text-[var(--label-primary)]",
-              isIconOnly: true,
-              size: "sm",
-              variant: "quaternary",
-            })}
-          >
-            <MoreHorizontalIcon />
+          <Dropdown.Trigger>
+            <MoreMenuButton
+              ariaLabel="Открыть меню действий"
+              className="text-[var(--label-primary)]"
+              isTooltipDisabled
+            />
           </Dropdown.Trigger>
 
           <DropdownPopover placement="bottom end" className="min-w-[220px]">
@@ -294,9 +289,11 @@ export function AdminUserRowActions({ user }: AdminUserRowActionsProps) {
                   Отклонить заявку
                 </Dropdown.Item>
               ) : null}
-              <Dropdown.Item key="ban" id="ban" textValue="Забанить">
-                Забанить
-              </Dropdown.Item>
+              {!user.isBanned ? (
+                <Dropdown.Item key="ban" id="ban" textValue="Забанить">
+                  Забанить
+                </Dropdown.Item>
+              ) : null}
               <Dropdown.Item
                 key="delete"
                 id="delete"

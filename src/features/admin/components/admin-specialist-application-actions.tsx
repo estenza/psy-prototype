@@ -28,7 +28,7 @@ const ACTION_COPY: Record<
 > = {
   approve: {
     actionLabel: "Одобрить",
-    description: "Специалист пройдет верификацию и получит статус подтвержденного специалиста.",
+    description: "Специалист пройдет верификацию и получит статус подтвержденного специалиста",
     method: "PATCH",
     successMessage: "Заявка одобрена.",
     title: "Одобрить заявку?",
@@ -42,7 +42,7 @@ const ACTION_COPY: Record<
   },
   reject: {
     actionLabel: "Отклонить",
-    description: "Заявка останется в списке и будет помечена как отклоненная.",
+    description: "Заявка останется в списке и будет помечена как отклоненная",
     method: "PATCH",
     successMessage: "Заявка отклонена.",
     title: "Отклонить заявку?",

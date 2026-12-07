@@ -57,7 +57,7 @@ export type FeedScope = "all" | "following";
 
 export type FeedSortMode = "Новые" | "Обсуждают";
 
-export type FeedTopicFilter = PostTopic | "all";
+export type FeedTopicFilter = PostTopic | "all" | `subtopic:${string}`;
 
 export type FeedPageInfo = {
   endCursor: string | null;

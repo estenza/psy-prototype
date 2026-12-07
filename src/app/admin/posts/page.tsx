@@ -1,14 +1,14 @@
 import { AdminBrowserRedirect } from "@/features/admin/components/admin-browser-redirect";
+import { AdminContentSectionViewedMarker } from "@/features/admin/components/admin-content-section-viewed-marker";
 import { AdminConsoleShell } from "@/features/admin/components/admin-console-shell";
 import { requireModeratorPageAccess } from "@/features/admin/lib/admin-access";
+import { getAdminConsoleCounters } from "@/features/admin/lib/admin-content-section-views";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 import { AdminPostsWorkspace } from "@/features/feed/components/admin-posts-workspace";
 import {
   listAdminPosts,
   normalizeAdminPostsFilters,
 } from "@/features/feed/lib/admin-posts-repository";
-import { getUncheckedAdminReportsCounts } from "@/features/reports/lib/reports-service";
-import { countNewSpecialistApplications } from "@/features/specialists/lib/specialist-applications-repository";
 
 export default async function AdminPostsPage({
   searchParams,
@@ -32,20 +32,20 @@ export default async function AdminPostsPage({
 
   const resolvedSearchParams = await searchParams;
   const filters = normalizeAdminPostsFilters(resolvedSearchParams);
-  const [posts, newApplicationsCount, uncheckedReportsCounts] = await Promise.all([
+  const [posts, counters] = await Promise.all([
     listAdminPosts(filters),
-    countNewSpecialistApplications(),
-    getUncheckedAdminReportsCounts(),
+    getAdminConsoleCounters(),
   ]);
 
   return (
     <AdminConsoleShell
       contentClassName="min-w-[1180px]"
       currentUser={currentUser}
-      newApplicationsCount={newApplicationsCount}
+      {...counters}
+      newPostsCount={0}
       selectedHref="/admin/posts"
-      uncheckedReportsCounts={uncheckedReportsCounts}
     >
+      <AdminContentSectionViewedMarker sectionKey="posts" />
       <AdminPostsWorkspace filters={filters} posts={posts} />
     </AdminConsoleShell>
   );

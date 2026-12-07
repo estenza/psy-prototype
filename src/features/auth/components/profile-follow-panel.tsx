@@ -12,7 +12,7 @@ import type { AuthorFollowSummary } from "@/features/auth/types";
 import { getRussianPluralLabel } from "@/lib/russian-plural";
 
 type ProfileFollowPanelProps = {
-  actionTopClassName?: string;
+  actionSlot?: ReactNode;
   children?: ReactNode;
   followedUserId: string;
   initialSummary: AuthorFollowSummary;
@@ -44,7 +44,7 @@ function getFollowingLabel(value: number) {
 }
 
 export function ProfileFollowPanel({
-  actionTopClassName = "top-4 min-[480px]:top-6",
+  actionSlot,
   children,
   followedUserId,
   initialSummary,
@@ -140,8 +140,9 @@ export function ProfileFollowPanel({
         </ProfileTextLink>
       </div>
 
-      {!viewerIsOwner ? (
-        <div className={`absolute right-16 z-20 flex min-[480px]:right-[72px] ${actionTopClassName}`}>
+      {!viewerIsOwner || actionSlot ? (
+        <div className="mt-4 flex w-full max-w-[360px] items-center gap-2">
+          {!viewerIsOwner ? (
           <button
             type="button"
             disabled={isPending}
@@ -149,7 +150,7 @@ export function ProfileFollowPanel({
             className={buttonClassName({
               variant: summary.viewerFollowing ? "secondary" : "primary",
               size: "sm",
-              className: cn(summary.viewerFollowing ? "gap-2" : ""),
+              className: cn("flex-1 min-[480px]:flex-none", summary.viewerFollowing ? "gap-2" : ""),
             })}
           >
             {summary.viewerFollowing ? (
@@ -159,6 +160,8 @@ export function ProfileFollowPanel({
             ) : null}
             <span>{summary.viewerFollowing ? "Вы подписаны" : "Подписаться"}</span>
           </button>
+          ) : null}
+          {actionSlot}
         </div>
       ) : null}
     </div>

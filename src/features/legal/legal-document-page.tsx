@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { AppBrand } from "@/components/layout/app-brand";
+import { BackToTopButton } from "@/components/layout/back-to-top-button";
 import {
   type LegalDocument,
   type LegalDocumentSlug,
   legalNavigationItems,
 } from "@/features/legal/legal-documents";
+import { LegalBackButton } from "@/features/legal/legal-back-button";
 
 type LegalDocumentPageProps = {
   document: LegalDocument;
@@ -148,10 +150,11 @@ function LegalDocumentContent({ document }: { document: LegalDocument }) {
 
 export function LegalDocumentPage({ document }: LegalDocumentPageProps) {
   return (
-    <main className="h-dvh overflow-hidden bg-[var(--background-secondary)] text-[var(--label-primary)]">
+    <main className="min-h-dvh bg-[var(--background-secondary)] text-[var(--label-primary)]">
       <header>
         <div className="px-5 min-[720px]:px-10">
-          <div className="mx-auto flex h-20 w-full max-w-[936px] items-center justify-between gap-4">
+          <div className="mx-auto flex h-20 w-full max-w-[936px] items-center gap-4">
+            <LegalBackButton />
             <Link href="/" aria-label="внутри" className="text-[var(--accent-primary)]">
               <AppBrand wordmarkClassName="h-8 w-auto" />
             </Link>
@@ -159,23 +162,20 @@ export function LegalDocumentPage({ document }: LegalDocumentPageProps) {
         </div>
       </header>
 
-      <div className="h-[calc(100dvh-80px)] overflow-hidden bg-[var(--background-secondary)] px-5 pb-8 pt-2 min-[720px]:px-10">
-        <div className="mx-auto flex h-full w-full max-w-[936px] flex-col">
-          <div className="grid min-h-0 flex-1 gap-6 min-[900px]:grid-cols-[280px_640px]">
-            <aside className="surface-elevated hidden h-fit rounded-[28px] p-3 min-[900px]:block">
+      <div className="bg-[var(--background-secondary)] px-5 pb-8 pt-2 min-[720px]:px-10">
+        <div className="mx-auto flex w-full max-w-[936px] flex-col">
+          <div className="grid gap-6 min-[900px]:grid-cols-[280px_640px]">
+            <aside className="surface-elevated hidden h-fit rounded-[28px] p-3 min-[900px]:sticky min-[900px]:top-6 min-[900px]:block">
               <LegalNavigation activeSlug={document.slug} />
             </aside>
 
-            <div className="grid min-h-0 gap-4 min-[900px]:contents">
+            <div className="grid gap-4 min-[900px]:contents">
               <div className="surface-elevated rounded-[24px] p-2 min-[900px]:hidden">
                 <LegalNavigation activeSlug={document.slug} />
               </div>
 
-              <section className="surface-elevated min-h-0 overflow-hidden rounded-[28px]">
-                <div
-                  className="h-full overflow-y-auto px-5 py-6 min-[720px]:px-8 min-[720px]:py-8"
-                  data-allow-native-wheel="true"
-                >
+              <section className="surface-elevated rounded-[28px]">
+                <div className="px-5 py-6 min-[720px]:px-8 min-[720px]:py-8">
                   <LegalDocumentContent document={document} />
                 </div>
               </section>
@@ -183,6 +183,11 @@ export function LegalDocumentPage({ document }: LegalDocumentPageProps) {
           </div>
         </div>
       </div>
+      <BackToTopButton
+        desktopPosition="viewport"
+        mobileBottomClassName="bottom-6"
+        showIntermediateButton
+      />
     </main>
   );
 }

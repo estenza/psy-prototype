@@ -4,11 +4,10 @@ import { AdminBrowserRedirect } from "@/features/admin/components/admin-browser-
 import { AdminConsoleShell } from "@/features/admin/components/admin-console-shell";
 import { AdminUserEditorLauncher } from "@/features/admin/components/admin-user-editor-launcher";
 import { requireModeratorPageAccess } from "@/features/admin/lib/admin-access";
+import { getAdminConsoleCounters } from "@/features/admin/lib/admin-content-section-views";
 import { getAdminUsers, normalizeAdminUsersFilters } from "@/features/admin/lib/admin-service";
 import type { AdminListedUser } from "@/features/admin/types";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
-import { getUncheckedAdminReportsCounts } from "@/features/reports/lib/reports-service";
-import { countNewSpecialistApplications } from "@/features/specialists/lib/specialist-applications-repository";
 
 type AdminAccountsPageProps = {
   searchParams: Promise<{
@@ -56,10 +55,9 @@ export async function AdminAccountsPage({
         ? resolvedSearchParams.specialistStatus ?? "verified"
         : "all",
   });
-  const [loadedUsers, newApplicationsCount, uncheckedReportsCounts] = await Promise.all([
+  const [loadedUsers, counters] = await Promise.all([
     getAdminUsers(normalizedFilters),
-    countNewSpecialistApplications(),
-    getUncheckedAdminReportsCounts(),
+    getAdminConsoleCounters(),
   ]);
   const users =
     section === "users"
@@ -70,9 +68,8 @@ export async function AdminAccountsPage({
   return (
     <AdminConsoleShell
       currentUser={currentUser}
-      newApplicationsCount={newApplicationsCount}
+      {...counters}
       selectedHref={selectedTabHref}
-      uncheckedReportsCounts={uncheckedReportsCounts}
     >
       {section === "users" ? (
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">

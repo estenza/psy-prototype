@@ -8,10 +8,7 @@ import {
 } from "@/features/auth/lib/profile";
 import { requireModeratorPageAccess } from "@/features/admin/lib/admin-access";
 import { listAuthorPublishedComments } from "@/features/comments/lib/comments-service";
-import {
-  listAuthorProfileFavoritePosts,
-  listAuthorProfilePosts,
-} from "@/features/feed/lib/post-query-service";
+import { listAuthorProfilePosts } from "@/features/feed/lib/post-query-service";
 import {
   getAuthorFollowSummary,
   listAuthorFollowers,
@@ -52,14 +49,12 @@ export default async function AdminProfilePreviewPage({
 
   const [
     posts,
-    favoritePosts,
     replies,
     followSummary,
     followers,
     following,
   ] = await Promise.all([
     listAuthorProfilePosts(profileUser.id, currentUser),
-    listAuthorProfileFavoritePosts(profileUser.id, currentUser),
     listAuthorPublishedComments({
       authorUserId: profileUser.id,
       viewerUserId: currentUser?.id ?? null,
@@ -74,7 +69,6 @@ export default async function AdminProfilePreviewPage({
       <div className="mx-auto flex w-full max-w-[var(--app-shell-primary-column-width)] min-w-0 flex-col gap-0">
         <ProfilePrimaryColumn
           posts={posts}
-          favoritePosts={favoritePosts}
           followers={followers}
           followSummary={followSummary}
           following={following}

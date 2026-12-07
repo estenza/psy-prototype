@@ -29,6 +29,8 @@ type AdminConsoleShellProps = {
   contentClassName?: string;
   currentUser: SessionUser;
   newApplicationsCount?: number;
+  newCommentsCount?: number;
+  newPostsCount?: number;
   selectedHref: string;
   title?: string;
   uncheckedReportsCounts?: AdminReportsUncheckedCounts;
@@ -46,6 +48,8 @@ export function AdminConsoleShell({
   contentClassName = "",
   currentUser,
   newApplicationsCount = 0,
+  newCommentsCount = 0,
+  newPostsCount = 0,
   selectedHref,
   title,
   uncheckedReportsCounts,
@@ -128,6 +132,8 @@ export function AdminConsoleShell({
 
         <AdminConsoleNav
           newApplicationsCount={newApplicationsCount}
+          newCommentsCount={newCommentsCount}
+          newPostsCount={newPostsCount}
           selectedHref={selectedHref}
           uncheckedReportsCounts={uncheckedReportsCounts}
         />

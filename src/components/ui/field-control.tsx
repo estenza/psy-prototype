@@ -246,7 +246,7 @@ export function TextareaField({
   }, [autoResize, value]);
 
   return (
-    <TextField isInvalid={Boolean(error)} className="grid gap-2 text-sm">
+    <TextField isInvalid={Boolean(error)} className="grid w-full gap-2 text-sm">
       {label || helper ? (
         <span className="flex items-center justify-between gap-3">
           {label ? <FieldControlLabel>{label}</FieldControlLabel> : null}

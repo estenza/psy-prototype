@@ -22,7 +22,7 @@ export default async function BookmarksPage() {
     >
       <ProfilePostsSection
         emptyTitle="Пока нет закладок"
-        emptyDescription="Добавляйте посты в закладки из ленты или со страницы поста, и они появятся здесь."
+        emptyDescription="Добавляйте посты в закладки из ленты или со страницы поста, и они появятся здесь"
         flushTop
         initialPosts={posts}
         removeFromFeedWhenBookmarkRemoved

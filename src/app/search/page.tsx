@@ -21,7 +21,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   return (
     <AccountSectionShell
       activeSection="search"
-      header={<HistoryPageHeader title="Поиск" />}
+      header={<HistoryPageHeader hideBackOnMobile title="Поиск" />}
       contentClassName="flex w-full min-w-0 flex-col gap-0"
     >
       <SearchPageContent

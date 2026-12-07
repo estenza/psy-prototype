@@ -154,7 +154,8 @@ export function IgnoredAuthorsSettingsCard({
     <section
       className={`${embedded ? "flex h-full min-h-0 flex-col overflow-hidden" : "surface-elevated flex max-h-[min(720px,calc(100dvh-48px))] flex-col overflow-hidden rounded-[28px]"} ${className}`.trim()}
     >
-      <div className="shrink-0 px-5 pt-5">
+      {!embedded ? (
+      <div className="shrink-0 px-5 pt-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-3">
@@ -180,6 +181,7 @@ export function IgnoredAuthorsSettingsCard({
           </div>
         </div>
       </div>
+      ) : null}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-5">
         {isIgnoredMode ? (
@@ -194,7 +196,7 @@ export function IgnoredAuthorsSettingsCard({
           <AuthorListSection
             actionLabel="Убрать"
             authors={blockedAuthors}
-            description="Посты авторов из черного списка не будут появляться в вашей ленте."
+            description="Посты авторов из черного списка не будут появляться в вашей ленте"
             emptyText="Черный список пуст"
             onRemove={handleUnblock}
           />

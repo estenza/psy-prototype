@@ -68,16 +68,6 @@ function toggleBookmarkState(post: Post) {
   };
 }
 
-function setProfileFavoriteState(post: Post, profileFavorite: boolean) {
-  return {
-    ...post,
-    viewer: {
-      ...post.viewer,
-      profileFavorite,
-    },
-  };
-}
-
 export function PostViewScreen({
   initialPost,
   initialReturnTo = null,
@@ -213,39 +203,6 @@ export function PostViewScreen({
         : null;
 
     if (!currentPost) {
-      return;
-    }
-
-    if (actionId === "profile-favorite") {
-      const nextProfileFavorite = !currentPost.viewer.profileFavorite;
-
-      void runIfAuthorized(async () => {
-        const response = await fetch(`/api/posts/${postIdToHandle}/profile-favorite`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ favorited: nextProfileFavorite }),
-        });
-
-        if (!response.ok) {
-          const payload = (await response.json().catch(() => null)) as PostRouteErrorResponse | null;
-          throw new Error(payload?.error ?? "Не удалось обновить избранное.");
-        }
-
-        const payload = await response.json() as PostMutationResponse;
-        setPost(normalizePostDates(payload.post));
-        toast.success(nextProfileFavorite ? "Пост добавлен в профиль" : "Пост убран из профиля");
-      }, undefined, {
-        methodTitle: "Войдите, чтобы сохранять интересное",
-      }).catch((error: unknown) => {
-        setPost(setProfileFavoriteState(currentPost, currentPost.viewer.profileFavorite));
-        const message = error instanceof Error
-          ? error.message
-          : "Не удалось обновить избранное.";
-        toast.danger(message);
-      });
-      setPost(setProfileFavoriteState(currentPost, nextProfileFavorite));
       return;
     }
 
@@ -397,7 +354,7 @@ export function PostViewScreen({
           return;
         }
 
-        toast.success("Жалоба отправлена. Мы посмотрим материал.");
+        toast.success("Жалоба отправлена. Мы проверим материал.");
       });
       return;
     }
@@ -469,7 +426,6 @@ export function PostViewScreen({
                     bodyHtml={detailedPostBodyHtml}
                     headingIdPrefix={tableOfContentsItems.length > 0 ? postHeadingIdPrefix : undefined}
                     leadText={specialistLeadText}
-                    mediaClassName="min-[480px]:max-w-[592px]"
                     onToggleBookmark={handleToggleBookmark}
                     onToggleLike={handleToggleLike}
                     onPostMenuAction={handlePostMenuAction}
@@ -496,7 +452,7 @@ export function PostViewScreen({
                 <ContentPlaceholder
                   titleAs="h1"
                   title="Пост не найден"
-                  description="Возможно, оно было удалено или ссылка устарела."
+                  description="Возможно, оно было удалено или ссылка устарела"
                 />
               </div>
             )}

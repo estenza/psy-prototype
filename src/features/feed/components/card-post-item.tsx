@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { AuthorInline } from "@/components/ui/author-inline";
@@ -109,14 +108,12 @@ export function CardPostItem({
   const shouldRenderRichBody = Boolean(bodyHtml && showFullBody);
   const shouldClampRichBody = Boolean(shouldRenderRichBody && showExpandControl && canExpand && !isBodyExpanded);
   const mediaElement = post.media?.type === "image" ? (
-    <div className={`surface-secondary aspect-[2/1] overflow-hidden rounded-2xl ${mediaClassName}`.trim()}>
-      <Image
+    <div className={`surface-secondary overflow-hidden rounded-2xl ${mediaClassName}`.trim()}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
         src={post.media.src}
         alt={post.media.alt ?? "Изображение в посте"}
-        width={1200}
-        height={600}
-        unoptimized
-        className="surface-secondary size-full object-cover"
+        className="surface-secondary block h-auto w-full"
       />
     </div>
   ) : null;
@@ -131,7 +128,7 @@ export function CardPostItem({
     : null;
 
   return (
-    <div className={`${blockPointerEvents ? "pointer-events-none" : ""} flex flex-col gap-3`.trim()}>
+    <div className={`${blockPointerEvents ? "pointer-events-none" : ""} flex flex-col gap-4`.trim()}>
       <div className="flex items-center justify-between gap-2">
         <AuthorInline
           avatarUrl={post.author.avatarUrl}
@@ -185,7 +182,10 @@ export function CardPostItem({
           ) : null}
 
           {shouldRenderRichBody && bodyHtml ? (
-            <div className="pointer-events-auto px-0.5">
+            <div className={`pointer-events-auto px-0.5 ${
+              tableOfContentsItems.length > 0 ? "mt-4" : ""
+            }`.trim()}
+            >
               <CommentRichContent
                 headingIdPrefix={headingIdPrefix}
                 html={bodyHtml}

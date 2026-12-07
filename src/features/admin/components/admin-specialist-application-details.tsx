@@ -506,7 +506,7 @@ function getTrainingFieldItems(item: JsonRecord, baseFieldKey: string): Readonly
 
   return [
     { fieldKey: `${baseFieldKey}.institution`, label: "Учебное заведение", value: item.institution },
-    { fieldKey: `${baseFieldKey}.approach`, label: "Метод", value: item.approach },
+    { fieldKey: `${baseFieldKey}.approach`, label: "Подход", value: item.approach },
     ...(startYear || endYear
       ? [
           { fieldKey: `${baseFieldKey}.startYear`, label: "Год начала", value: startYear },
@@ -768,7 +768,7 @@ export function AdminSpecialistApplicationDetails({
 
         <div className="border-separator border-t" />
 
-        <FormSection title="Методы">
+        <FormSection title="Подход">
           {trainingItems.length > 0 ? (
             <div className="grid gap-6">
               {trainingItems.map((item, index) => {
@@ -782,7 +782,7 @@ export function AdminSpecialistApplicationDetails({
                   >
                     {trainingItems.length > 1 ? (
                       <p className="mb-5 type-caption-medium text-[var(--label-secondary)]">
-                        Метод {index + 1}
+                        Подход {index + 1}
                       </p>
                     ) : null}
                     <ReadonlyFieldsGrid
@@ -799,7 +799,7 @@ export function AdminSpecialistApplicationDetails({
             </div>
           ) : (
             <ReadonlyField
-              label="Методы"
+              label="Подход"
               value=""
             />
           )}

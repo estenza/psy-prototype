@@ -68,13 +68,14 @@ GitHub path:
    - `DOMAIN_EVENTS_WORKER_SECRET`
    - `HYVOR_TALK_DATA_API_KEY`
    - `HYVOR_TALK_CONSOLE_API_KEY`
-   - `AUTH_EMAIL_FROM`
-   - `AUTH_SMTP_HOST`
-   - `AUTH_SMTP_PORT`
-   - `AUTH_SMTP_SECURE`
-   - `AUTH_SMTP_USERNAME`
-   - `AUTH_SMTP_PASSWORD`
-   - `AUTH_SMTP_HELO_HOST`
+   - `EMAIL_DELIVERY_MODE`
+   - `EMAIL_PROVIDER`
+   - `EMAIL_FROM`
+   - `EMAIL_REPLY_TO`
+   - `POSTBOX_SMTP_HOST`
+   - `POSTBOX_SMTP_PORT`
+   - `POSTBOX_API_KEY_ID`
+   - `POSTBOX_API_KEY_SECRET`
    - `TELEGRAM_BOT_TOKEN`
    - `TELEGRAM_CHAT_ID`
    - `ADMIN_APP_HOST` (or `ADMIN_APP_URL`)
@@ -88,13 +89,14 @@ GitHub path:
     - `DOMAIN_EVENTS_WORKER_SECRET`
     - `HYVOR_TALK_DATA_API_KEY`
     - `HYVOR_TALK_CONSOLE_API_KEY`
-    - `AUTH_EMAIL_FROM`
-    - `AUTH_SMTP_HOST`
-    - `AUTH_SMTP_PORT`
-    - `AUTH_SMTP_SECURE`
-    - `AUTH_SMTP_USERNAME`
-    - `AUTH_SMTP_PASSWORD`
-    - `AUTH_SMTP_HELO_HOST`
+    - `EMAIL_DELIVERY_MODE`
+    - `EMAIL_PROVIDER`
+    - `EMAIL_FROM`
+    - `EMAIL_REPLY_TO`
+    - `POSTBOX_SMTP_HOST`
+    - `POSTBOX_SMTP_PORT`
+    - `POSTBOX_API_KEY_ID`
+    - `POSTBOX_API_KEY_SECRET`
     - `TELEGRAM_BOT_TOKEN`
     - `TELEGRAM_CHAT_ID`
     - `ADMIN_APP_HOST` (or `ADMIN_APP_URL`)
@@ -150,9 +152,9 @@ Serverless Container in the same cloud network without SSL:
 2. Add environment secrets `YC_SA_JSON_CREDENTIALS` and `AUTH_DATABASE_URL` to `staging`
 3. Create GitHub Environment `production`
 4. Add environment secrets `YC_SA_JSON_CREDENTIALS` and `AUTH_DATABASE_URL` to `production`
-5. Add at least one OTP delivery channel to `production` if auth codes must work:
-   SMTP (`AUTH_EMAIL_FROM` + `AUTH_SMTP_HOST`) or Telegram
-   (`TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`)
+5. Add transactional email delivery to `production` if auth codes must work:
+   Postbox (`EMAIL_FROM` + `POSTBOX_API_KEY_ID` + `POSTBOX_API_KEY_SECRET`)
+   or Telegram fallback (`TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID`)
 6. Add Hyvor runtime secrets to `production` if Hyvor-backed comment operations are enabled
 7. Add `DOMAIN_EVENTS_WORKER_SECRET` if notification/domain-event processing is enabled
 8. Optionally restrict deployment branches in GitHub Environments:

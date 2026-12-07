@@ -3,10 +3,10 @@
 import { SearchField as HeroSearchField, Spinner, cn } from "@heroui/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { buttonClassName } from "@/components/ui/button-styles";
-import { SearchIcon } from "@/components/ui/icons";
+import { MoreIcon, SearchIcon } from "@/components/ui/icons";
 import { SEARCH_DISCOVERY } from "@/features/search/lib/search-dictionary";
 import { SpecialistCard } from "@/features/specialists/components/specialist-card";
 import type {
@@ -18,6 +18,9 @@ import type {
 
 const SEARCH_DEBOUNCE_MS = 280;
 const SEARCH_PREVIEW_LIMIT = 5;
+const DISCOVERY_FALLBACK_VISIBLE_COUNT = 9;
+const DISCOVERY_COLLAPSED_MAX_ROWS = 2;
+const DISCOVERY_TAG_GAP_PX = 8;
 const DISCOVERY_TAG_CLASS_NAME =
   "inline-flex min-h-8 max-w-full min-w-0 items-center rounded-full px-3.5 py-1.5 text-left type-caption-medium whitespace-nowrap transition-[color,background-color] duration-200 ease-out bg-[color-mix(in_oklab,var(--foreground)_5%,transparent)] text-[var(--label-secondary)] no-underline hover:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)] focus-visible:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)] focus-visible:outline-none";
 const SEARCH_RESULT_LINK_CLASS_NAME =
@@ -111,6 +114,69 @@ function createSuggestionItems(results: SearchResponsePayload | null): SearchSug
     .slice(0, SEARCH_PREVIEW_LIMIT);
 }
 
+function getDiscoveryRowCount(widths: number[], containerWidth: number) {
+  if (widths.length === 0) {
+    return 0;
+  }
+
+  let rowCount = 1;
+  let currentRowWidth = 0;
+
+  widths.forEach((width) => {
+    if (currentRowWidth === 0) {
+      currentRowWidth = width;
+      return;
+    }
+
+    if (currentRowWidth + DISCOVERY_TAG_GAP_PX + width <= containerWidth + 0.5) {
+      currentRowWidth += DISCOVERY_TAG_GAP_PX + width;
+      return;
+    }
+
+    rowCount += 1;
+    currentRowWidth = width;
+  });
+
+  return rowCount;
+}
+
+function getDiscoveryCollapsedVisibleCount({
+  containerWidth,
+  itemCount,
+  itemWidths,
+  moreButtonWidth,
+}: {
+  containerWidth: number;
+  itemCount: number;
+  itemWidths: number[];
+  moreButtonWidth: number;
+}) {
+  if (
+    containerWidth <= 0
+    || moreButtonWidth <= 0
+    || itemWidths.length !== itemCount
+  ) {
+    return Math.min(DISCOVERY_FALLBACK_VISIBLE_COUNT, itemCount);
+  }
+
+  if (getDiscoveryRowCount(itemWidths, containerWidth) <= DISCOVERY_COLLAPSED_MAX_ROWS) {
+    return itemCount;
+  }
+
+  for (let count = itemCount - 1; count > 0; count -= 1) {
+    const rowCount = getDiscoveryRowCount(
+      [...itemWidths.slice(0, count), moreButtonWidth],
+      containerWidth,
+    );
+
+    if (rowCount <= DISCOVERY_COLLAPSED_MAX_ROWS) {
+      return count;
+    }
+  }
+
+  return Math.min(1, itemCount);
+}
+
 function DiscoveryTag({
   children,
   onSelect,
@@ -126,6 +192,123 @@ function DiscoveryTag({
     >
       <span className="min-w-0 truncate">{children}</span>
     </button>
+  );
+}
+
+function DiscoveryTagList({
+  items,
+  onSelectQuery,
+  title,
+}: {
+  items: string[];
+  onSelectQuery: (query: string) => void;
+  title: string;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const itemMeasureRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const moreMeasureRef = useRef<HTMLSpanElement | null>(null);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [collapsedVisibleCount, setCollapsedVisibleCount] = useState(
+    DISCOVERY_FALLBACK_VISIBLE_COUNT,
+  );
+  const visibleCount = Math.min(collapsedVisibleCount, items.length);
+  const hasOverflow = items.length > visibleCount;
+  const visibleItems = isExpanded || !hasOverflow
+    ? items
+    : items.slice(0, visibleCount);
+
+  useLayoutEffect(() => {
+    const containerElement = containerRef.current;
+
+    if (!containerElement) {
+      return;
+    }
+
+    const measuredContainerElement = containerElement;
+
+    function updateVisibleCount() {
+      const nextVisibleCount = getDiscoveryCollapsedVisibleCount({
+        containerWidth: measuredContainerElement.getBoundingClientRect().width,
+        itemCount: items.length,
+        itemWidths: itemMeasureRefs.current.map((element) =>
+          element?.getBoundingClientRect().width ?? 0,
+        ),
+        moreButtonWidth: moreMeasureRef.current?.getBoundingClientRect().width ?? 0,
+      });
+
+      setCollapsedVisibleCount((currentVisibleCount) =>
+        currentVisibleCount === nextVisibleCount
+          ? currentVisibleCount
+          : nextVisibleCount,
+      );
+    }
+
+    updateVisibleCount();
+
+    const resizeObserver = new ResizeObserver(updateVisibleCount);
+    resizeObserver.observe(measuredContainerElement);
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [items]);
+
+  if (items.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="relative">
+      <div
+        ref={containerRef}
+        className={`flex flex-wrap gap-2 ${
+          isExpanded ? "" : "max-h-[72px] overflow-hidden"
+        }`.trim()}
+        role="group"
+        aria-label={title}
+      >
+        {visibleItems.map((item) => (
+          <DiscoveryTag key={item} onSelect={onSelectQuery}>
+            {item}
+          </DiscoveryTag>
+        ))}
+
+        {hasOverflow && !isExpanded ? (
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            aria-label={`Показать остальные: ${title}`}
+            className={`${DISCOVERY_TAG_CLASS_NAME} min-w-8 justify-center px-2`}
+            onClick={() => setIsExpanded(true)}
+          >
+            <MoreIcon />
+          </button>
+        ) : null}
+      </div>
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap gap-2 opacity-0"
+      >
+        {items.map((item, index) => (
+          <span
+            key={item}
+            ref={(element) => {
+              itemMeasureRefs.current[index] = element;
+            }}
+            className={DISCOVERY_TAG_CLASS_NAME}
+          >
+            <span className="min-w-0 truncate">{item}</span>
+          </span>
+        ))}
+        <span
+          ref={moreMeasureRef}
+          className={`${DISCOVERY_TAG_CLASS_NAME} min-w-8 justify-center px-2`}
+        >
+          <MoreIcon />
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -147,11 +330,11 @@ function DiscoverySection({
       <h2 className="type-caption text-[var(--label-tertiary)]">
         {title}
       </h2>
-      <div className="flex flex-wrap gap-2">
-        {items.map((item) => (
-          <DiscoveryTag key={item} onSelect={onSelectQuery}>{item}</DiscoveryTag>
-        ))}
-      </div>
+      <DiscoveryTagList
+        items={items}
+        onSelectQuery={onSelectQuery}
+        title={title}
+      />
     </section>
   );
 }
@@ -625,7 +808,7 @@ export function SearchPageContent({
   );
 
   return (
-    <div className="grid gap-0 px-2 pb-6 min-[480px]:px-0 min-[480px]:pb-8">
+    <div className="grid gap-0 pb-6 min-[480px]:pb-8">
       <section className="surface-elevated relative rounded-[28px] p-6">
         <div
           className="relative z-20"

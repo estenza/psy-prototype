@@ -6,7 +6,6 @@ import {
   PostRepositoryError,
   setPostBookmark,
   setPostLike,
-  setPostProfileFavorite,
   updatePost,
 } from "@/features/feed/lib/posts-repository";
 import { isVerifiedSpecialist } from "@/features/auth/lib/permissions";
@@ -83,12 +82,4 @@ export function togglePostBookmark(params: {
   postId: string;
 }) {
   return setPostBookmark(params);
-}
-
-export function togglePostProfileFavorite(params: {
-  actor: SessionUser;
-  favorited: boolean;
-  postId: string;
-}) {
-  return setPostProfileFavorite(params);
 }

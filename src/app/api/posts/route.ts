@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
       cursor: requestUrl.searchParams.get("cursor"),
       limit,
       scope: requestUrl.searchParams.get("scope"),
+      subtopic: requestUrl.searchParams.get("subtopic"),
       topic: requestUrl.searchParams.get("topic"),
     });
 

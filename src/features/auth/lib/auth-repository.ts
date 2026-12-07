@@ -6,6 +6,7 @@ import { getDatabase } from "@/lib/db";
 import { normalizeAdminSpecialties } from "@/features/admin/lib/admin-specialties";
 import { isBootstrapAdminEmail } from "@/features/auth/lib/bootstrap-admin";
 import { parseSpecialistEducationJson } from "@/features/auth/lib/education";
+import type { OtpPurpose } from "@/features/auth/lib/otp";
 import { parseSpecialistWorkTopicsJson } from "@/features/specialists/lib/specialist-work-topics";
 import type {
   AuthSession,
@@ -283,6 +284,39 @@ export async function findUserByEmail(email: string) {
 
   const row = readUserRow(result);
   return row ? mapUser(row) : null;
+}
+
+export async function updateUserEmail({
+  email,
+  userId,
+}: {
+  email: string;
+  userId: string;
+}) {
+  const now = new Date().toISOString();
+
+  if (isPostgresAuthEnabled()) {
+    await execPg(
+      `
+        UPDATE users
+        SET email = $1, updated_at = $2
+        WHERE id = $3
+      `,
+      [email, now, userId],
+    );
+
+    return findUserById(userId);
+  }
+
+  getDatabase()
+    .prepare(`
+      UPDATE users
+      SET email = ?, updated_at = ?
+      WHERE id = ?
+    `)
+    .run(email, now, userId);
+
+  return findUserById(userId);
 }
 
 export async function findUserWithPasswordByEmail(email: string) {
@@ -1529,7 +1563,7 @@ export async function createOtpCode(input: {
   id: string;
   email: string;
   codeHash: string;
-  purpose: "sign-in" | "sign-up";
+  purpose: OtpPurpose;
   expiresAt: string;
 }) {
   const now = new Date().toISOString();
@@ -1553,7 +1587,7 @@ export async function createOtpCode(input: {
 
 export async function findActiveOtpCode(
   email: string,
-  purpose: "sign-in" | "sign-up",
+  purpose: OtpPurpose,
 ): Promise<OtpCodeRow | null> {
   const now = new Date().toISOString();
 

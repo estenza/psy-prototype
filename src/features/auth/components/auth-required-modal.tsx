@@ -5,10 +5,12 @@ import { useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { CloseIcon } from "@/components/ui/icons";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { AuthOnboarding } from "@/features/auth/components/auth-onboarding";
 import { AuthOtpFlow } from "@/features/auth/components/auth-otp-flow";
 import { resolveOnboardingStep } from "@/features/auth/lib/profile";
 import type { AuthUser, SessionUser } from "@/features/auth/types";
+import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 
 type AuthRequiredModalProps = {
   initialEmail?: string;
@@ -27,6 +29,7 @@ export function AuthRequiredModal({
   onAuthStateChanged,
   onClose,
 }: AuthRequiredModalProps) {
+  const isMobileViewport = useMobileViewport();
   const [onboardingUser, setOnboardingUser] = useState<AuthUser | null>(null);
   const onboardingCloseHandlerRef = useRef<(() => Promise<void>) | null>(null);
 
@@ -71,8 +74,77 @@ export function AuthRequiredModal({
     closeAndReset();
   }, [closeAndReset]);
 
+  const requestClose = useCallback(() => {
+    const closeOnboarding = onboardingCloseHandlerRef.current;
+
+    if (closeOnboarding) {
+      void closeOnboarding();
+      return;
+    }
+
+    closeAndReset();
+  }, [closeAndReset]);
+
   if (!isOpen) {
     return null;
+  }
+
+  const authContent = onboardingUser ? (
+    <AuthOnboarding
+      closeHref={nextHref}
+      currentUser={onboardingUser}
+      nextPath={nextHref}
+      onCancel={closeAndReset}
+      onCloseHandlerChange={(handler) => {
+        onboardingCloseHandlerRef.current = handler;
+      }}
+      onComplete={finishAuth}
+      presentation={isMobileViewport ? "sheet" : "modal"}
+    />
+  ) : (
+    <>
+      <button
+        type="button"
+        aria-label="Закрыть"
+        onClick={closeAndReset}
+        className={buttonClassName({
+          className: "absolute right-5 top-5 text-[var(--label-secondary)] hover:text-[var(--label-primary)]",
+          isIconOnly: true,
+          size: "sm",
+          variant: "quaternary",
+        })}
+      >
+        <CloseIcon />
+      </button>
+      <AuthOtpFlow
+        initialEmail={initialEmail}
+        methodTitle={methodTitle}
+        nextHref={nextHref}
+        onAuthenticated={handleAuthenticated}
+        onSessionChanged={onAuthStateChanged}
+        titleAs="h2"
+      />
+    </>
+  );
+
+  if (isMobileViewport) {
+    return createPortal(
+      <MobileBottomSheet
+        isOpen
+        onOpenChange={(nextIsOpen) => {
+          if (!nextIsOpen) {
+            requestClose();
+          }
+        }}
+        ariaLabel={onboardingUser ? "Завершить вход" : undefined}
+        ariaLabelledBy={onboardingUser ? undefined : "auth-modal-title"}
+        backdropClassName="fixed inset-0 z-[200]"
+        className="modal-surface surface-elevated relative max-h-[calc(100dvh-16px)] w-full overflow-y-auto p-6 pb-[calc(24px+env(safe-area-inset-bottom))]"
+      >
+        {authContent}
+      </MobileBottomSheet>,
+      document.body,
+    );
   }
 
   return createPortal(
@@ -105,27 +177,7 @@ export function AuthRequiredModal({
         aria-labelledby="auth-modal-title"
         className="modal-surface surface-elevated relative w-full max-w-[420px] p-6"
       >
-        <button
-          type="button"
-          aria-label="Закрыть"
-          onClick={closeAndReset}
-          className={buttonClassName({
-            className: "absolute right-5 top-5 text-[var(--label-secondary)] hover:text-[var(--label-primary)]",
-            isIconOnly: true,
-            size: "sm",
-            variant: "quaternary",
-          })}
-        >
-          <CloseIcon />
-        </button>
-        <AuthOtpFlow
-          initialEmail={initialEmail}
-          methodTitle={methodTitle}
-          nextHref={nextHref}
-          onAuthenticated={handleAuthenticated}
-          onSessionChanged={onAuthStateChanged}
-          titleAs="h2"
-        />
+        {authContent}
       </Modal.Dialog>
       )}
       </Modal.Container>

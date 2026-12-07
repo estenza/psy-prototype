@@ -126,7 +126,7 @@ export function FeedSection({
                   }}
                 >
                   <div
-                    className={`surface-card feed-card-surface relative p-6 ${
+                    className={`surface-card feed-card-surface relative p-4 min-[480px]:p-6 ${
                       isHighlighted ? "feed-post-flash" : ""
                     }`}
                   >
@@ -146,6 +146,7 @@ export function FeedSection({
               title={emptyTitle}
               description={emptyDescription}
               action={emptyAction}
+              mobilePageCentered
             />
           )}
 
