@@ -9,8 +9,8 @@ const resetConfirmation = process.env.DEMO_SEED_CONFIRM?.trim();
 const accountPassword = process.env.DEMO_ACCOUNT_PASSWORD ?? "";
 
 if (!databaseUrl) throw new Error("DEMO_DATABASE_URL is required.");
-if (databaseUrl === process.env.AUTH_DATABASE_URL?.trim()) {
-  throw new Error("DEMO_DATABASE_URL must not point to AUTH_DATABASE_URL.");
+if (databaseUrl !== process.env.AUTH_DATABASE_URL?.trim()) {
+  throw new Error("DEMO_DATABASE_URL must exactly match AUTH_DATABASE_URL for the isolated demo DB.");
 }
 if (resetConfirmation !== "RESET vnutri_demo") {
   throw new Error('Set DEMO_SEED_CONFIRM="RESET vnutri_demo" to reset the demo database.');
@@ -28,11 +28,30 @@ if (!databaseName.includes("vnutri_demo")) {
 if (!localHosts.has(connection.hostname) && process.env.DEMO_SEED_ALLOW_REMOTE !== "true") {
   throw new Error("Remote seed is disabled. Set DEMO_SEED_ALLOW_REMOTE=true only for the isolated demo DB.");
 }
+if (
+  decodeURIComponent(connection.username) !== process.env.DEMO_DATABASE_USER?.trim()
+  || connection.hostname.toLowerCase() !== process.env.DEMO_DATABASE_HOST?.trim().toLowerCase()
+  || databaseName !== process.env.DEMO_DATABASE_NAME?.trim()
+  || !process.env.DEMO_DATABASE_USER?.trim().startsWith("vnutri_demo")
+) {
+  throw new Error("DEMO_DATABASE_URL does not match the explicit demo database identity allowlist.");
+}
+if (
+  !localHosts.has(connection.hostname)
+  && (
+    !["true", "require"].includes(process.env.AUTH_DATABASE_SSL?.toLowerCase() ?? "")
+    || process.env.AUTH_DATABASE_SSL_REJECT_UNAUTHORIZED === "false"
+  )
+) {
+  throw new Error("Remote demo seed requires AUTH_DATABASE_SSL=true or require.");
+}
 
 const pool = new Pool({
   connectionString: databaseUrl,
   max: 1,
-  ssl: process.env.AUTH_DATABASE_SSL === "false" ? undefined : undefined,
+  ssl: localHosts.has(connection.hostname)
+    ? undefined
+    : { rejectUnauthorized: process.env.AUTH_DATABASE_SSL_REJECT_UNAUTHORIZED !== "false" },
 });
 
 const topicPosts = [
@@ -75,8 +94,22 @@ try {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const identity = await client.query("SELECT current_database() AS name");
-    if (identity.rows[0]?.name !== databaseName) throw new Error("Connected database name mismatch.");
+    const identity = await client.query(
+      `SELECT current_database() AS name, current_user AS username,
+        inet_server_addr()::text AS server_address, r.rolsuper AS is_superuser,
+        r.rolcreatedb AS can_create_database, r.rolcreaterole AS can_create_role,
+        pg_get_userbyid(d.datdba) AS database_owner
+      FROM pg_roles r CROSS JOIN pg_database d
+      WHERE r.rolname = current_user AND d.datname = current_database()`,
+    );
+    const row = identity.rows[0];
+    if (
+      row?.name !== databaseName
+      || row.username !== process.env.DEMO_DATABASE_USER?.trim()
+      || row.server_address !== process.env.DEMO_DATABASE_SERVER_ADDRESS?.trim()
+      || row.is_superuser || row.can_create_database || row.can_create_role
+      || row.database_owner !== process.env.DEMO_DATABASE_USER?.trim()
+    ) throw new Error("Connected demo PostgreSQL identity mismatch.");
 
     const tables = await client.query(`
       SELECT tablename
@@ -110,7 +143,7 @@ try {
       const name = firstNames[i];
       const approach = approaches[i % approaches.length];
       await insertUser({
-        id: id("specialist", i + 1), email: `demo.specialist${i + 1}@vnutri.invalid`,
+        id: `demospec${String(i + 1).padStart(3, "0")}`, email: `demo.specialist${i + 1}@vnutri.invalid`,
         name: `${name} ${["Соколова", "Волков", "Миронова", "Крылов"][i % 4]}`,
         nickname: `demo-psy-${i + 1}`, firstName: name,
         lastName: ["Соколова", "Волков", "Миронова", "Крылов"][i % 4],
@@ -124,7 +157,7 @@ try {
     }
     for (let i = 0; i < generalNames.length; i += 1) {
       await insertUser({
-        id: id("user", i + 1), email: `demo.user${i + 1}@vnutri.invalid`,
+        id: `demouser${String(i + 1).padStart(3, "0")}`, email: `demo.user${i + 1}@vnutri.invalid`,
         name: generalNames[i], nickname: `demo-user-${i + 1}`, firstName: generalNames[i],
         lastName: "Демо", description: "Демонстрационный профиль с вымышленными данными.",
         role: "user", status: "none",
@@ -135,6 +168,30 @@ try {
       nickname: "demo-moderator", firstName: "Редактор", lastName: "Демо",
       description: "Синтетический аккаунт модератора.", role: "user", status: "none", moderator: true,
     });
+
+    const applicationUsers = [];
+    const applicationNames = ["Вера", "Артём", "Ольга", "Михаил"];
+    const applicationStatuses = ["pending_review", "changes_requested", "published", "rejected"];
+    for (let i = 0; i < applicationNames.length; i += 1) {
+      const isPublishedSpecialist = applicationStatuses[i] === "published";
+      await insertUser({
+        id: `demoapplicant${String(i + 1).padStart(3, "0")}`,
+        email: `applicant${i + 1}@vnutri.invalid`,
+        name: `${applicationNames[i]} Демо`,
+        nickname: `demo-applicant-${i + 1}`,
+        firstName: applicationNames[i],
+        lastName: "Демо",
+        description: "Вымышленный профиль заявителя для демонстрации модерации.",
+        education: isPublishedSpecialist
+          ? [{ institution: "Демо-институт психологии", degree: "Профессиональная переподготовка", year: 2020 + i }]
+          : [],
+        specialties: isPublishedSpecialist ? [approaches[i]] : [],
+        workTopics: isPublishedSpecialist ? [workTopics[i]] : [],
+        role: isPublishedSpecialist ? "specialist" : "user",
+        status: isPublishedSpecialist ? "verified" : "none",
+      });
+      applicationUsers.push(users.at(-1));
+    }
 
     const postIds = [];
     for (let i = 0; i < topicPosts.length; i += 1) {
@@ -223,15 +280,37 @@ try {
     for (let i = 0; i < 4; i += 1) {
       const author = users[i];
       const submitted = timestamp(3 + i);
+      const applicant = applicationUsers[i];
       await client.query(`INSERT INTO specialist_applications (id,user_id,email,status,payload_json,
         review_json,submitted_at,reviewed_at,reviewed_by_user_id,created_at,updated_at)
-        VALUES ($1,NULL,$2,$3,$4::jsonb,$5::jsonb,$6,$7,$8,$6,$6)`,
-      [id("application", i + 1), `applicant${i + 1}@vnutri.invalid`,
+        VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8,$9,$7,$7)`,
+      [id("application", i + 1), applicant.id, applicant.email,
         ["pending_review", "changes_requested", "published", "rejected"][i],
-        JSON.stringify({ firstName: ["Вера", "Артём", "Ольга", "Михаил"][i], lastName: "Демо",
-          specialties: [approaches[i]], education: [{ institution: "Демо-институт психологии", year: 2020 + i }],
-          workTopics: [workTopics[i]], email: `applicant${i + 1}@vnutri.invalid`,
-          note: "Синтетическая заявка: вымышленные сведения для демонстрации интерфейса." }),
+        JSON.stringify({
+          firstName: ["Вера", "Артём", "Ольга", "Михаил"][i], lastName: "Демо",
+          specialistGender: i % 2 === 0 ? "female" : "male",
+          specialistBirthDate: `198${i}-0${i + 1}-12`,
+          specialties: [approaches[i]], workTopics: [workTopics[i]],
+          email: `applicant${i + 1}@vnutri.invalid`,
+          education: [
+            { id: `demo-main-${i + 1}`, kind: "education", institution: "Демо-институт психологии",
+              program: ["Психология личности", "Клиническая психология", "Психологическое консультирование", "Семейная психология"][i],
+              startYear: 2014 + i, completionYear: 2018 + i, documents: [] },
+            { id: `demo-additional-${i + 1}`, kind: "additional_education", type: "professional_retraining",
+              program: "Психологическое консультирование", institution: "Учебный центр «Практика» (демо)",
+              completionYear: 2020 + i, academicHours: 520, documents: [] },
+            { id: `demo-training-${i + 1}`, kind: "training", institution: "Центр психологического обучения (демо)",
+              approach: approaches[i], year: 2022 + i, academicHours: 144, status: "completed", documents: [] },
+          ],
+          consultSinceYear: String(2019 + i),
+          workFormat: ["online", "hybrid", "offline", "online"][i],
+          city: i % 2 ? "Казань" : "Москва", price: String(3000 + i * 500), duration: "50",
+          audiences: ["Взрослые", "Пары"], supervisionStatus: i % 2 ? "regular" : "periodic",
+          supervisionFrequency: i % 2 ? "monthly" : "two_weeks", personalTherapyStatus: "previous",
+          specialistTelegramUrl: null,
+          specialistWhatsappUrl: null,
+          note: "Синтетическая заявка: вымышленные сведения для демонстрации интерфейса.",
+        }),
         JSON.stringify(i === 1 ? { note: "Пожалуйста, уточните описание образования." } : {}), submitted,
         i > 1 ? timestamp(2) : null, i > 1 ? "demo-moderator-001" : null]);
       void author;
@@ -260,7 +339,7 @@ try {
     }
 
     await client.query("COMMIT");
-    console.log("Demo seed reset complete: 18 posts (17 visible + 1 moderation example), 12 specialists, 5 users, 1 moderator, 30 comments, 4 applications, 4 reports.");
+    console.log("Demo seed reset complete: 18 posts (17 visible + 1 moderation example), 13 specialists, 5 community users, 4 synthetic applicants, 1 moderator, 30 comments, 4 applications, 4 reports.");
     console.log("Private demo logins: demo.user1@vnutri.invalid, demo.specialist1@vnutri.invalid, demo.moderator@vnutri.invalid; password supplied via DEMO_ACCOUNT_PASSWORD.");
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);

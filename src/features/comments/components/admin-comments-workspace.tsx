@@ -12,6 +12,7 @@ import { AdminCommentsTable } from "@/features/comments/components/admin-comment
 type AdminCommentsWorkspaceProps = {
   comments: AdminCommentTimelineItem[];
   filters: AdminCommentsFilters;
+  publicAppUrl: string;
 };
 
 const STATUS_FILTERS: Array<{
@@ -43,6 +44,7 @@ function getFilterHref(filters: AdminCommentsFilters, status: AdminCommentStatus
 export function AdminCommentsWorkspace({
   comments,
   filters,
+  publicAppUrl,
 }: AdminCommentsWorkspaceProps) {
   return (
     <>
@@ -80,7 +82,7 @@ export function AdminCommentsWorkspace({
         </div>
       </div>
 
-      <AdminCommentsTable comments={comments} />
+      <AdminCommentsTable comments={comments} publicAppUrl={publicAppUrl} />
     </>
   );
 }

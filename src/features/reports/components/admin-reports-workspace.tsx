@@ -56,6 +56,7 @@ function FilterSelect({
 type AdminReportsWorkspaceProps = {
   filters: AdminReportsFilters;
   reports: AdminReportItem[];
+  publicAppUrl: string;
 };
 
 function BatchReportActions({
@@ -110,6 +111,7 @@ function BatchReportActions({
 export function AdminReportsWorkspace({
   filters,
   reports,
+  publicAppUrl,
 }: AdminReportsWorkspaceProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -269,6 +271,7 @@ export function AdminReportsWorkspace({
       <AdminReportsTable
         activeReportIds={activeReportIds}
         reports={reports}
+        publicAppUrl={publicAppUrl}
         selectedKeys={selectedKeys}
         onReportAction={(reportId, action) => void applySingleAction(reportId, action)}
         onSelectionChange={setSelectedKeys}

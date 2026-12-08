@@ -3,6 +3,7 @@ import { AdminConsoleShell } from "@/features/admin/components/admin-console-she
 import { requireModeratorPageAccess } from "@/features/admin/lib/admin-access";
 import { getAdminConsoleCounters } from "@/features/admin/lib/admin-content-section-views";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
+import { buildPublicAppUrl } from "@/lib/app-url";
 import { AdminReportsWorkspace } from "@/features/reports/components/admin-reports-workspace";
 import {
   getAdminReports,
@@ -46,7 +47,7 @@ export default async function AdminReportsPage({
       {...counters}
       selectedHref="/admin/reports"
     >
-      <AdminReportsWorkspace filters={filters} reports={reports} />
+      <AdminReportsWorkspace filters={filters} reports={reports} publicAppUrl={buildPublicAppUrl()} />
     </AdminConsoleShell>
   );
 }

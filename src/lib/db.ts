@@ -1523,6 +1523,10 @@ function assertSafeDeployedDatabaseConfig() {
 }
 
 export function getDatabase() {
+  if (process.env.DEMO_MODE === "true") {
+    throw new Error("Demo mode refuses all SQLite storage; use the isolated demo PostgreSQL database.");
+  }
+
   const globalCache = globalThis as GlobalDatabaseCache;
 
   if (globalCache.__psyPrototypeDatabase) {

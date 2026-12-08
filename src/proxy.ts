@@ -6,6 +6,7 @@ import {
   normalizeHost,
 } from "@/features/admin/lib/admin-console";
 import { SESSION_COOKIE_NAME } from "@/features/auth/constants";
+import { authorizeDemoRequest } from "@/lib/demo-gate";
 
 const ADMIN_ALLOWED_PATH_PREFIXES = [
   "/access",
@@ -16,19 +17,12 @@ const ADMIN_ALLOWED_PATH_PREFIXES = [
   "/api/app-environment",
   "/api/health",
   "/_next",
+  "/avatar-assets",
 ];
 
 const ADMIN_ALLOWED_EXACT_PATHS = new Set(["/favicon.ico"]);
 const HIDDEN_PUBLIC_HOSTS = new Set(["vnutri.live", "www.vnutri.live"]);
 const HIDDEN_PUBLIC_ALLOWED_PATHS = new Set(["/api/health"]);
-
-function getDemoPrivateHost() {
-  return normalizeHost(process.env.DEMO_PRIVATE_HOST);
-}
-
-function isReadOnlyMethod(method: string) {
-  return method !== "GET" && method !== "HEAD";
-}
 
 function isAdminRoute(pathname: string) {
   return (
@@ -73,28 +67,43 @@ function buildSignInUrl(request: NextRequest) {
 }
 
 export function proxy(request: NextRequest) {
-  const requestHost =
-    request.headers.get("x-forwarded-host") ??
-    request.headers.get("host") ??
-    request.nextUrl.host;
+  const demoMode = process.env.DEMO_MODE === "true";
+  const requestHost = demoMode
+    ? request.headers.get("host") ?? request.nextUrl.host
+    : request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host;
   const normalizedRequestHost = normalizeHost(requestHost);
 
   const adminConsoleRequest = isAdminConsoleHost(requestHost);
-  const demoMode = process.env.DEMO_MODE === "true";
-  const demoPrivateHost = getDemoPrivateHost();
-  const demoPrivateRequest = Boolean(demoPrivateHost && normalizedRequestHost === demoPrivateHost);
 
   if (demoMode) {
-    const privateMutationRequest = demoPrivateRequest || adminConsoleRequest;
-    const response =
-      !isReadOnlyMethod(request.method) && !privateMutationRequest
-        ? isApiPath(request.nextUrl.pathname)
-          ? NextResponse.json({ error: "Демонстрационная версия доступна только для чтения." }, { status: 403 })
-          : new NextResponse("Демонстрационная версия доступна только для чтения.", { status: 403 })
-        : NextResponse.next();
-    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-    response.headers.set("Cache-Control", "no-store");
-    return response;
+    const decision = authorizeDemoRequest({
+      config: {
+        enabled: true,
+        publicHost: process.env.DEMO_PUBLIC_HOST ?? "",
+        privateHosts: [process.env.DEMO_PRIVATE_HOST ?? "", process.env.ADMIN_APP_HOST ?? ""],
+        privateAccessKey: process.env.DEMO_PRIVATE_ACCESS_KEY ?? "",
+      },
+      host: request.headers.get("host"),
+      method: request.method,
+      pathname: request.nextUrl.pathname,
+      privateAccessKey: request.headers.get("x-demo-private-access"),
+    });
+    if (!decision.allowed) {
+      const response = isApiPath(request.nextUrl.pathname)
+        ? NextResponse.json({ error: "Демонстрационный доступ запрещён." }, { status: 403 })
+        : new NextResponse("Демонстрационный доступ запрещён.", { status: 403 });
+      response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+      response.headers.set("Cache-Control", "no-store");
+      return response;
+    }
+
+    const adminDemoHost = normalizeHost(process.env.ADMIN_APP_HOST) === normalizedRequestHost;
+    if (!adminDemoHost) {
+      const response = NextResponse.next();
+      response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+      response.headers.set("Cache-Control", "no-store");
+      return response;
+    }
   }
 
   if (
@@ -110,9 +119,10 @@ export function proxy(request: NextRequest) {
   }
 
   function withNoIndex(response: NextResponse) {
-    if (adminConsoleRequest) {
+    if (adminConsoleRequest || demoMode) {
       response.headers.set("X-Robots-Tag", "noindex, nofollow");
     }
+    if (demoMode) response.headers.set("Cache-Control", "no-store");
     return response;
   }
 

@@ -2961,3 +2961,12 @@ textarea:placeholder-shown::selection {
     outline: none !important;
   }
 }
+html[data-demo-public="true"] a[href^="/create-topic"],
+html[data-demo-public="true"] a[href="/notifications"],
+html[data-demo-public="true"] a[href="/profile"],
+html[data-demo-public="true"] a[href="/bookmarks"],
+html[data-demo-public="true"] a[href^="/settings"],
+html[data-demo-public="true"] a[href="/drafts"],
+html[data-demo-public="true"] a[href^="/for-psychologists"] {
+  display: none !important;
+}

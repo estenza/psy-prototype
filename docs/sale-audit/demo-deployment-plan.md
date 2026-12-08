@@ -30,3 +30,19 @@
 6. Провести smoke/browser проверки 390/768/1440, подтвердить отсутствие доступа к production/staging, настроить backup/rollback и срок удаления среды.
 
 До отдельного согласования не создаются платные ресурсы, не изменяется DNS и не выполняется deploy.
+
+## Конфигурация и операции
+
+Шаблоны находятся в `infra/demo/nginx/vnutri-demo.conf` и `infra/demo/systemd/vnutri-demo.service`. Это отдельный service, который слушает только `127.0.0.1:3210`; PostgreSQL остаётся локальной и содержит отдельные database/role. Systemd ограничивает процесс 1.5 GB RAM и 150% CPU, запрещает внешний IP egress и разрешает loopback для PostgreSQL/Nginx. Перед применением проверить совместимость systemd `IPAddressDeny` на выбранном дистрибутиве и свободное место/адресный план.
+
+`/etc/vnutri-demo/app.env` принадлежит root, mode `0600`; в нём только demo DB URL/identity, `DEMO_PRIVATE_ACCESS_KEY`, точные три hostnames, email console/disabled и demo allowlist. Не использовать env-файлы production/staging. Публичный Nginx vhost удаляет приватный header; private/admin vhost удаляет клиентский header и подключает root-only include `/etc/nginx/snippets/vnutri-demo-private-key.conf`, который выставляет `proxy_set_header x-demo-private-access` из того же секрета. Ключ не передаётся в HTML/JS.
+
+Развертывание/обновление после согласования:
+
+1. Создать `/opt/vnutri-demo/releases/<commit>` из чистого git checkout, собрать образ/приложение с отдельным env; не копировать `.env.local`, `data/`, SQLite или `yc-sa-*` файлы.
+2. Остановить `systemctl stop vnutri-demo`, сделать PostgreSQL backup и проверить свободное место.
+3. Применить штатную миграцию к `vnutri_demo`, выполнить `yarn check:demo-db`, при необходимости остановить приложение и выполнить защищённый seed reset.
+4. Переключить `/opt/vnutri-demo/current` на release, выполнить `systemctl start vnutri-demo`, затем `curl -fsS -H 'Host: <public-host>' http://127.0.0.1:3210/api/health` и HTTPS smoke с публичного/private/admin vhost.
+5. Остановка: `systemctl stop vnutri-demo`. Обновление: повторить backup → release → migrate → switch → smoke; rollback к предыдущему release выполняется переключением symlink и рестартом. Если миграция несовместима, сначала восстановить backup в отдельную demo DB, затем переключать app; не делать downgrade in-place.
+
+Логи идут в journald под `vnutri-demo`; не логировать приватный ключ, OTP, request body, email bodies или connection strings. В demo health endpoint не раскрывает внутреннюю ошибку DB. HTTP Nginx конфиг включает HTTPS redirect, HSTS, noindex, rate/connection limits, body limit, host allowlist и health endpoint приложения. Сертификат/DNS/сервис/БД не создавались.

@@ -4,6 +4,7 @@ import { AdminConsoleShell } from "@/features/admin/components/admin-console-she
 import { requireModeratorPageAccess } from "@/features/admin/lib/admin-access";
 import { getAdminConsoleCounters } from "@/features/admin/lib/admin-content-section-views";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
+import { buildPublicAppUrl } from "@/lib/app-url";
 import { AdminCommentsWorkspace } from "@/features/comments/components/admin-comments-workspace";
 import {
   listAdminComments,
@@ -46,7 +47,7 @@ export default async function AdminCommentsPage({
       selectedHref="/admin/comments"
     >
       <AdminContentSectionViewedMarker sectionKey="comments" />
-      <AdminCommentsWorkspace comments={comments} filters={filters} />
+      <AdminCommentsWorkspace comments={comments} filters={filters} publicAppUrl={buildPublicAppUrl()} />
     </AdminConsoleShell>
   );
 }

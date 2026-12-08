@@ -173,6 +173,7 @@ export function MenuColumn({
       >
         <Link
           href={href}
+          prefetch={item.key !== "for-psychologists"}
           onClick={(event) => handleItemClick(event, item)}
           aria-label={item.name}
           className={buttonClassName({

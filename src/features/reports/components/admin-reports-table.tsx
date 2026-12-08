@@ -14,7 +14,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { DropdownPopover } from "@/components/ui/dropdown-popover";
-import { MoreMenuButton } from "@/components/ui/more-menu-button";
+import { MoreMenuDropdownTrigger } from "@/components/ui/more-menu-button";
 import {
   ChevronDownIcon,
   CloseIcon,
@@ -56,6 +56,7 @@ const statusChipLabelStyle = {
 type AdminReportsTableProps = {
   activeReportIds: Set<string>;
   reports: AdminReportItem[];
+  publicAppUrl: string;
   selectedKeys: Selection;
   onReportAction: (reportId: string, action: AdminReportAction) => void;
   onSelectionChange: (keys: Selection) => void;
@@ -178,11 +179,12 @@ function PriorityPill({ priority }: { priority: AdminReportItem["priority"] }) {
   );
 }
 
-function UserCell({ user }: { user: AdminReportItem["reporter"] }) {
-  const profileHref = buildPublicProfilePath({
+function UserCell({ user, publicAppUrl }: { user: AdminReportItem["reporter"]; publicAppUrl: string }) {
+  const profilePath = buildPublicProfilePath({
     displayName: user.name,
     id: user.id,
   });
+  const profileHref = profilePath ? new URL(profilePath, publicAppUrl).toString() : null;
 
   return (
     <div className="min-w-0">
@@ -501,6 +503,7 @@ function ReportContentPreviewDrawer({
 export function AdminReportsTable({
   activeReportIds,
   reports,
+  publicAppUrl,
   selectedKeys,
   onReportAction,
   onSelectionChange,
@@ -700,11 +703,11 @@ export function AdminReportsTable({
                     </Table.Cell>
 
                     <Table.Cell>
-                      <UserCell user={report.reporter} />
+                      <UserCell user={report.reporter} publicAppUrl={publicAppUrl} />
                     </Table.Cell>
 
                     <Table.Cell>
-                      <UserCell user={report.contentAuthor} />
+                      <UserCell user={report.contentAuthor} publicAppUrl={publicAppUrl} />
                     </Table.Cell>
 
                     <Table.Cell>
@@ -714,15 +717,13 @@ export function AdminReportsTable({
                         onKeyDown={(event) => event.stopPropagation()}
                       >
                         <Dropdown.Root>
-                          <Dropdown.Trigger isDisabled={isBusy}>
-                            <MoreMenuButton
-                              ariaLabel="Открыть меню действий"
-                              className={isBusy
-                                ? "pointer-events-none text-[var(--label-primary)] opacity-50"
-                                : "text-[var(--label-primary)]"}
-                              isTooltipDisabled
-                            />
-                          </Dropdown.Trigger>
+                          <MoreMenuDropdownTrigger
+                            ariaLabel="Открыть меню действий"
+                            isDisabled={isBusy}
+                            className={isBusy
+                              ? "pointer-events-none text-[var(--label-primary)] opacity-50"
+                              : "text-[var(--label-primary)]"}
+                          />
 
                           <DropdownPopover placement="bottom end" className="min-w-[220px]">
                             <Dropdown.Menu

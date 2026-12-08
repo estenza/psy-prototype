@@ -4,6 +4,7 @@ import { AdminConsoleShell } from "@/features/admin/components/admin-console-she
 import { requireModeratorPageAccess } from "@/features/admin/lib/admin-access";
 import { getAdminConsoleCounters } from "@/features/admin/lib/admin-content-section-views";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
+import { buildPublicAppUrl } from "@/lib/app-url";
 import { AdminPostsWorkspace } from "@/features/feed/components/admin-posts-workspace";
 import {
   listAdminPosts,
@@ -46,7 +47,7 @@ export default async function AdminPostsPage({
       selectedHref="/admin/posts"
     >
       <AdminContentSectionViewedMarker sectionKey="posts" />
-      <AdminPostsWorkspace filters={filters} posts={posts} />
+      <AdminPostsWorkspace filters={filters} posts={posts} publicAppUrl={buildPublicAppUrl()} />
     </AdminConsoleShell>
   );
 }

@@ -19,7 +19,7 @@ import { toast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import { buttonClassName } from "@/components/ui/button-styles";
 import { DropdownPopover } from "@/components/ui/dropdown-popover";
-import { MoreMenuButton } from "@/components/ui/more-menu-button";
+import { MoreMenuDropdownTrigger } from "@/components/ui/more-menu-button";
 import {
   TextareaField,
   TextInputField,
@@ -185,11 +185,12 @@ function StatusPill({ status }: { status: AdminPostStatus }) {
   );
 }
 
-function UserCell({ user }: { user: AdminPostTimelineItem["author"] }) {
-  const profileHref = buildPublicProfilePath({
+function UserCell({ user, publicAppUrl }: { user: AdminPostTimelineItem["author"]; publicAppUrl: string }) {
+  const profilePath = buildPublicProfilePath({
     displayName: user.name,
     id: user.id,
   });
+  const profileHref = profilePath ? new URL(profilePath, publicAppUrl).toString() : null;
 
   return (
     <div className="min-w-0">
@@ -280,13 +281,10 @@ function AdminPostMoreMenu({
 }) {
   return (
     <Dropdown.Root>
-      <Dropdown.Trigger>
-        <MoreMenuButton
-          ariaLabel="Еще"
-          className="text-[var(--label-primary)]"
-          isTooltipDisabled
-        />
-      </Dropdown.Trigger>
+      <MoreMenuDropdownTrigger
+        ariaLabel="Еще"
+        className="text-[var(--label-primary)]"
+      />
 
       <DropdownPopover placement="bottom end" className="min-w-[220px]">
         <Dropdown.Menu
@@ -946,8 +944,10 @@ function EditPostDrawer({
 
 export function AdminPostsTable({
   posts,
+  publicAppUrl,
 }: {
   posts: AdminPostTimelineItem[];
+  publicAppUrl: string;
 }) {
   const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({
     column: "createdAt",
@@ -1044,7 +1044,7 @@ export function AdminPostsTable({
                     </Table.Cell>
 
                     <Table.Cell>
-                      <UserCell user={post.author} />
+                      <UserCell user={post.author} publicAppUrl={publicAppUrl} />
                     </Table.Cell>
 
                     <Table.Cell>
@@ -1108,13 +1108,10 @@ export function AdminPostsTable({
                         onKeyDown={(event) => event.stopPropagation()}
                       >
                         <Dropdown.Root>
-                          <Dropdown.Trigger>
-                            <MoreMenuButton
-                              ariaLabel="Открыть меню действий"
-                              className="text-[var(--label-primary)]"
-                              isTooltipDisabled
-                            />
-                          </Dropdown.Trigger>
+                          <MoreMenuDropdownTrigger
+                            ariaLabel="Открыть меню действий"
+                            className="text-[var(--label-primary)]"
+                          />
 
                           <DropdownPopover placement="bottom end" className="min-w-[220px]">
                             <Dropdown.Menu

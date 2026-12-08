@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { AppToastProvider } from "@/components/feedback/app-toast-provider";
 import { AppI18nProvider } from "@/components/i18n/app-i18n-provider";
 import { EnvironmentAttributes } from "@/components/layout/environment-attributes";
@@ -15,6 +15,7 @@ import { AuthRequiredProvider } from "@/features/auth/components/auth-required-p
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 import { getAppEnvironment } from "@/lib/app-env";
 import { buildPublicAppUrl } from "@/lib/app-url";
+import { normalizeHost } from "@/features/admin/lib/admin-console";
 import { APP_THEME_COOKIE_NAME } from "@/components/theme/theme-constants";
 import "./globals.css";
 
@@ -96,6 +97,7 @@ export default async function RootLayout({
     completeSkippableUserOnboarding: false,
   });
   const cookieStore = await cookies();
+  const requestHeaders = await headers();
   const themeCookie = cookieStore.get(APP_THEME_COOKIE_NAME)?.value;
   const cookieConsentValue = cookieStore.get(COOKIE_CONSENT_COOKIE_NAME)?.value;
   const initialCookieConsent: CookieConsentValue | null =
@@ -107,21 +109,30 @@ export default async function RootLayout({
       ? themeCookie
       : "light";
   const initialTheme = initialThemePreference === "dark" ? "dark" : "light";
+  const demoMode = process.env.DEMO_MODE === "true";
+  const demoPublicRequest = demoMode
+    && normalizeHost(requestHeaders.get("host")) === normalizeHost(process.env.DEMO_PUBLIC_HOST);
 
   return (
     <html
       lang={APP_LANGUAGE}
       data-app-env={appEnvironment}
+      data-demo={demoMode ? "true" : undefined}
+      data-demo-public={demoPublicRequest ? "true" : undefined}
       data-theme={initialTheme}
       data-theme-preference={initialThemePreference}
       className={`${golosText.variable} ${initialTheme}`}
       suppressHydrationWarning
     >
       <head>
-        <link rel="preconnect" href="https://yastatic.net" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://autofill.yandex.ru" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://yastatic.net" />
-        <link rel="dns-prefetch" href="https://autofill.yandex.ru" />
+        {!demoMode ? (
+          <>
+            <link rel="preconnect" href="https://yastatic.net" crossOrigin="anonymous" />
+            <link rel="preconnect" href="https://autofill.yandex.ru" crossOrigin="anonymous" />
+            <link rel="dns-prefetch" href="https://yastatic.net" />
+            <link rel="dns-prefetch" href="https://autofill.yandex.ru" />
+          </>
+        ) : null}
         <script
           dangerouslySetInnerHTML={{
             __html: themeInitializationScript,

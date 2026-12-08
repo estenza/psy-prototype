@@ -12,6 +12,7 @@ import type {
 type AdminPostsWorkspaceProps = {
   filters: AdminPostsFilters;
   posts: AdminPostTimelineItem[];
+  publicAppUrl: string;
 };
 
 const STATUS_FILTERS: Array<{
@@ -42,6 +43,7 @@ function getFilterHref(filters: AdminPostsFilters, status: AdminPostStatus | "al
 export function AdminPostsWorkspace({
   filters,
   posts,
+  publicAppUrl,
 }: AdminPostsWorkspaceProps) {
   return (
     <>
@@ -79,7 +81,7 @@ export function AdminPostsWorkspace({
         </div>
       </div>
 
-      <AdminPostsTable posts={posts} />
+      <AdminPostsTable posts={posts} publicAppUrl={publicAppUrl} />
     </>
   );
 }

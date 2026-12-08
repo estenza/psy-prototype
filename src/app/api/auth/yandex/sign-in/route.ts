@@ -7,6 +7,10 @@ import type { AuthSuccessResponse } from "@/features/auth/types";
 export const runtime = "nodejs";
 
 export async function POST(request: NextRequest) {
+  if (process.env.DEMO_MODE === "true") {
+    return NextResponse.json({ error: "Вход через Yandex ID отключён в демонстрационной среде." }, { status: 403 });
+  }
+
   try {
     const { accessToken } = (await request.json()) as {
       accessToken?: string;

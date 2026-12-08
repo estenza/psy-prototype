@@ -267,17 +267,20 @@ function shouldIgnoreCommentRowOpen(target: EventTarget | null) {
 function ProfilePreviewDrawer({
   onOpenChange,
   user,
+  publicAppUrl,
 }: {
   onOpenChange: (isOpen: boolean) => void;
   user: AdminCommentTimelineItem["author"] | null;
+  publicAppUrl: string;
 }) {
   const isOpen = Boolean(user);
-  const profileHref = user
+  const profilePath = user
     ? buildPublicProfilePath({
         displayName: user.name,
         id: user.id,
       })
     : null;
+  const profileHref = profilePath ? new URL(profilePath, publicAppUrl).toString() : null;
 
   return (
     <Drawer.Root isOpen={isOpen} onOpenChange={onOpenChange}>
@@ -721,8 +724,10 @@ function CommentPostPreviewDrawer({
 
 export function AdminCommentsTable({
   comments,
+  publicAppUrl,
 }: {
   comments: AdminCommentTimelineItem[];
+  publicAppUrl: string;
 }) {
   const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({
     column: "createdAt",
@@ -886,6 +891,7 @@ export function AdminCommentsTable({
 
       <ProfilePreviewDrawer
         user={profilePreviewUser}
+        publicAppUrl={publicAppUrl}
         onOpenChange={(nextIsOpen) => {
           if (!nextIsOpen) {
             setProfilePreviewUser(null);

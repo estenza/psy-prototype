@@ -8,6 +8,10 @@ import {
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
+  if (process.env.DEMO_MODE === "true") {
+    return NextResponse.json({ enabled: false });
+  }
+
   try {
     const clientId = readYandexClientId();
 

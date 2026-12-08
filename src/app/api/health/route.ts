@@ -77,7 +77,9 @@ export async function GET() {
         migration: LATEST_AUTH_POSTGRES_MIGRATION,
         commit,
         timestamp,
-        error: error instanceof Error ? error.message : "Health check failed.",
+        ...(process.env.DEMO_MODE === "true"
+          ? { error: "Demo database health check failed." }
+          : { error: error instanceof Error ? error.message : "Health check failed." }),
       },
       {
         status: 503,

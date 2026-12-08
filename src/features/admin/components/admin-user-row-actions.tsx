@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DropdownPopover } from "@/components/ui/dropdown-popover";
-import { MoreMenuButton } from "@/components/ui/more-menu-button";
+import { MoreMenuDropdownTrigger } from "@/components/ui/more-menu-button";
 import { AdminUserEditorModal } from "@/features/admin/components/admin-user-editor-modal";
 import type { AdminListedUser } from "@/features/admin/types";
 import type { SpecialistStatus } from "@/features/auth/types";
@@ -223,13 +223,10 @@ export function AdminUserRowActions({ user }: AdminUserRowActionsProps) {
         onKeyDown={(event) => event.stopPropagation()}
       >
         <Dropdown.Root>
-          <Dropdown.Trigger>
-            <MoreMenuButton
-              ariaLabel="Открыть меню действий"
-              className="text-[var(--label-primary)]"
-              isTooltipDisabled
-            />
-          </Dropdown.Trigger>
+          <MoreMenuDropdownTrigger
+            ariaLabel="Открыть меню действий"
+            className="text-[var(--label-primary)]"
+          />
 
           <DropdownPopover placement="bottom end" className="min-w-[220px]">
             <Dropdown.Menu
