@@ -16,18 +16,12 @@ export async function getRequestHost() {
   const requestHeaders = await getRequestHeaders();
 
   return normalizeHost(
-    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"),
+    requestHeaders.get("host"),
   );
 }
 
 export async function getRequestIp() {
   const requestHeaders = await getRequestHeaders();
-  const forwardedFor = requestHeaders.get("x-forwarded-for");
-
-  if (forwardedFor?.trim()) {
-    return forwardedFor.split(",")[0]?.trim() || null;
-  }
-
   return requestHeaders.get("x-real-ip")?.trim() || null;
 }
 

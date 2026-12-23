@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
 
     await deleteExpiredOtpCodes();
 
-    const rateLimit = consumeOtpSendRateLimit({
+    const rateLimit = await consumeOtpSendRateLimit({
       email,
       request,
     });

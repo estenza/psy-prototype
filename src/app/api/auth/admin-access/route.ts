@@ -16,13 +16,12 @@ type AdminAccessInput = {
 };
 
 export async function POST(request: NextRequest) {
-  const requestIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim()
-    || request.headers.get("x-real-ip")
+  const requestIp = request.headers.get("x-real-ip")
+    || request.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim()
     || null;
   const userAgent = request.headers.get("user-agent");
   const requestHost = normalizeHost(
-    request.headers.get("x-forwarded-host")
-      ?? request.headers.get("host")
+    request.headers.get("host")
       ?? request.nextUrl.host,
   );
 

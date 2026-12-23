@@ -1261,6 +1261,12 @@ function createOtpCodesTable(database: DatabaseSync) {
 
     CREATE INDEX IF NOT EXISTS auth_otp_codes_email_idx
       ON auth_otp_codes(email, expires_at);
+
+    CREATE TABLE IF NOT EXISTS auth_rate_limits (
+      key TEXT PRIMARY KEY,
+      count INTEGER NOT NULL,
+      expires_at INTEGER NOT NULL
+    );
   `);
 }
 
