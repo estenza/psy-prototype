@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
       - run: yarn install --immutable
       - run: yarn lint
       - run: yarn exec tsc --noEmit
