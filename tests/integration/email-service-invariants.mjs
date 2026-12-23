@@ -73,7 +73,7 @@ test("Postbox real mode is required by the latest auth migration and env example
     postgresSource,
     /LATEST_AUTH_POSTGRES_MIGRATION\s*=\s*readAuthPostgresMigrationFiles\(\)\.at\(-1\)\?\.version/,
   );
-  assert.equal(expectedLatestMigration, "0028_admin_content_section_views");
+  assert.equal(expectedLatestMigration, "0029_auth_rate_limits");
   assert.match(envExample, /EMAIL_DELIVERY_MODE=real/);
   assert.match(envExample, /EMAIL_PROVIDER=postbox/);
   assert.match(envExample, /POSTBOX_API_KEY_ID=/);
