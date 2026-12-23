@@ -7,7 +7,9 @@ import pg from "pg";
 const { Pool } = pg;
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 const migrationsDir = join(rootDir, "database", "migrations");
-const databaseUrl = process.env.AUTH_DATABASE_URL?.trim();
+const databaseUrl = process.env.AUTH_MIGRATION_DATABASE_URL?.trim()
+  || process.env.AUTH_DATABASE_URL?.trim();
+const POSTGRES_MIGRATION_LOCK_ID = 825441337;
 
 if (!databaseUrl) {
   console.error("AUTH_DATABASE_URL is required to run Postgres migrations.");
@@ -62,8 +64,9 @@ try {
   const client = await pool.connect();
 
   try {
-    await ensureSchemaMigrationsTable(client);
     await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock($1)", [POSTGRES_MIGRATION_LOCK_ID]);
+    await ensureSchemaMigrationsTable(client);
 
     for (const migrationPath of readMigrationFiles()) {
       const version = basename(migrationPath, ".sql");

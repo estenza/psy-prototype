@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Pool, type PoolConfig, type QueryResult, type QueryResultRow } from "pg";
 import { getAppEnvironment } from "@/lib/app-env";
+import { shouldAutomaticallyApplyPostgresMigrations } from "@/lib/auth-postgres-policy";
 
 type GlobalPostgresCache = typeof globalThis & {
   __psyPrototypeAuthPostgresPool?: Pool;
@@ -265,7 +266,12 @@ async function applyPostgresMigrations() {
 }
 
 async function initializePostgresSchema() {
-  await applyPostgresMigrations();
+  if (shouldAutomaticallyApplyPostgresMigrations({
+    appEnv: getAppEnvironment(),
+    nodeEnv: process.env.NODE_ENV,
+  })) {
+    await applyPostgresMigrations();
+  }
   await verifyPostgresMigrations();
 }
 
