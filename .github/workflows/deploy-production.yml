@@ -18,16 +18,33 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-postgres-secret
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: corepack enable
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - run: yarn install --immutable
       - run: yarn lint
       - run: yarn exec tsc --noEmit
       - run: yarn test:integration
+        env:
+          VNUTRI_TEST_PG_ADMIN_URL: postgresql://postgres:ci-postgres-secret@127.0.0.1:5432/postgres
       - run: yarn build
       - name: Assemble standalone release
         run: |
@@ -35,6 +52,12 @@ jobs:
           cp -R .next/standalone/. release/
           cp -R .next/static release/.next/static
           cp -R public release/public
+          mkdir -p release/database/migrations release/scripts/server
+          cp -R database/migrations/. release/database/migrations/
+          cp scripts/migrate-auth-postgres.mjs release/scripts/
+          cp -R scripts/server/. release/scripts/server/
+          mkdir -p release/infra/vm
+          cp -R infra/vm/systemd release/infra/vm/systemd
           printf '%s\n' "$GITHUB_SHA" > release/.release-commit
           tar -czf release.tar.gz -C release .
       - uses: actions/upload-artifact@v4
@@ -67,9 +90,11 @@ jobs:
           printf '%s\n' "$BEGET_SSH_HOST_KEY" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
       - name: Deploy release
+        id: deploy_release
         run: |
           ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes vnutri-deploy@62.113.104.232 "release $GITHUB_SHA" < release.tar.gz
       - name: Verify production health
+        id: verify_production_health
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
         run: |
@@ -91,6 +116,6 @@ jobs:
               });
             '
       - name: Rollback on failed external health check
-        if: failure()
+        if: failure() && steps.deploy_release.outcome == 'success' && steps.verify_production_health.outcome == 'failure'
         run: |
           ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes vnutri-deploy@62.113.104.232 "rollback"

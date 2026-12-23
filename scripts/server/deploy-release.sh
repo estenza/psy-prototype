@@ -9,6 +9,7 @@ RELEASE_COMMAND="${1:-}"
 
 RELEASES_DIR="$APP_ROOT/releases"
 PREVIOUS_RELEASE="$(readlink "$APP_ROOT/current" 2>/dev/null || true)"
+PREVIOUS_RELEASE_FILE="$APP_ROOT/previous-release"
 
 rollback_to_target() {
   local target_release="$1"
@@ -33,9 +34,18 @@ rollback_to_target() {
 }
 
 if [[ "$RELEASE_COMMAND" == "rollback" ]]; then
-  FALLBACK_RELEASE="$(ls -1dt "$RELEASES_DIR"/* 2>/dev/null | grep -v "^${PREVIOUS_RELEASE}$" | head -n 1 || true)"
-  rollback_to_target "$FALLBACK_RELEASE" "External rollback requested."
-  exit $?
+  [[ -f "$PREVIOUS_RELEASE_FILE" ]] || { echo "No saved previous release. Nothing to roll back." >&2; exit 2; }
+  TARGET_RELEASE="$(cat "$PREVIOUS_RELEASE_FILE")"
+  case "$TARGET_RELEASE" in
+    "$RELEASES_DIR"/*) ;;
+    *) echo "Saved rollback target is outside releases directory." >&2; exit 2 ;;
+  esac
+  [[ -n "$PREVIOUS_RELEASE" && "$TARGET_RELEASE" != "$PREVIOUS_RELEASE" ]] || { echo "Saved rollback target is not different from current release." >&2; exit 2; }
+  if rollback_to_target "$TARGET_RELEASE" "External rollback requested."; then
+    rm -f "$PREVIOUS_RELEASE_FILE"
+    exit 0
+  fi
+  exit 1
 fi
 
 if [[ ! "$RELEASE_COMMAND" =~ ^release\ ([a-f0-9]{40})$ ]]; then
@@ -46,7 +56,11 @@ RELEASE_ID="${BASH_REMATCH[1]}"
 RELEASE_DIR="$RELEASES_DIR/$RELEASE_ID"
 
 rollback_release() {
-  rollback_to_target "$PREVIOUS_RELEASE" "$1"
+  if rollback_to_target "$PREVIOUS_RELEASE" "$1"; then
+    rm -f "$PREVIOUS_RELEASE_FILE"
+    return 0
+  fi
+  return 1
 }
 
 install -d -o vnutri -g vnutri -m 0755 "$RELEASES_DIR"
@@ -73,6 +87,13 @@ for attempt in {1..20}; do
         rm -rf -- "$old_release"
       fi
     done
+    if [[ -n "$PREVIOUS_RELEASE" && -d "$PREVIOUS_RELEASE" && "$PREVIOUS_RELEASE" != "$RELEASE_DIR" ]]; then
+      printf '%s\n' "$PREVIOUS_RELEASE" > "$PREVIOUS_RELEASE_FILE.tmp"
+      chmod 0644 "$PREVIOUS_RELEASE_FILE.tmp"
+      mv -f "$PREVIOUS_RELEASE_FILE.tmp" "$PREVIOUS_RELEASE_FILE"
+    else
+      rm -f "$PREVIOUS_RELEASE_FILE"
+    fi
     echo "Deployed $RELEASE_ID"
     exit 0
   fi
