@@ -1,6 +1,7 @@
 export type YandexDirectAuthState = {
   isPublishingFlow: boolean;
   nextHref: string;
+  nonce: string;
 };
 
 const YANDEX_DIRECT_AUTH_STATE_PREFIX = "vnutri-direct:";
@@ -17,6 +18,7 @@ export function encodeYandexDirectAuthState(state: YandexDirectAuthState) {
     JSON.stringify({
       isPublishingFlow: state.isPublishingFlow,
       nextHref: normalizeNextHref(state.nextHref),
+      nonce: state.nonce,
     }),
   )}`;
 }
@@ -36,6 +38,7 @@ export function decodeYandexDirectAuthState(
     return {
       isPublishingFlow: payload.isPublishingFlow === true,
       nextHref: normalizeNextHref(payload.nextHref),
+      nonce: typeof payload.nonce === "string" ? payload.nonce : "",
     };
   } catch {
     return null;

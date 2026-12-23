@@ -42,11 +42,13 @@ function buildYandexAuthorizeUrl({
   clientId,
   isPublishingFlow,
   nextHref,
+  nonce,
   redirectUri,
 }: {
   clientId: string;
   isPublishingFlow: boolean;
   nextHref: string;
+  nonce: string;
   redirectUri: string;
 }) {
   const url = new URL(YANDEX_AUTHORIZE_URL);
@@ -58,6 +60,7 @@ function buildYandexAuthorizeUrl({
     encodeYandexDirectAuthState({
       isPublishingFlow,
       nextHref,
+      nonce,
     }),
   );
 
@@ -96,11 +99,14 @@ export function YandexIdButton({
         throw new Error("Yandex ID is not configured.");
       }
 
+      const nonce = window.crypto.randomUUID();
+      window.sessionStorage.setItem("vnutri-yandex-oauth-nonce", nonce);
       window.location.assign(
         buildYandexAuthorizeUrl({
           clientId,
           isPublishingFlow,
           nextHref,
+          nonce,
           redirectUri,
         }),
       );

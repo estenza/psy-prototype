@@ -45,6 +45,12 @@ export function YandexTokenPage() {
     const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
 
     async function finishDirectAuth() {
+      const expectedNonce = window.sessionStorage.getItem("vnutri-yandex-oauth-nonce");
+      window.sessionStorage.removeItem("vnutri-yandex-oauth-nonce");
+      if (!currentDirectAuthState.nonce || currentDirectAuthState.nonce !== expectedNonce) {
+        setError("Сессия входа через Yandex ID устарела. Начните вход заново.");
+        return;
+      }
       const accessToken = params.get("access_token")?.trim();
 
       if (!accessToken) {
