@@ -11,9 +11,9 @@ if [[ -f "$APP_ENV_FILE" ]]; then
   set +a
 fi
 
-SECRET="${DOMAIN_EVENTS_CRON_SECRET:-}"
+SECRET="${DOMAIN_EVENTS_WORKER_SECRET:-${CRON_SECRET:-}}"
 if [[ -z "$SECRET" ]]; then
-  echo "[process-domain-events] DOMAIN_EVENTS_CRON_SECRET is not configured." >&2
+  echo "[process-domain-events] DOMAIN_EVENTS_WORKER_SECRET or CRON_SECRET is not configured." >&2
   exit 1
 fi
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAppEnvironment } from "@/lib/app-env";
 import { processNotificationEvents } from "@/features/notifications/lib/notification-events";
+import { isDomainEventsWorkerAuthorized } from "@/features/notifications/lib/domain-events-auth";
 
 export const runtime = "nodejs";
 
@@ -13,15 +14,13 @@ function getWorkerSecret() {
 function isAuthorized(request: NextRequest) {
   const secret = getWorkerSecret();
 
-  if (!secret) {
-    const appEnvironment = getAppEnvironment();
-    return appEnvironment === "development" || process.env.NODE_ENV !== "production";
-  }
-
-  const authorization = request.headers.get("authorization")?.trim() ?? "";
-  const headerSecret = request.headers.get("x-domain-events-secret")?.trim() ?? "";
-
-  return authorization === `Bearer ${secret}` || headerSecret === secret;
+  return isDomainEventsWorkerAuthorized({
+    appEnv: getAppEnvironment(),
+    authorization: request.headers.get("authorization")?.trim() ?? "",
+    headerSecret: request.headers.get("x-domain-events-secret")?.trim() ?? "",
+    nodeEnv: process.env.NODE_ENV,
+    secret,
+  });
 }
 
 export async function POST(request: NextRequest) {

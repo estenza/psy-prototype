@@ -1,0 +1,12 @@
+[Unit]
+Description=Process vnutri domain notification events
+After=network-online.target vnutri.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vnutri
+Group=vnutri
+EnvironmentFile=/etc/vnutri/app.env
+Environment=PORT=3210
+ExecStart=/opt/vnutri/current/scripts/server/process-domain-events.sh
