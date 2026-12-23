@@ -284,11 +284,10 @@ export function ProfileContactsSection({
   specialistMaxUrl,
   specialistTelegramUrl,
   specialistWhatsappUrl,
-  readOnly = false,
 }: Pick<
   AuthUser,
   "specialistMaxUrl" | "specialistTelegramUrl" | "specialistWhatsappUrl"
-> & { readOnly?: boolean }) {
+>) {
   const contacts = [
     specialistTelegramUrl ? { href: specialistTelegramUrl, label: "Telegram" } : null,
     specialistMaxUrl ? { href: specialistMaxUrl, label: "Max" } : null,
@@ -309,15 +308,7 @@ export function ProfileContactsSection({
       </h4>
       <div className="mt-5 flex flex-wrap gap-2">
         {contacts.map((contact) => (
-          readOnly ? (
-            <span
-              key={contact.label}
-              className={buttonClassName({ className: "h-10 px-4 type-body", variant: "secondary" })}
-              aria-disabled="true"
-            >
-              {contact.label} · недоступно в демо
-            </span>
-          ) : <a
+          <a
             key={contact.label}
             href={contact.href}
             target="_blank"

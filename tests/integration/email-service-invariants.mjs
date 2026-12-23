@@ -80,45 +80,18 @@ test("Postbox real mode is required by the latest auth migration and env example
   assert.match(envExample, /POSTBOX_API_KEY_SECRET=/);
 });
 
-test("demo mode short-circuits email before configuration, SMTP or Telegram providers", async () => {
+test("production integration endpoints retain configured email, OAuth and worker flows", async () => {
   const service = await readProjectFile("src/lib/email/email-service.ts");
-  const demoGate = service.indexOf('if (process.env.DEMO_MODE === "true")');
-  const configRead = service.indexOf("getEmailDeliveryConfig()", demoGate);
-  const smtpCall = service.indexOf("sendEmailViaSmtp", demoGate);
-  const telegramCall = service.indexOf("sendViaTelegram", demoGate);
-  assert.ok(demoGate >= 0);
-  assert.ok(configRead > demoGate);
-  assert.ok(smtpCall > demoGate);
-  assert.ok(telegramCall > demoGate);
-  assert.match(service.slice(demoGate, configRead), /provider: "console", status: "skipped"/);
-  assert.doesNotMatch(service.slice(demoGate, configRead), /console\.info|fetch\(|sendEmailViaSmtp|sendViaTelegram/);
-});
+  assert.ok(service.indexOf("getEmailDeliveryConfig()") >= 0);
+  assert.ok(service.indexOf("sendEmailViaSmtp") >= 0);
+  assert.ok(service.indexOf("sendViaTelegram") >= 0);
 
-test("demo mode blocks Yandex OAuth token exchange before external API calls", async () => {
-  const route = await readProjectFile("src/app/api/auth/yandex/sign-in/route.ts");
-  const demoGate = route.indexOf('if (process.env.DEMO_MODE === "true")');
-  const yandexCall = route.indexOf("await createSessionFromYandexToken");
-  assert.ok(demoGate >= 0);
-  assert.ok(yandexCall > demoGate);
-  assert.match(route.slice(demoGate, yandexCall), /status: 403/);
-});
+  const yandexSignIn = await readProjectFile("src/app/api/auth/yandex/sign-in/route.ts");
+  assert.match(yandexSignIn, /createSessionFromYandexToken/);
 
-test("demo mode disables background outbox processing and Yandex config exposure", async () => {
   const worker = await readProjectFile("src/app/api/domain-events/process/route.ts");
-  const workerGate = worker.indexOf('if (process.env.DEMO_MODE === "true")');
-  assert.ok(workerGate >= 0 && workerGate < worker.indexOf("processNotificationEvents("));
-  assert.match(worker.slice(workerGate, worker.indexOf("processNotificationEvents(")), /status: 403/);
+  assert.match(worker, /processNotificationEvents\(/);
 
   const yandexConfig = await readProjectFile("src/app/api/auth/yandex/config/route.ts");
-  const yandexGate = yandexConfig.indexOf('if (process.env.DEMO_MODE === "true")');
-  assert.ok(yandexGate >= 0 && yandexGate < yandexConfig.indexOf("readYandexClientId()"));
-  assert.match(yandexConfig.slice(yandexGate, yandexConfig.indexOf("readYandexClientId()")), /enabled: false/);
-});
-
-test("demo mode avoids Yandex preconnects and client-side view mutations", async () => {
-  const layout = await readProjectFile("src/app/layout.tsx");
-  const tracker = await readProjectFile("src/features/feed/hooks/use-post-view-tracker.ts");
-  assert.match(layout, /data-demo=\{demoMode \? "true" : undefined\}/);
-  assert.match(layout, /!demoMode \? \(/);
-  assert.match(tracker, /document\.documentElement\.dataset\.demo === "true"/);
+  assert.match(yandexConfig, /readYandexClientId\(\)/);
 });

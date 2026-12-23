@@ -4,10 +4,6 @@ import { AppBrand } from "@/components/layout/app-brand";
 import { HistoryPageHeader } from "@/components/layout/history-page-header";
 import { SpecialistApplicationEntry } from "@/features/specialists/components/specialist-application-entry";
 import { SpecialistApplicationFlow } from "@/features/specialists/components/specialist-application-flow";
-import { getDemoProfilePreview } from "@/features/auth/lib/demo-profile-preview";
-import { ProfilePageContent } from "@/features/auth/components/profile-page-content";
-import { isPublicDemoHost } from "@/lib/demo-runtime";
-import { headers } from "next/headers";
 
 function SpecialistApplicationShell() {
   return (
@@ -37,22 +33,6 @@ export default async function ForPsychologistsPage({
   }>;
 }) {
   const resolvedSearchParams = await searchParams;
-
-  if (isPublicDemoHost((await headers()).get("host"))) {
-    const preview = await getDemoProfilePreview("specialist");
-    if (!preview) {
-      return (
-        <AccountSectionShell
-          activeSection="for-psychologists"
-          header={<HistoryPageHeader title="Кабинет специалиста" />}
-          contentClassName="flex w-full min-w-0 flex-col gap-0"
-        >
-          <div className="surface-elevated rounded-[28px] p-6">Демо-профиль специалиста не найден.</div>
-        </AccountSectionShell>
-      );
-    }
-    return <ProfilePageContent {...preview} />;
-  }
 
   if (resolvedSearchParams.flow === "application") {
     return <SpecialistApplicationShell />;

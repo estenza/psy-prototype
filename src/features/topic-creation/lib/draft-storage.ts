@@ -57,18 +57,13 @@ function normalizeRichTextDraftContent(content: string) {
   return convertPlainTextToHtml(trimmedContent);
 }
 
-function normalizeStoredFormat(value: unknown, fallbackIntent?: unknown): TopicFormat {
+function normalizeStoredFormat(value: unknown): TopicFormat {
   if (
     value === "opinions"
     || value === "specialists"
     || value === "vent"
-    || value === "demo-consultation"
   ) {
     return value;
-  }
-
-  if (fallbackIntent === "support") {
-    return "demo-consultation";
   }
 
   return DEFAULT_TOPIC_FORMAT;
@@ -229,7 +224,7 @@ export function normalizeTopicDraft(
     title?: string;
   },
 ): TopicDraft {
-  const format = normalizeStoredFormat(draft.format, draft.intent);
+  const format = normalizeStoredFormat(draft.format);
   const fields = normalizeStoredFields(draft.fields, {
     content: draft.content,
     title: draft.title,

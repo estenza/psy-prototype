@@ -58,7 +58,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const payload = (await request.json()) as PostMutationPayload;
+    let payload: PostMutationPayload;
+    try {
+      payload = (await request.json()) as PostMutationPayload;
+    } catch {
+      return NextResponse.json(
+        { error: "Некорректный формат запроса." },
+        { status: 400 },
+      );
+    }
+
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      return NextResponse.json(
+        { error: "Некорректный формат запроса." },
+        { status: 400 },
+      );
+    }
     const post = await publishPost(currentUser, payload);
 
     return NextResponse.json<PostMutationResponse>({

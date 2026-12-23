@@ -25,10 +25,6 @@ function isAuthorized(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (process.env.DEMO_MODE === "true") {
-    return NextResponse.json({ error: "Фоновая обработка отключена в демо." }, { status: 403 });
-  }
-
   if (!isAuthorized(request)) {
     return NextResponse.json(
       { error: "Недостаточно прав для обработки событий." },

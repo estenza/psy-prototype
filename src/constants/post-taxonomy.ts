@@ -12,10 +12,10 @@ export const POST_INTENT_META: Record<
   }
 > = {
   support: {
-    badgeLabel: "Демо-консультация",
+    badgeLabel: "Поддержка",
     description:
       "Люди будут отвечать бережно и с эмпатией, без непрошенных советов",
-    label: "Демо-консультация",
+    label: "Поддержка",
   },
   discussion: {
     badgeLabel: "Узнать мнения",

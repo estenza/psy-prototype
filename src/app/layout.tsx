@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { AppToastProvider } from "@/components/feedback/app-toast-provider";
 import { AppI18nProvider } from "@/components/i18n/app-i18n-provider";
-import { EnvironmentAttributes } from "@/components/layout/environment-attributes";
 import { CookieConsentBanner } from "@/components/privacy/cookie-consent-banner";
 import {
   COOKIE_CONSENT_COOKIE_NAME,
@@ -13,9 +12,7 @@ import { AppThemeProvider } from "@/components/theme/app-theme-provider";
 import { RussianTypographyProvider } from "@/components/typography/russian-typography-provider";
 import { AuthRequiredProvider } from "@/features/auth/components/auth-required-provider";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
-import { getAppEnvironment } from "@/lib/app-env";
 import { buildPublicAppUrl } from "@/lib/app-url";
-import { isPublicDemoHost } from "@/lib/demo-runtime";
 import { APP_THEME_COOKIE_NAME } from "@/components/theme/theme-constants";
 import "./globals.css";
 
@@ -92,14 +89,8 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const appEnvironment = getAppEnvironment();
   const cookieStore = await cookies();
-  const requestHeaders = await headers();
-  const demoMode = process.env.DEMO_MODE === "true";
-  const demoPublicRequest = isPublicDemoHost(requestHeaders.get("host"));
-  const currentUser = demoPublicRequest
-    ? null
-    : await getCurrentUser({ completeSkippableUserOnboarding: false });
+  const currentUser = await getCurrentUser({ completeSkippableUserOnboarding: false });
   const themeCookie = cookieStore.get(APP_THEME_COOKIE_NAME)?.value;
   const cookieConsentValue = cookieStore.get(COOKIE_CONSENT_COOKIE_NAME)?.value;
   const initialCookieConsent: CookieConsentValue | null =
@@ -114,23 +105,16 @@ export default async function RootLayout({
   return (
     <html
       lang={APP_LANGUAGE}
-      data-app-env={appEnvironment}
-      data-demo={demoMode ? "true" : undefined}
-      data-demo-public={demoPublicRequest ? "true" : undefined}
       data-theme={initialTheme}
       data-theme-preference={initialThemePreference}
       className={`${golosText.variable} ${initialTheme}`}
       suppressHydrationWarning
     >
       <head>
-        {!demoMode ? (
-          <>
-            <link rel="preconnect" href="https://yastatic.net" crossOrigin="anonymous" />
-            <link rel="preconnect" href="https://autofill.yandex.ru" crossOrigin="anonymous" />
-            <link rel="dns-prefetch" href="https://yastatic.net" />
-            <link rel="dns-prefetch" href="https://autofill.yandex.ru" />
-          </>
-        ) : null}
+        <link rel="preconnect" href="https://yastatic.net" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://autofill.yandex.ru" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://yastatic.net" />
+        <link rel="dns-prefetch" href="https://autofill.yandex.ru" />
         <script
           dangerouslySetInnerHTML={{
             __html: themeInitializationScript,
@@ -140,7 +124,6 @@ export default async function RootLayout({
       <body className="antialiased">
         <AppI18nProvider locale={APP_LOCALE}>
           <AppThemeProvider initialThemePreference={initialThemePreference}>
-            <EnvironmentAttributes />
             <RussianTypographyProvider />
             <AuthRequiredProvider initialUser={currentUser}>
               {children}

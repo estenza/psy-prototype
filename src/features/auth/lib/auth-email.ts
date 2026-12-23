@@ -78,7 +78,7 @@ function getOtpCategory(purpose: OtpPurpose): EmailCategory {
 
 function shouldExposeDebugValue(provider: string) {
   return provider === "console"
-    && (!isProductionLikeEmailRuntime() || process.env.DEMO_MODE === "true");
+    && !isProductionLikeEmailRuntime();
 }
 
 export async function sendOTPEmail({

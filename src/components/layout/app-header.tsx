@@ -26,7 +26,6 @@ import { LegalInfo } from "@/components/layout/legal-info";
 import { buildOwnProfilePath } from "@/features/auth/lib/profile";
 import { rememberSettingsReturnPath } from "@/features/auth/lib/settings-return-path";
 import { buildCreateTopicHref } from "@/features/topic-creation/lib/create-topic-navigation";
-import { isPublicDemoBrowser } from "@/lib/demo-runtime";
 import type { NavigationItem, NavigationItemKey } from "@/types/navigation";
 
 type AppHeaderProps = {
@@ -155,7 +154,7 @@ function MobileTabBar({
     event: React.MouseEvent<HTMLAnchorElement>,
     item: MobileTabItem,
   ) {
-    if (item.requiresAuth && !user && !isPublicDemoBrowser()) {
+    if (item.requiresAuth && !user) {
       event.preventDefault();
       onRequireAuth(item.href, item.key);
       return;
@@ -386,7 +385,7 @@ export function AppHeader({
   ) {
     const href = getMobileMenuItemHref(item);
 
-    if (item.requiresAuth && !user && !isPublicDemoBrowser()) {
+    if (item.requiresAuth && !user) {
       event.preventDefault();
       setIsMobileMenuOpen(false);
       openAuthModal({

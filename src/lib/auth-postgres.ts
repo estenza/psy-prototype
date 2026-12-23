@@ -5,7 +5,6 @@ import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { Pool, type PoolConfig, type QueryResult, type QueryResultRow } from "pg";
 import { getAppEnvironment } from "@/lib/app-env";
-import { assertDemoDatabaseConfig } from "@/lib/demo-runtime-config";
 
 type GlobalPostgresCache = typeof globalThis & {
   __psyPrototypeAuthPostgresPool?: Pool;
@@ -66,28 +65,15 @@ function shouldRequirePostgresAuthStorage() {
   return (
     process.env.NODE_ENV === "production"
     || appEnvironment === "production"
-    || appEnvironment === "staging"
   );
 }
 
 export function isPostgresAuthEnabled() {
   const databaseUrl = getAuthDatabaseUrl();
 
-  if (process.env.DEMO_MODE === "true") {
-    assertDemoDatabaseConfig({
-      authDatabaseUrl: databaseUrl,
-      demoDatabaseUrl: process.env.DEMO_DATABASE_URL?.trim() ?? "",
-      expectedHost: process.env.DEMO_DATABASE_HOST?.trim() ?? "",
-      expectedName: process.env.DEMO_DATABASE_NAME?.trim() ?? "",
-      expectedServerAddress: process.env.DEMO_DATABASE_SERVER_ADDRESS?.trim() ?? "",
-      expectedUser: process.env.DEMO_DATABASE_USER?.trim() ?? "",
-    });
-    return true;
-  }
-
   if (!databaseUrl && shouldRequirePostgresAuthStorage()) {
     throw new Error(
-      "Production and staging auth storage require AUTH_DATABASE_URL. Refusing to fall back to SQLite in the container filesystem.",
+      "Production auth storage requires AUTH_DATABASE_URL. Refusing to fall back to SQLite in the container filesystem.",
     );
   }
 
@@ -116,17 +102,6 @@ function isRetryableConnectionError(error: unknown) {
 
 function buildPoolConfig(): PoolConfig {
   const connectionString = getAuthDatabaseUrl();
-
-  if (process.env.DEMO_MODE === "true") {
-    assertDemoDatabaseConfig({
-      authDatabaseUrl: connectionString,
-      demoDatabaseUrl: process.env.DEMO_DATABASE_URL?.trim() ?? "",
-      expectedHost: process.env.DEMO_DATABASE_HOST?.trim() ?? "",
-      expectedName: process.env.DEMO_DATABASE_NAME?.trim() ?? "",
-      expectedServerAddress: process.env.DEMO_DATABASE_SERVER_ADDRESS?.trim() ?? "",
-      expectedUser: process.env.DEMO_DATABASE_USER?.trim() ?? "",
-    });
-  }
 
   if (!connectionString) {
     throw new Error("AUTH_DATABASE_URL is required when PostgreSQL auth storage is enabled.");
@@ -290,40 +265,6 @@ async function applyPostgresMigrations() {
 }
 
 async function initializePostgresSchema() {
-  if (process.env.DEMO_MODE === "true") {
-    const identity = await getAuthPostgresPool().query<{
-      database_name: string;
-      server_address: string | null;
-      username: string;
-      is_superuser: boolean;
-      can_create_database: boolean;
-      can_create_role: boolean;
-      database_owner: string;
-    }>(`
-      SELECT current_database() AS database_name,
-        inet_server_addr()::text AS server_address,
-        current_user AS username,
-        r.rolsuper AS is_superuser,
-        r.rolcreatedb AS can_create_database,
-        r.rolcreaterole AS can_create_role,
-        pg_get_userbyid(d.datdba) AS database_owner
-      FROM pg_roles r CROSS JOIN pg_database d
-      WHERE r.rolname = current_user AND d.datname = current_database()
-    `);
-    const row = identity.rows[0];
-    if (
-      !row
-      || row.database_name !== process.env.DEMO_DATABASE_NAME?.trim()
-      || row.username !== process.env.DEMO_DATABASE_USER?.trim()
-      || row.server_address !== process.env.DEMO_DATABASE_SERVER_ADDRESS?.trim()
-      || row.is_superuser
-      || row.can_create_database
-      || row.can_create_role
-      || row.database_owner !== process.env.DEMO_DATABASE_USER?.trim()
-    ) {
-      throw new Error("Connected PostgreSQL identity is not the isolated, non-superuser demo database.");
-    }
-  }
   await applyPostgresMigrations();
   await verifyPostgresMigrations();
 }

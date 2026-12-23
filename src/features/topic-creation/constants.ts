@@ -38,7 +38,6 @@ export const TOPIC_FORMAT_OPTIONS: TopicFormat[] = [
   "opinions",
   "specialists",
   "vent",
-  "demo-consultation",
 ];
 
 export type TopicFormatFieldConfig = {
@@ -131,31 +130,6 @@ export const TOPIC_FORMAT_META: Record<
         label: "Какой отклик вам был бы полезен",
         optional: true,
         placeholder: "Например: просто поддержка, бережный взгляд со стороны или тишина без советов",
-        rows: 3,
-      },
-    ],
-  },
-  "demo-consultation": {
-    label: "Демо-консультация",
-    description: "Публичный асинхронный тет-а-тет с выбранным психологом",
-    legacyIntent: "support",
-    fields: [
-      {
-        key: "primary",
-        label: "С чем хотите обратиться",
-        placeholder: "Коротко сформулируйте главный запрос",
-        rows: 2,
-      },
-      {
-        key: "secondary",
-        label: "Что важно знать о ситуации",
-        placeholder: "Опишите, что происходит и какие детали помогут лучше вас понять",
-        rows: 4,
-      },
-      {
-        key: "tertiary",
-        label: "Чего ожидаете от консультации",
-        placeholder: "Что для вас было бы полезным результатом этого разговора",
         rows: 3,
       },
     ],

@@ -26,7 +26,7 @@ export function usePostViewTracker<TElement extends Element>(
   }, [postId]);
 
   useEffect(() => {
-    if (document.documentElement.dataset.demo === "true" || !postId || recordedRef.current) {
+    if (!postId || recordedRef.current) {
       return;
     }
 

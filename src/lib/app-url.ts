@@ -1,6 +1,6 @@
 import "server-only";
 
-const DEFAULT_PRODUCTION_APP_URL = "https://vnutri.live";
+const DEFAULT_PRODUCTION_APP_URL = "https://vnutri.vadimzaripov.ru";
 const DEFAULT_DEVELOPMENT_APP_URL = "http://localhost:3000";
 
 function trimTrailingSlash(value: string) {

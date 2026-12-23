@@ -116,10 +116,6 @@ function readErrorMessage(error: unknown) {
 }
 
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
-  if (process.env.DEMO_MODE === "true") {
-    return { provider: "console", status: "skipped" };
-  }
-
   const config = getEmailDeliveryConfig();
   const content = resolveEmailContent(input);
   const template = input.template ?? "custom";

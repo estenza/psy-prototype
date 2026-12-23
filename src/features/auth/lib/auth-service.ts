@@ -4,7 +4,6 @@ import { randomBytes } from "node:crypto";
 import {
   createSession,
   createPasswordResetToken,
-  createUser,
   deleteExpiredPasswordResetTokens,
   deleteExpiredSessions,
   deletePasswordResetTokensByUserId,
@@ -22,7 +21,6 @@ import {
 } from "@/features/auth/lib/auth-repository";
 import { sendPasswordResetEmail } from "@/features/auth/lib/auth-email";
 import {
-  isBootstrapModeratorEmail,
   syncBootstrapModeratorGrant,
 } from "@/features/auth/lib/bootstrap-moderator";
 import {
@@ -61,7 +59,6 @@ import type {
   SelectRoleInput,
   SessionUser,
   SignInInput,
-  SignUpInput,
 } from "@/features/auth/types";
 
 const PROFILE_COVER_DATA_URL_MAX_LENGTH = 2_500_000;
@@ -89,8 +86,8 @@ export class AuthServiceError extends Error {
   }
 }
 
-function normalizeEmail(email: string) {
-  return email.trim().toLowerCase();
+function normalizeEmail(email: unknown) {
+  return typeof email === "string" ? email.trim().toLowerCase() : "";
 }
 
 type GrammaticalGender = "masculine" | "feminine" | "neuter";
@@ -233,33 +230,6 @@ async function generateUserCodeName(currentUserId?: string) {
     message: "Не удалось сгенерировать кодовое имя.",
     status: 500,
   });
-}
-
-function validateSignUpInput(input: SignUpInput) {
-  const email = normalizeEmail(input.email);
-  const password = input.password ?? "";
-  const fieldErrors: Partial<Record<AuthFieldErrorName, string>> = {};
-
-  if (!EMAIL_PATTERN.test(email)) {
-    fieldErrors.email = "Укажите корректный email.";
-  }
-
-  if (password.length < PASSWORD_MIN_LENGTH) {
-    fieldErrors.password = `Пароль должен быть не короче ${PASSWORD_MIN_LENGTH} символов.`;
-  }
-
-  if (Object.keys(fieldErrors).length > 0) {
-    throw new AuthServiceError({
-      message: "Проверьте поля формы.",
-      status: 400,
-      fieldErrors,
-    });
-  }
-
-  return {
-    email,
-    password,
-  };
 }
 
 function validateSignInInput(input: SignInInput) {
@@ -674,51 +644,6 @@ export async function checkNicknameAvailability(rawNickname: string) {
   };
 }
 
-export async function signUp(input: SignUpInput) {
-  const normalizedInput = validateSignUpInput(input);
-
-  if (await findUserByEmail(normalizedInput.email)) {
-    throw new AuthServiceError({
-      message: "Не удалось создать аккаунт с указанными данными.",
-      status: 409,
-      fieldErrors: {
-        email: "Не удалось создать аккаунт с указанными данными.",
-      },
-    });
-  }
-
-  const passwordHash = await hashPassword(normalizedInput.password);
-  const nickname = await generateUserNickname(normalizedInput.email);
-  const user = await createUser({
-    displayName: buildDisplayName({
-      email: normalizedInput.email,
-      role: "user",
-    }),
-    email: normalizedInput.email,
-    isModerator: isBootstrapModeratorEmail(normalizedInput.email),
-    nickname,
-    onboardingStep: "role",
-    passwordHash,
-    role: "user",
-  });
-
-  if (!user) {
-    throw new AuthServiceError({
-      message: "Не удалось создать пользователя.",
-      status: 500,
-    });
-  }
-
-  const resolvedUser = await syncBootstrapModeratorGrant(user);
-  const session = await createSessionForUser(resolvedUser.id);
-
-  return {
-    expiresAt: session.expiresAt,
-    sessionToken: session.token,
-    user: resolvedUser,
-  };
-}
-
 export async function signIn(input: SignInInput) {
   const normalizedInput = validateSignInInput(input);
   const account = await findUserWithPasswordByEmail(normalizedInput.email);
@@ -923,6 +848,13 @@ export async function completeSpecialistProfile(
   user: SessionUser,
   input: CompleteSpecialistProfileInput,
 ) {
+  if (user.role !== "specialist" || user.specialistStatus !== "verified") {
+    throw new AuthServiceError({
+      message: "Профиль специалиста доступен после проверки заявки.",
+      status: 403,
+    });
+  }
+
   const normalizedInput = validateSpecialistProfileInput(input);
   const updatedUser = await updateUserProfileFields({
     displayName: buildDisplayName({

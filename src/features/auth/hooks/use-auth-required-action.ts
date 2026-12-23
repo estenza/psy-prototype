@@ -1,9 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { toast } from "@/components/feedback/toast";
 import { useAuthClient } from "@/features/auth/components/auth-required-provider";
-import { isPublicDemoBrowser } from "@/lib/demo-runtime";
 
 type EventLike = {
   preventDefault?: () => void;
@@ -42,10 +40,6 @@ export function useAuthRequiredAction() {
 
       event?.preventDefault?.();
       event?.stopPropagation?.();
-      if (isPublicDemoBrowser()) {
-        toast.info("В демоверсии доступен просмотр. Это действие отключено.");
-        return false;
-      }
       openAuthModal(modalOptions);
 
       return false;

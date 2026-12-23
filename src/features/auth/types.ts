@@ -98,11 +98,6 @@ export type AuthSession = {
 
 export type SessionUser = AuthUser;
 
-export type SignUpInput = {
-  email: string;
-  password: string;
-};
-
 export type SignInInput = {
   email: string;
   password: string;

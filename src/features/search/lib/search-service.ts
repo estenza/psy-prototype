@@ -495,7 +495,7 @@ async function logSearchEvent(params: {
   resultsCount: number;
   viewer: SessionUser | null;
 }) {
-  if (process.env.DEMO_MODE === "true" || !isPostgresAuthEnabled()) {
+  if (!isPostgresAuthEnabled()) {
     return;
   }
 

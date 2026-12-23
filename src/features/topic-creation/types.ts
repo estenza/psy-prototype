@@ -3,8 +3,7 @@ import type { PostIntent, PostTopic } from "@/types/post-taxonomy";
 export type TopicFormat =
   | "opinions"
   | "specialists"
-  | "vent"
-  | "demo-consultation";
+  | "vent";
 
 export type TopicFieldKey = "primary" | "secondary" | "tertiary";
 

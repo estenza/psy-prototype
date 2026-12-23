@@ -1513,20 +1513,16 @@ function assertSafeDeployedDatabaseConfig() {
   const isProductionRuntime = process.env.NODE_ENV === "production";
 
   if (
-    (isProductionRuntime || appEnvironment === "production" || appEnvironment === "staging")
+    (isProductionRuntime || appEnvironment === "production")
     && !authDatabaseUrl
   ) {
     throw new Error(
-      "Production and staging auth storage require AUTH_DATABASE_URL. Refusing to fall back to SQLite in the container filesystem.",
+      "Production auth storage requires AUTH_DATABASE_URL. Refusing to fall back to SQLite in the container filesystem.",
     );
   }
 }
 
 export function getDatabase() {
-  if (process.env.DEMO_MODE === "true") {
-    throw new Error("Demo mode refuses all SQLite storage; use the isolated demo PostgreSQL database.");
-  }
-
   const globalCache = globalThis as GlobalDatabaseCache;
 
   if (globalCache.__psyPrototypeDatabase) {
