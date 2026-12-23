@@ -7,12 +7,10 @@ import {
   buildDefaultUserNickname,
   ensureUserProfileIdentity,
 } from "@/features/auth/lib/auth-service";
-import {
-  isBootstrapModeratorEmail,
-  syncBootstrapModeratorGrant,
-} from "@/features/auth/lib/bootstrap-moderator";
+import { syncBootstrapModeratorGrant } from "@/features/auth/lib/bootstrap-moderator";
 import { createSessionForUser } from "@/features/auth/lib/session-creation";
 import { fetchYandexUserProfile } from "@/features/auth/lib/yandex-oauth";
+import { isUserAllowedToSignIn } from "@/features/auth/lib/sign-in-policy";
 import type { AuthUser } from "@/features/auth/types";
 
 async function resolveYandexUser({
@@ -27,9 +25,11 @@ async function resolveYandexUser({
 }) {
   const existingUser = await findUserByEmail(email);
 
-  if (existingUser?.isBanned) {
+  if (existingUser && !isUserAllowedToSignIn(existingUser)) {
     throw new AuthServiceError({
-      message: "Аккаунт заблокирован.",
+      message: existingUser.isBanned
+        ? "Аккаунт заблокирован."
+        : "Не удалось войти. Проверьте код или запросите новый.",
       status: 403,
     });
   }
@@ -42,7 +42,7 @@ async function resolveYandexUser({
     displayName: await buildDefaultUserDisplayName(),
     email,
     firstName,
-    isModerator: isBootstrapModeratorEmail(email),
+    isModerator: false,
     lastName,
     nickname: await buildDefaultUserNickname(email),
     onboardingStep: "user-profile",

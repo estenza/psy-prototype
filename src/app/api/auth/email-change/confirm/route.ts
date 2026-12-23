@@ -5,14 +5,15 @@ import { AuthServiceError } from "@/features/auth/lib/auth-service";
 import {
   findActiveOtpCode,
   findUserByEmail,
-  incrementOtpAttempts,
-  markOtpCodeAsUsed,
+  consumeOtpCode,
+  recordOtpFailure,
   updateUserEmail,
 } from "@/features/auth/lib/auth-repository";
 import { EMAIL_PATTERN } from "@/features/auth/constants";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 import { hashOtpCode, OTP_MAX_ATTEMPTS } from "@/features/auth/lib/otp";
 import type { AuthSuccessResponse } from "@/features/auth/types";
+import { consumeOtpVerifyRateLimit } from "@/features/auth/lib/otp-rate-limit";
 
 export const runtime = "nodejs";
 
@@ -60,6 +61,9 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    const rateLimit = await consumeOtpVerifyRateLimit({ email, request });
+    if (!rateLimit.allowed) throw new AuthServiceError({ message: "Слишком много попыток. Попробуйте позже.", status: 429 });
+
     const otpRecord = await findActiveOtpCode(email, "email-change");
 
     if (!otpRecord) {
@@ -77,8 +81,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (hashOtpCode(code) !== otpRecord.code_hash) {
-      await incrementOtpAttempts(otpRecord.id);
-      const attemptsLeft = OTP_MAX_ATTEMPTS - otpRecord.attempts - 1;
+      const attempts = await recordOtpFailure({ id: otpRecord.id, maxAttempts: OTP_MAX_ATTEMPTS });
+      const attemptsLeft = OTP_MAX_ATTEMPTS - (attempts ?? OTP_MAX_ATTEMPTS);
 
       throw new AuthServiceError({
         message: attemptsLeft > 0
@@ -87,6 +91,9 @@ export async function POST(request: NextRequest) {
         status: 401,
       });
     }
+
+    const consumed = await consumeOtpCode({ codeHash: hashOtpCode(code), email, maxAttempts: OTP_MAX_ATTEMPTS, purpose: "email-change" });
+    if (!consumed) throw new AuthServiceError({ message: "Код уже использован или устарел. Запросите новый.", status: 401 });
 
     const existingUser = await findUserByEmail(email);
 
@@ -122,7 +129,6 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    await markOtpCodeAsUsed(otpRecord.id);
     await sendEmailChangedEmail({
       toEmail: currentUser.email,
       userId: currentUser.id,

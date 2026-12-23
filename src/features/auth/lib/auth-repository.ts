@@ -7,6 +7,7 @@ import { normalizeAdminSpecialties } from "@/features/admin/lib/admin-specialtie
 import { isBootstrapAdminEmail } from "@/features/auth/lib/bootstrap-admin";
 import { parseSpecialistEducationJson } from "@/features/auth/lib/education";
 import type { OtpPurpose } from "@/features/auth/lib/otp";
+import { consumeOtpCodeSqlite, recordOtpFailureSqlite } from "@/features/auth/lib/otp-store";
 import { parseSpecialistWorkTopicsJson } from "@/features/specialists/lib/specialist-work-topics";
 import type {
   AuthSession,
@@ -1629,6 +1630,59 @@ export async function markOtpCodeAsUsed(id: string) {
   getDatabase()
     .prepare("UPDATE auth_otp_codes SET used_at = ? WHERE id = ?")
     .run(now, id);
+}
+
+export async function consumeOtpCode({
+  codeHash,
+  email,
+  maxAttempts,
+  purpose,
+}: {
+  codeHash: string;
+  email: string;
+  maxAttempts: number;
+  purpose: OtpPurpose;
+}) {
+  const now = new Date().toISOString();
+
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<{ id: string; attempts: number }>(
+      `UPDATE auth_otp_codes
+       SET used_at = $1
+       WHERE id = (
+         SELECT id FROM auth_otp_codes
+         WHERE email = $2 AND purpose = $3 AND used_at IS NULL
+           AND expires_at > $1 AND attempts < $4 AND code_hash = $5
+         ORDER BY created_at DESC LIMIT 1 FOR UPDATE SKIP LOCKED
+       ) AND used_at IS NULL
+       RETURNING id, attempts`,
+      [now, email, purpose, maxAttempts, codeHash],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  return consumeOtpCodeSqlite(getDatabase(), { codeHash, email, maxAttempts, now, purpose });
+}
+
+export async function recordOtpFailure({
+  id,
+  maxAttempts,
+}: {
+  id: string;
+  maxAttempts: number;
+}) {
+  const now = new Date().toISOString();
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<{ attempts: number }>(
+      `UPDATE auth_otp_codes SET attempts = attempts + 1
+       WHERE id = $1 AND used_at IS NULL
+         AND expires_at > $2 AND attempts < $3
+       RETURNING attempts`,
+      [id, now, maxAttempts],
+    );
+    return result.rows[0]?.attempts ?? null;
+  }
+  return recordOtpFailureSqlite(getDatabase(), { id, maxAttempts, now });
 }
 
 export async function incrementOtpAttempts(id: string) {

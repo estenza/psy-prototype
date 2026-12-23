@@ -3,10 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { sendOTPEmail } from "@/features/auth/lib/auth-email";
 import {
   createOtpCode,
+  consumeOtpCode,
   deleteExpiredOtpCodes,
   findActiveOtpCode,
-  incrementOtpAttempts,
-  markOtpCodeAsUsed,
+  recordOtpFailure,
 } from "@/features/auth/lib/auth-repository";
 import {
   buildOtpExpiresAt,
@@ -64,7 +64,7 @@ export async function POST(request: NextRequest) {
     const code = payload.code?.trim() ?? "";
 
     if (!code) {
-      const rateLimit = consumeOtpSendRateLimit({
+      const rateLimit = await consumeOtpSendRateLimit({
         email,
         request,
       });
@@ -110,8 +110,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (hashOtpCode(code) !== otpRecord.code_hash) {
-      await incrementOtpAttempts(otpRecord.id);
-      const attemptsLeft = OTP_MAX_ATTEMPTS - otpRecord.attempts - 1;
+      const attempts = await recordOtpFailure({ id: otpRecord.id, maxAttempts: OTP_MAX_ATTEMPTS });
+      const attemptsLeft = OTP_MAX_ATTEMPTS - (attempts ?? OTP_MAX_ATTEMPTS);
 
       return jsonError(
         attemptsLeft > 0
@@ -121,7 +121,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    await markOtpCodeAsUsed(otpRecord.id);
+    const consumed = await consumeOtpCode({ codeHash: hashOtpCode(code), email, maxAttempts: OTP_MAX_ATTEMPTS, purpose: "sign-up" });
+    if (!consumed) return jsonError("Код уже использован или устарел. Запросите новый.", 401);
     const verificationToken = await createSpecialistApplicationEmailVerification(email);
 
     return NextResponse.json<AuthMessageResponse>({
