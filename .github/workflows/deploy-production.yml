@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16
+      image: postgres:18
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci-postgres-secret
@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: 22
       - run: corepack enable
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client-16
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - run: yarn install --immutable
       - run: yarn lint
       - run: yarn exec tsc --noEmit
