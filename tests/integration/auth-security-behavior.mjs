@@ -7,12 +7,34 @@ import { shouldActivateSpecialistAccount } from "../../src/features/specialists/
 import { isSmtpAuthenticationTransportSecure } from "../../src/features/auth/lib/smtp-transport-policy.ts";
 import { consumeOtpCodeSqlite, recordOtpFailureSqlite } from "../../src/features/auth/lib/otp-store.ts";
 import { isUserAllowedToSignIn } from "../../src/features/auth/lib/sign-in-policy.ts";
+import { isYandexOAuthEnabled } from "../../src/features/auth/lib/yandex-enable-policy.ts";
+import { isDomainEventsWorkerAuthorized } from "../../src/features/notifications/lib/domain-events-auth.ts";
+import { isAdminAccessKeyValid } from "../../src/features/admin/lib/admin-access-key-policy.ts";
 
 test("Yandex callback state carries a one-use browser nonce and rejects malformed state", () => {
   const state = { isPublishingFlow: false, nextHref: "/profile", nonce: "browser-random-value" };
   assert.deepEqual(decodeYandexDirectAuthState(encodeYandexDirectAuthState(state)), state);
   assert.equal(decodeYandexDirectAuthState("vnutri-direct:%7B%7D")?.nonce, "");
   assert.equal(decodeYandexDirectAuthState("attacker-state"), null);
+});
+
+test("Yandex OAuth is off in production unless explicitly enabled", () => {
+  assert.equal(isYandexOAuthEnabled({ appEnv: "production", nodeEnv: "production", explicitlyEnabled: undefined }), false);
+  assert.equal(isYandexOAuthEnabled({ appEnv: "production", nodeEnv: "production", explicitlyEnabled: "true" }), true);
+  assert.equal(isYandexOAuthEnabled({ appEnv: "development", nodeEnv: "development", explicitlyEnabled: undefined }), true);
+});
+
+test("notification worker requires the configured secret in production", () => {
+  assert.equal(isDomainEventsWorkerAuthorized({ appEnv: "production", nodeEnv: "production", secret: "s3cret", authorization: "", headerSecret: "s3cret" }), true);
+  assert.equal(isDomainEventsWorkerAuthorized({ appEnv: "production", nodeEnv: "production", secret: "s3cret", authorization: "", headerSecret: "wrong" }), false);
+  assert.equal(isDomainEventsWorkerAuthorized({ appEnv: "production", nodeEnv: "production", secret: "", authorization: "", headerSecret: "" }), false);
+});
+
+test("administrative access requires a configured key in production and exact proof", () => {
+  assert.equal(isAdminAccessKeyValid({ configuredKey: null, providedKey: null, production: true }), false);
+  assert.equal(isAdminAccessKeyValid({ configuredKey: "correct", providedKey: "wrong", production: true }), false);
+  assert.equal(isAdminAccessKeyValid({ configuredKey: "correct", providedKey: " correct ", production: true }), true);
+  assert.equal(isAdminAccessKeyValid({ configuredKey: null, providedKey: null, production: false }), true);
 });
 
 test("OTP and Yandex sign-in share banned-user and specialist-verification rules", () => {
