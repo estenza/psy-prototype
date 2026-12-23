@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { ProfilePageContent } from "@/features/auth/components/profile-page-content";
+import {
+  ProfilePageContent,
+  toPublicProfileUser,
+} from "@/features/auth/components/profile-page-content";
 import { listAuthorPublishedComments } from "@/features/comments/lib/comments-service";
 import { findUserByIdPrefix } from "@/features/auth/lib/auth-repository";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
@@ -166,7 +169,7 @@ export default async function PublicProfilePage({
       followers={followers}
       followSummary={followSummary}
       following={following}
-      user={profileUser}
+      user={currentUser?.id === profileUser.id ? profileUser : toPublicProfileUser(profileUser)}
       replies={replies}
       returnFallbackHref={normalizePublicProfileReturnTo(resolvedSearchParams.returnTo) ?? "/"}
       viewerIsOwner={currentUser?.id === profileUser.id}

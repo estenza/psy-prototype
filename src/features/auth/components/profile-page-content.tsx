@@ -30,9 +30,58 @@ type ProfilePrimaryColumnProps = {
   returnFallbackHref?: string;
   profilePath: string;
   replies: ProfileCommentItem[];
-  user: AuthUser;
+  user: AuthUser | PublicProfileUser;
   viewerIsOwner: boolean;
 };
+
+export type PublicProfileUser = Pick<
+  AuthUser,
+  | "id"
+  | "displayName"
+  | "avatarUrl"
+  | "avatarSourceUrl"
+  | "profileDescription"
+  | "education"
+  | "specialties"
+  | "workTopics"
+  | "specialistTelegramUrl"
+  | "specialistMaxUrl"
+  | "specialistWhatsappUrl"
+  | "role"
+  | "specialistStatus"
+  | "updatedAt"
+>;
+
+export function toPublicProfileUser(user: AuthUser): PublicProfileUser {
+  return {
+    id: user.id,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrl,
+    avatarSourceUrl: user.avatarSourceUrl,
+    profileDescription: user.profileDescription,
+    education: user.education.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      type: item.type,
+      year: item.year,
+      institution: item.institution,
+      program: item.program,
+      qualification: item.qualification,
+      approach: item.approach,
+      status: item.status,
+      academicHours: item.academicHours,
+      documents: [],
+    })),
+    specialties: user.specialties,
+    workTopics: user.workTopics,
+    specialistTelegramUrl: user.specialistTelegramUrl,
+    specialistMaxUrl: user.specialistMaxUrl,
+    specialistWhatsappUrl: user.specialistWhatsappUrl,
+    role: user.role,
+    specialistStatus: user.specialistStatus,
+    updatedAt: user.updatedAt,
+  };
+}
 
 export function ProfilePrimaryColumn({
   followers,
