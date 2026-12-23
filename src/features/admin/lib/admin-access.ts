@@ -32,7 +32,7 @@ export async function requireModeratorUser() {
 
   if (!currentUser) {
     if (adminConsoleRequest) {
-      const rateLimitState = consumeAdminRateLimit(
+      const rateLimitState = await consumeAdminRateLimit(
         "admin-access",
         buildAdminRateLimitKey({ ip: requestIp }),
       );
@@ -56,7 +56,7 @@ export async function requireModeratorUser() {
   }
 
   if (!canAccessModeratorActions(currentUser) || !canAccessAdminConsole(currentUser)) {
-    const rateLimitState = consumeAdminRateLimit(
+    const rateLimitState = await consumeAdminRateLimit(
       "admin-access",
       buildAdminRateLimitKey({ ip: requestIp, email: currentUser.email }),
     );
@@ -91,7 +91,7 @@ export async function requireModeratorPageAccess() {
 
   if (!currentUser) {
     if (adminConsoleRequest) {
-      consumeAdminRateLimit(
+      await consumeAdminRateLimit(
         "admin-access",
         buildAdminRateLimitKey({ ip: requestIp }),
       );
@@ -112,7 +112,7 @@ export async function requireModeratorPageAccess() {
   }
 
   if (!canAccessModeratorActions(currentUser) || !canAccessAdminConsole(currentUser)) {
-    const rateLimitState = consumeAdminRateLimit(
+    const rateLimitState = await consumeAdminRateLimit(
       "admin-access",
       buildAdminRateLimitKey({ ip: requestIp, email: currentUser.email }),
     );

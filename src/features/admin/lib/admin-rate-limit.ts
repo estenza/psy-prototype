@@ -1,13 +1,10 @@
 import "server-only";
 
+import { createHash } from "node:crypto";
+import { isPostgresAuthEnabled, queryAuthPostgres } from "@/lib/auth-postgres";
+import { getDatabase } from "@/lib/db";
+
 type RateLimitBucket = "admin-sign-in" | "admin-access" | "admin-gate";
-
-type RateLimitState = {
-  count: number;
-  expiresAt: number;
-};
-
-const rateLimitState = new Map<string, RateLimitState>();
 
 function toNumber(value: string | undefined, fallback: number) {
   const parsed = Number(value);
@@ -31,44 +28,39 @@ function getBucketLimit(bucket: RateLimitBucket) {
   return toNumber(process.env.ADMIN_ACCESS_RATE_LIMIT_MAX, 30);
 }
 
-function cleanupExpiredEntries(now: number) {
-  for (const [key, value] of rateLimitState.entries()) {
-    if (value.expiresAt <= now) {
-      rateLimitState.delete(key);
-    }
-  }
-}
-
-export function consumeAdminRateLimit(bucket: RateLimitBucket, key: string) {
+export async function consumeAdminRateLimit(bucket: RateLimitBucket, key: string) {
   const now = Date.now();
-
-  if (rateLimitState.size > 2_000) {
-    cleanupExpiredEntries(now);
-  }
-
-  const storageKey = buildRateLimitStorageKey(bucket, key);
+  const storageKey = createHash("sha256").update(buildRateLimitStorageKey(bucket, key)).digest("hex");
   const windowMs = getWindowMs();
   const limit = getBucketLimit(bucket);
-  const existingState = rateLimitState.get(storageKey);
-
-  if (!existingState || existingState.expiresAt <= now) {
-    rateLimitState.set(storageKey, {
-      count: 1,
-      expiresAt: now + windowMs,
-    });
-
-    return {
-      allowed: true,
-      retryAfterSeconds: Math.ceil(windowMs / 1000),
-    };
+  const nextExpiry = now + windowMs;
+  let count: number;
+  let expiresAt: number;
+  if (isPostgresAuthEnabled()) {
+    const result = await queryAuthPostgres<{ count: number; expires_at: string }>(
+      `INSERT INTO auth_rate_limits (key, count, expires_at) VALUES ($1, 1, $2)
+       ON CONFLICT (key) DO UPDATE SET
+         count = CASE WHEN auth_rate_limits.expires_at <= $3 THEN 1 ELSE auth_rate_limits.count + 1 END,
+         expires_at = CASE WHEN auth_rate_limits.expires_at <= $3 THEN $2 ELSE auth_rate_limits.expires_at END
+       RETURNING count, expires_at::text AS expires_at`,
+      [`admin:${storageKey}`, nextExpiry, now],
+    );
+    count = Number(result.rows[0]?.count ?? 1);
+    expiresAt = Number(result.rows[0]?.expires_at ?? nextExpiry);
+  } else {
+    const result = getDatabase().prepare(
+      `INSERT INTO auth_rate_limits (key, count, expires_at) VALUES (?, 1, ?)
+       ON CONFLICT (key) DO UPDATE SET
+         count = CASE WHEN auth_rate_limits.expires_at <= ? THEN 1 ELSE auth_rate_limits.count + 1 END,
+         expires_at = CASE WHEN auth_rate_limits.expires_at <= ? THEN excluded.expires_at ELSE auth_rate_limits.expires_at END
+       RETURNING count, expires_at`,
+    ).get(`admin:${storageKey}`, nextExpiry, now, now) as { count: number; expires_at: number };
+    count = result.count;
+    expiresAt = result.expires_at;
   }
-
-  existingState.count += 1;
-  rateLimitState.set(storageKey, existingState);
-
   return {
-    allowed: existingState.count <= limit,
-    retryAfterSeconds: Math.max(1, Math.ceil((existingState.expiresAt - now) / 1000)),
+    allowed: count <= limit,
+    retryAfterSeconds: Math.max(1, Math.ceil((expiresAt - now) / 1000)),
   };
 }
 

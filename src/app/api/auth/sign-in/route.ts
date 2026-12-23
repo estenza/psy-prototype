@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (adminConsoleRequest) {
-      const rateLimitState = consumeAdminRateLimit(
+      const rateLimitState = await consumeAdminRateLimit(
         "admin-sign-in",
         buildAdminRateLimitKey({
           ip: requestIp,

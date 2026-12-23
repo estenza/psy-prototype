@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const rateLimitState = consumeAdminRateLimit(
+  const rateLimitState = await consumeAdminRateLimit(
     "admin-gate",
     buildAdminRateLimitKey({
       ip: requestIp,
