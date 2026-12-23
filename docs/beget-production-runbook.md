@@ -1,75 +1,74 @@
-# Runbook первого production-релиза «Внутри» на Beget
+# Runbook production-запуска «Внутри» на Beget
 
-Цель: безопасная выкладка `https://vnutri.vadimzaripov.ru` на VPS Beget с PostgreSQL, systemd, Nginx и автоматическим деплоем через GitHub Actions.
+## Секреты и переменные
 
-## 1. GitHub Secrets и переменные окружения
+GitHub environment `production` использует `BEGET_DEPLOY_KEY` и `BEGET_SSH_HOST_KEY`. Последний должен содержать проверенную строку `known_hosts`. Не принимайте результат `ssh-keyscan` за проверку подлинности. Получите ожидаемый Ed25519 fingerprint у поддержки Beget или из панели управления по независимому защищённому каналу. Сохраните candidate key через `ssh-keyscan -t ed25519 62.113.104.232 > /tmp/beget-known-hosts`, проверьте `ssh-keygen -lf /tmp/beget-known-hosts` и сравните fingerprint с независимым значением Beget. В GitHub сохраняйте строку из файла только после совпадения.
 
-В настройках репозитория GitHub (`Settings -> Secrets and variables -> Actions`, environment `production`) должны быть заданы:
+В `/etc/vnutri/app.env` хранятся только runtime-переменные приложения. Создайте файл с правами `root:vnutri`, `0640`. Используемые приложением SMTP-переменные совпадают с [app.env.example](../infra/vm/app.env.example): `EMAIL_DELIVERY_MODE`, `EMAIL_PROVIDER`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `POSTBOX_SMTP_HOST`, `POSTBOX_SMTP_PORT`, `POSTBOX_API_KEY_ID`, `POSTBOX_API_KEY_SECRET`. Для legacy SMTP доступны `AUTH_SMTP_HOST`, `AUTH_SMTP_PORT`, `AUTH_SMTP_SECURE`, `AUTH_SMTP_USERNAME`, `AUTH_SMTP_PASSWORD`, `AUTH_SMTP_HELO_HOST`. При SMTP AUTH TLS/STARTTLS обязателен.
 
-- `BEGET_DEPLOY_KEY` — приватный SSH-ключ пользователя `vnutri-deploy` (ed25519).
-- `BEGET_SSH_HOST_KEY` — строка публичного ключа хоста Beget для `known_hosts` (получается один раз с доверенного хоста: `ssh-keyscan -t ed25519 62.113.104.232`).
+Создайте `/etc/vnutri/migration.env` отдельно от runtime-файла, владелец `root:root`, права `0600`. Он содержит только `AUTH_MIGRATION_DATABASE_URL` для роли `vnutri_migrator`. `vnutri.service` этот файл не загружает.
 
-На сервере в `/etc/vnutri/app.env` (права `0640`, владелец `root:vnutri`):
+Для rate limiting применяется таблица `auth_rate_limits` из миграции `0029_auth_rate_limits`. При обновлении сначала сделайте резервную копию и выполните миграции из текущего релиза миграторной учётной записью:
 
-- `NODE_ENV=production`
-- `APP_ENV=production`
-- `PORT=3210`
-- `AUTH_STORAGE_DRIVER=postgres`
-- `AUTH_DATABASE_URL=postgresql://vnutri_app:<app_password>@127.0.0.1:5432/vnutri`
-- `AUTH_MIGRATION_DATABASE_URL=postgresql://vnutri_migrator:<migrator_password>@127.0.0.1:5432/vnutri`
-- `AUTH_SESSION_SECRET=<random-64-hex>`
-- `ADMIN_ACCESS_KEY=<random-strong-key>` (обязателен для входа в `/admin` и всех admin API)
-- `DOMAIN_EVENTS_CRON_SECRET=<random-64-hex>`
-- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (TLS/STARTTLS обязателен)
-- `NEXT_PUBLIC_YANDEX_CLIENT_ID` (если включён Yandex OAuth)
+```bash
+set -a
+source /etc/vnutri/app.env
+source /etc/vnutri/migration.env
+set +a
+node /opt/vnutri/current/scripts/migrate-auth-postgres.mjs
+```
 
-## 2. Настройка deploy-доступа
+Workflow включает `database/migrations` и CLI миграций в релизный архив, поскольку они не гарантируются содержимым Next standalone.
 
-1. Пользователь `vnutri` (без login shell) запускает приложение через systemd.
-2. Пользователь `vnutri-deploy` имеет ограниченный SSH-доступ (forced-command на `/opt/vnutri/bin/deploy-release.sh` или sudoers только на него).
-3. `deploy-release.sh` распаковывает архив от имени `vnutri` (`runuser -u vnutri -- tar ...`), переключает симлинк `/opt/vnutri/current`, перезапускает `systemctl restart vnutri`, проверяет `http://127.0.0.1:3210/api/health` и оставляет последние 5 релизов.
+## PostgreSQL и права ролей
 
-## 3. Проверка DNS и HTTPS
+Для новой или уже существующей БД запустите `sudo bash /opt/vnutri/current/scripts/server/setup-postgres.sh`. Скрипт создаёт роли, передаёт мигратору владение БД и существующими объектами, затем выдаёт runtime-роли `vnutri_app` только DML и `USAGE` на sequences. Данные не удаляются. После настройки проверьте фактические права обеих ролей на временной БД до запуска на production.
 
-- A-запись `vnutri.vadimzaripov.ru` -> `62.113.104.232`.
-- В Nginx:
-  - `proxy_pass http://127.0.0.1:3210;`
-  - `client_max_body_size 30m;` (согласовано с `SPECIALIST_APPLICATION_MAX_REQUEST_BYTES = 25MB`).
-  - TLS-сертификат Let's Encrypt (`certbot --nginx -d vnutri.vadimzaripov.ru`).
+## Административный доступ
 
-## 4. Подготовка production-базы и резервной копии
+Админ-консоль работает в том же экземпляре приложения, отдельный сайт или сервис не создаётся. В `/etc/vnutri/app.env` задайте `ADMIN_APP_HOST=vnutri.vadimzaripov.ru`, `ADMIN_APP_URL=https://vnutri.vadimzaripov.ru`, `ADMIN_ALLOWED_EMAILS=<email владельца>` и `ADMIN_ACCESS_KEY=<случайный длинный секрет>`. Домен для консоли совпадает с текущим публичным доменом. При необходимости нескольких владельцев перечислите их email через запятую.
 
-1. Запустить `sudo bash scripts/server/setup-postgres.sh` (создаёт `vnutri_migrator` как владельца БД и `vnutri_app` только с DML-правами).
-2. Настроить cron / systemd timer для `scripts/server/backup-postgres.sh` (ежедневный `pg_dump -Fc` + выгрузка в Object Storage).
-3. Проверить восстановление на тестовой БД через `scripts/server/test-restore-postgres.sh`.
-
-## 5. Безопасный порядок применения миграций
-
-В production авто-миграции отключены. Перед первым запуском (и при изменении схемы):
+Для первоначального владельца сначала создайте обычный аккаунт и подтвердите email. Затем единожды назначьте ему модераторскую роль через локальный PostgreSQL от имени уполномоченного администратора:
 
 ```bash
 set -a; source /etc/vnutri/app.env; set +a
-AUTH_DATABASE_URL="$AUTH_MIGRATION_DATABASE_URL" node scripts/migrate-auth-postgres.mjs
+psql "$AUTH_DATABASE_URL" -v owner_email='owner@example.com' <<'SQL'
+UPDATE users SET is_moderator = TRUE WHERE lower(email) = lower(:'owner_email');
+SQL
 ```
 
-## 6. Настройка почты, административного доступа и уведомлений
+Проверьте, что обновлена ровно одна запись и адрес входит в `ADMIN_ALLOWED_EMAILS`. После этого доступ требует одновременно действующую сессию, роль модератора, allowlist email, правильный console host и `ADMIN_ACCESS_KEY`. Не выдавайте эти реквизиты в GitHub, кроме SSH deploy key.
 
-1. Почта: указать SMTP-реквизиты с TLS/STARTTLS в `/etc/vnutri/app.env`.
-2. Админ-доступ: задать `ADMIN_ACCESS_KEY` в `/etc/vnutri/app.env`.
-3. Очередь уведомлений: настроить systemd timer или cron (каждую минуту) для `scripts/server/process-domain-events.sh`.
+## Yandex ID и OAuth
 
-## 7. Порядок merge и автоматического деплоя
+В production Yandex ID выключен по умолчанию (`YANDEX_OAUTH_ENABLED=false`). Текущий browser flow использует `sessionStorage` для nonce состояния OAuth, это не HttpOnly cookie и не PKCE. Не включайте интеграцию, пока отдельно не проверены настройки OAuth-приложения Yandex и допустимость текущего flow. После такой проверки её можно явно включить значением `YANDEX_OAUTH_ENABLED=true` и задать `YANDEX_CLIENT_ID` и зарегистрированный `YANDEX_REDIRECT_URI`.
 
-1. Убедиться, что все проверки PR #5 в GitHub Actions зелёные.
-2. Выполнить merge PR #5 в `main`.
-3. GitHub Actions автоматически соберёт standalone-архив с `.release-commit`, загрузит его на Beget, перезапустит сервис и проверит `https://vnutri.vadimzaripov.ru/api/health` (включая совпадение `health.commit` с `GITHUB_SHA`).
+## Релизы, откат и уведомления
 
-## 8. Проверки после выкладки
+Bootstrap устанавливает `vnutri.service`, а также `vnutri-domain-events.service` и включённый `vnutri-domain-events.timer`. Таймер вызывает `/api/domain-events/process` каждую минуту. Его секрет — `DOMAIN_EVENTS_WORKER_SECRET` из `app.env`, тот же идентификатор использует API. Также допустим `CRON_SECRET` как fallback.
 
-- `curl -fsS https://vnutri.vadimzaripov.ru/api/health` возвращает `status: "ok"`, `db: "ok"`, `appEnv: "production"`, актуальный `commit`.
-- Регистрация / вход по OTP, создание публикации, комментария, подача и модерация заявки специалиста в `/admin`.
+Nginx проксирует запросы к `127.0.0.1:3210`; `client_max_body_size 30m` согласован с лимитом API заявки 25 MiB. Сборка релиза выполняется без подключения к рабочей базе.
 
-## 9. Порядок восстановления при ошибке
+После успешного локального health check deploy script сохраняет точную предыдущую ссылку в `/opt/vnutri/previous-release`. Workflow отправляет команду rollback только если команда deploy завершилась успешно, а внешний health check завершился ошибкой. Откат однократный, повторная команда без сохранённой цели завершается без изменения текущего релиза. При первом деплое цели для rollback нет.
 
-- **Автоматически**: при падении локального healthcheck (`deploy-release.sh`) или внешнего HTTPS-healthcheck (`.github/workflows/deploy-production.yml`, шаг `if: failure()`) вызывается `rollback`, возвращающий симлинк `/opt/vnutri/current` на предыдущий релиз.
-- **Вручную**: `sudo bash /opt/vnutri/current/scripts/server/rollback-to-commit.sh <40-char-sha>`.
+## Backup и проверка восстановления
+
+Создайте `/etc/vnutri/backup.env` с владельцем `root:vnutri`, mode `0640`, и реквизитами Object Storage из [backup.env.example](../infra/vm/backup.env.example). После проверки доступа к Object Storage установите и включите существующие backup unit-файлы:
+
+```bash
+sudo install -m 0644 /opt/vnutri/current/infra/vm/systemd/vnutri-postgres-backup.{service,timer} /etc/systemd/system/
+sudo install -m 0644 /opt/vnutri/current/infra/vm/systemd/vnutri-restore-check.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now vnutri-postgres-backup.timer vnutri-restore-check.timer
+```
+
+Unit-файлы используют `/opt/vnutri/current`, а не устаревший `/opt/vnutri/app`. Restore-check допускает только имя БД с суффиксом `_restore_test` и сравнивает его со всеми настроенными production DB names до любых drop/create действий. Архив помещается в `/var/tmp` с владельцем `postgres` и mode `0600`.
+
+Проверки состояния:
+
+```bash
+systemctl status vnutri.service vnutri-domain-events.timer
+systemctl list-timers 'vnutri-*'
+journalctl -u vnutri.service -n 100 --no-pager
+curl -fsS http://127.0.0.1:3210/api/health
+```

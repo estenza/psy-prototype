@@ -1,25 +1,11 @@
 # Production deployment
 
-Production runs on the Beget VPS. Pushes to `main` run lint, TypeScript, integration tests and a clean standalone Next.js build. GitHub Actions sends the release archive over SSH to the restricted `vnutri-deploy` account. The application environment and database credentials stay on the VPS in `/etc/vnutri/app.env`.
+Production runs on the Beget VPS at `https://vnutri.vadimzaripov.ru`. GitHub Actions runs lint, TypeScript, behavioral/integration tests and a standalone build. The release archive contains static assets, the explicit PostgreSQL migration CLI and SQL migrations. Pull requests do not deploy.
 
-## VPS layout
+The web service reads `/etc/vnutri/app.env`. PostgreSQL migration credentials are in root-only `/etc/vnutri/migration.env` and are never loaded by the web service. Apply migrations explicitly before restarting a release that requires a new schema.
 
-- Application releases: `/opt/vnutri/releases/<commit>`
-- Active release symlink: `/opt/vnutri/current`
-- Runtime environment: `/etc/vnutri/app.env`, readable only by root and the `vnutri` service account
-- systemd unit: `vnutri.service`, listening on `127.0.0.1:3210`
-- Health endpoint: `/api/health`
+Releases live under `/opt/vnutri/releases`, with `/opt/vnutri/current` as the active symlink. After a successful local health check, the deploy script records the exact prior target for one external-health rollback. The restricted SSH wrapper accepts only `release <40 lowercase-hex commit>` and `rollback`.
 
-The service account `vnutri` runs the application. The separate `vnutri-deploy` account has no interactive shell and can run only the deployment command. Install `scripts/server/deploy-release.sh` as `/usr/local/sbin/vnutri-deploy-release`, owned by root and mode `0755`. Install `infra/vm/deploy-ssh-wrapper.sh` as the forced command for the deploy key. A sudoers rule should permit `vnutri-deploy` to run only `/usr/local/sbin/vnutri-deploy-release` without a password. Add the public key with `restrict,command="/usr/local/sbin/vnutri-deploy-ssh"` in that account's `authorized_keys`.
+Administrative access remains in the same application instance and requires the configured hostname, an allowlisted email, moderator role, valid session and `ADMIN_ACCESS_KEY`. Yandex OAuth remains disabled in production unless explicitly enabled after separate provider-configuration review.
 
-Install `infra/vm/systemd/vnutri.service`, create the `vnutri` service account and `/opt/vnutri/releases`, and configure the reverse proxy to pass requests for `vnutri.vadimzaripov.ru` to `127.0.0.1:3210`. Preserve existing databases and take a backup before any migration or data import. The deployment script only replaces application release files and the active symlink.
-
-## GitHub Actions
-
-Add the private key for the restricted deploy account as the `production` environment secret `BEGET_DEPLOY_KEY`. The workflow uses the current VPS address and the public hostname. It does not send database credentials or application secrets to GitHub Actions.
-
-## Runtime configuration
-
-Copy `infra/vm/app.env.example` to `/etc/vnutri/app.env`, then set the real PostgreSQL connection and enabled integration credentials on the VPS. Set `AUTH_APP_URL=https://vnutri.vadimzaripov.ru` and `APP_ENV=production`. Never copy synthetic seed data into production or expose test specialist profiles.
-
-The workflow builds without a database connection. Database migrations remain an explicit server-side operation so a release cannot silently modify user data.
+See [Beget production runbook](beget-production-runbook.md) for PostgreSQL roles, backups, systemd timers, SMTP and bootstrap procedures.

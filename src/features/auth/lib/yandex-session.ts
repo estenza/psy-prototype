@@ -11,6 +11,8 @@ import { syncBootstrapModeratorGrant } from "@/features/auth/lib/bootstrap-moder
 import { createSessionForUser } from "@/features/auth/lib/session-creation";
 import { fetchYandexUserProfile } from "@/features/auth/lib/yandex-oauth";
 import { isUserAllowedToSignIn } from "@/features/auth/lib/sign-in-policy";
+import { isYandexOAuthEnabled } from "@/features/auth/lib/yandex-enable-policy";
+import { getAppEnvironment } from "@/lib/app-env";
 import type { AuthUser } from "@/features/auth/types";
 
 async function resolveYandexUser({
@@ -65,6 +67,14 @@ export async function createSessionFromYandexToken(accessToken: string): Promise
   sessionToken: string;
   user: AuthUser;
 }> {
+  const yandexEnabled = isYandexOAuthEnabled({
+    appEnv: getAppEnvironment(),
+    explicitlyEnabled: process.env.YANDEX_OAUTH_ENABLED,
+    nodeEnv: process.env.NODE_ENV,
+  });
+  if (!yandexEnabled) {
+    throw new AuthServiceError({ message: "Yandex ID временно отключён.", status: 503 });
+  }
   const trimmedAccessToken = accessToken.trim();
 
   if (!trimmedAccessToken) {

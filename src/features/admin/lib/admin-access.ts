@@ -8,8 +8,10 @@ import {
   getRequestHost,
   getRequestIp,
   getRequestUserAgent,
+  getAdminAccessKey,
   isAdminConsoleRequest,
 } from "@/features/admin/lib/admin-console-request";
+import { isValidAdminAccessKey } from "@/features/admin/lib/admin-console";
 import { canAccessModeratorActions } from "@/features/auth/lib/permissions";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 
@@ -29,6 +31,10 @@ export async function requireModeratorUser() {
   const requestIp = await getRequestIp();
   const userAgent = await getRequestUserAgent();
   const adminConsoleRequest = await isAdminConsoleRequest();
+
+  if (adminConsoleRequest && !isValidAdminAccessKey(await getAdminAccessKey())) {
+    throw new AdminAccessError("Access denied", 403);
+  }
 
   if (!currentUser) {
     if (adminConsoleRequest) {
@@ -88,6 +94,10 @@ export async function requireModeratorPageAccess() {
   const requestIp = await getRequestIp();
   const userAgent = await getRequestUserAgent();
   const adminConsoleRequest = await isAdminConsoleRequest();
+
+  if (adminConsoleRequest && !isValidAdminAccessKey(await getAdminAccessKey())) {
+    notFound();
+  }
 
   if (!currentUser) {
     if (adminConsoleRequest) {

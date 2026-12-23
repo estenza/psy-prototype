@@ -1,29 +1,12 @@
 # Beget VPS runbook
 
-## Runtime
+- Production hostname `vnutri.vadimzaripov.ru`
+- Runtime account `vnutri`
+- Restricted deploy account `vnutri-deploy`
+- Releases `/opt/vnutri/releases/<commit>` and active link `/opt/vnutri/current`
+- Runtime config `/etc/vnutri/app.env`; migration credentials are isolated in root-only `/etc/vnutri/migration.env`
+- Application and notification worker share the same app instance and database
 
-- Application service: `vnutri.service`
-- Runtime account: `vnutri`
-- Deploy account: `vnutri-deploy`, key restricted to the deployment wrapper
-- Active release: `/opt/vnutri/current`
-- Runtime environment: `/etc/vnutri/app.env`
-- Local application port: `127.0.0.1:3210`
-- Public site: `https://vnutri.vadimzaripov.ru`
+Use the detailed [Beget production runbook](beget-production-runbook.md) for role setup, owner bootstrap, OAuth disablement, backups, rollback, SMTP and host-key verification. Keep existing databases and user records. Back up before schema changes. Production restore checks are restricted to a separately named `_restore_test` database.
 
-Database credentials and external integration keys belong in the server environment file, not GitHub Actions. Keep the existing database and user records. Back up before any migration or import. Do not copy synthetic records into the live catalog.
-
-## Release
-
-Push a tested commit to `main`. GitHub Actions runs lint, TypeScript, integration tests and a standalone build, then sends the release archive over SSH. The deployment script creates a versioned release directory, switches `/opt/vnutri/current`, restarts systemd and checks `/api/health` locally.
-
-To roll back, change `/opt/vnutri/current` to a previous directory in `/opt/vnutri/releases` and restart `vnutri.service`. Release deployment does not modify the database.
-
-## Useful checks
-
-```bash
-systemctl status vnutri.service
-journalctl -u vnutri.service -n 100 --no-pager
-curl -fsS http://127.0.0.1:3210/api/health
-```
-
-Keep the reverse proxy TLS configuration and domain routing on the VPS. Deployments must preserve product access controls and must not seed synthetic profile data into the live catalog.
+The production workflow builds a standalone release and explicitly includes migration scripts and SQL files. A push to `main` deploys through the restricted SSH wrapper. Pull request workflows run checks and do not deploy.

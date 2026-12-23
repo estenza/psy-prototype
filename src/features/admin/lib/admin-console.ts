@@ -1,5 +1,7 @@
 import type { NextResponse } from "next/server";
 import type { SessionUser } from "@/features/auth/types";
+import { getAppEnvironment } from "@/lib/app-env";
+import { isAdminAccessKeyValid } from "@/features/admin/lib/admin-access-key-policy";
 
 export const ADMIN_ACCESS_KEY_COOKIE_NAME = "admin-access-key";
 const DEFAULT_ADMIN_ACCESS_PROOF_TTL_SECONDS = 60 * 60;
@@ -125,18 +127,8 @@ export function resolveAdminAccessKey({
 
 export function isValidAdminAccessKey(value: string | null | undefined) {
   const configuredKey = getConfiguredAdminAccessKey();
-
-  if (!configuredKey) {
-    return true;
-  }
-
-  const normalizedValue = value?.trim();
-
-  if (!normalizedValue) {
-    return false;
-  }
-
-  return normalizedValue === configuredKey;
+  const production = process.env.NODE_ENV === "production" || getAppEnvironment() === "production";
+  return isAdminAccessKeyValid({ configuredKey, providedKey: value, production });
 }
 
 export function setAdminAccessKeyCookie(response: NextResponse, value: string) {
