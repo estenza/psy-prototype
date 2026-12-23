@@ -16,6 +16,27 @@ RELEASES_DIR="$APP_ROOT/releases"
 RELEASE_DIR="$RELEASES_DIR/$RELEASE_ID"
 PREVIOUS_RELEASE="$(readlink "$APP_ROOT/current" 2>/dev/null || true)"
 
+rollback_release() {
+  local reason="$1"
+  if [[ -n "$PREVIOUS_RELEASE" && -d "$PREVIOUS_RELEASE" ]]; then
+    echo "$reason Rolling back to $PREVIOUS_RELEASE." >&2
+    ln -sfn "$PREVIOUS_RELEASE" "$APP_ROOT/current.rollback"
+    mv -Tf "$APP_ROOT/current.rollback" "$APP_ROOT/current"
+    systemctl restart "$SERVICE_NAME" || true
+    for rollback_attempt in {1..20}; do
+      if curl --fail --silent http://127.0.0.1:3210/api/health >/dev/null; then
+        echo "Previous release restored." >&2
+        return 0
+      fi
+      sleep 2
+    done
+    echo "Previous release did not become healthy." >&2
+  else
+    echo "$reason No previous release is available for rollback." >&2
+  fi
+  return 1
+}
+
 install -d -o vnutri -g vnutri -m 0755 "$RELEASES_DIR"
 if [[ ! -d "$RELEASE_DIR" ]]; then
   TEMP_DIR="$RELEASES_DIR/.${RELEASE_ID}.tmp"
@@ -29,7 +50,10 @@ if [[ ! -d "$RELEASE_DIR" ]]; then
 fi
 ln -sfn "$RELEASE_DIR" "$APP_ROOT/current.next"
 mv -Tf "$APP_ROOT/current.next" "$APP_ROOT/current"
-systemctl restart "$SERVICE_NAME"
+if ! systemctl restart "$SERVICE_NAME"; then
+  rollback_release "Service restart failed." || true
+  exit 1
+fi
 for attempt in {1..20}; do
   if curl --fail --silent http://127.0.0.1:3210/api/health >/dev/null; then
     echo "Deployed $RELEASE_ID"
@@ -37,10 +61,5 @@ for attempt in {1..20}; do
   fi
   sleep 2
 done
-if [[ -n "$PREVIOUS_RELEASE" && -d "$PREVIOUS_RELEASE" ]]; then
-  ln -sfn "$PREVIOUS_RELEASE" "$APP_ROOT/current.rollback"
-  mv -Tf "$APP_ROOT/current.rollback" "$APP_ROOT/current"
-  systemctl restart "$SERVICE_NAME"
-fi
-echo "Application health check failed after deployment." >&2
+rollback_release "Application health check failed after deployment." || true
 exit 1
