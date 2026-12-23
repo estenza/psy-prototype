@@ -21,12 +21,14 @@ fi
 install -d -o vnutri -g vnutri -m 0755 /opt/vnutri/releases
 install -d -o root -g vnutri -m 0750 /etc/vnutri
 install -d -o root -g root -m 0755 /usr/local/sbin
+install -d -o root -g root -m 0755 /usr/local/bin
 install -d -o vnutri-deploy -g vnutri-deploy -m 0700 /var/lib/vnutri-deploy/.ssh
 install -d -o vnutri -g vnutri -m 0750 /var/lib/vnutri /var/log/vnutri
 
 install -o root -g root -m 0755 "$ROOT/scripts/server/deploy-release.sh" /usr/local/sbin/vnutri-deploy-release
 install -o root -g root -m 0755 "$ROOT/infra/vm/deploy-ssh-wrapper.sh" /usr/local/sbin/vnutri-deploy-ssh
 install -o root -g root -m 0644 "$ROOT/infra/vm/systemd/vnutri.service" /etc/systemd/system/vnutri.service
+ln -sfn "$(command -v node)" /usr/local/bin/vnutri-node
 printf '%s\n' 'vnutri-deploy ALL=(root) NOPASSWD: /usr/local/sbin/vnutri-deploy-release *' > /etc/sudoers.d/vnutri-deploy
 chmod 0440 /etc/sudoers.d/vnutri-deploy
 visudo -cf /etc/sudoers.d/vnutri-deploy

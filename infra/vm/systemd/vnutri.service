@@ -12,7 +12,7 @@ EnvironmentFile=/etc/vnutri/app.env
 Environment=NODE_ENV=production
 Environment=PORT=3210
 Environment=HOSTNAME=127.0.0.1
-ExecStart=/usr/bin/node /opt/vnutri/current/server.js
+ExecStart=/usr/local/bin/vnutri-node /opt/vnutri/current/server.js
 Restart=on-failure
 RestartSec=5
 TimeoutStartSec=90
