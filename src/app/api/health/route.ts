@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { NextResponse } from "next/server";
 import {
   LATEST_AUTH_POSTGRES_MIGRATION,
@@ -7,6 +9,23 @@ import {
 import { getAppEnvironment } from "@/lib/app-env";
 
 export const runtime = "nodejs";
+
+function resolveReleaseCommit() {
+  const envCommit = process.env.GIT_COMMIT?.trim();
+  if (envCommit) {
+    return envCommit;
+  }
+
+  const commitFile = join(process.cwd(), ".release-commit");
+  if (existsSync(commitFile)) {
+    const fileCommit = readFileSync(commitFile, "utf8").trim();
+    if (fileCommit) {
+      return fileCommit;
+    }
+  }
+
+  return null;
+}
 
 type HealthResponse = {
   status: "ok" | "error";
@@ -20,7 +39,7 @@ type HealthResponse = {
 
 export async function GET() {
   const timestamp = new Date().toISOString();
-  const commit = process.env.GIT_COMMIT?.trim() || null;
+  const commit = resolveReleaseCommit();
   const appEnv = getAppEnvironment();
 
   if (!isPostgresAuthEnabled()) {

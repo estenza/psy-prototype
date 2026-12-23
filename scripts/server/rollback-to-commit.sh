@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/vnutri/app}"
-APP_ENV_FILE="${APP_ENV_FILE:-/etc/vnutri/app.env}"
-PROCESS_NAME="${PROCESS_NAME:-vnutri}"
+APP_ROOT="${APP_ROOT:-/opt/vnutri}"
+SERVICE_NAME="${SERVICE_NAME:-vnutri}"
 TARGET_SHA="${1:-}"
 
 log() {
@@ -15,38 +14,24 @@ die() {
   exit 1
 }
 
-[[ -n "$TARGET_SHA" ]] || die "Usage: scripts/server/rollback-to-commit.sh <commit-sha>"
-[[ -f "$APP_ENV_FILE" ]] || die "Missing env file: $APP_ENV_FILE"
+[[ "$TARGET_SHA" =~ ^[a-f0-9]{40}$ ]] || die "Usage: scripts/server/rollback-to-commit.sh <40-char-commit-sha>"
 
-set -a
-# shellcheck disable=SC1090
-source "$APP_ENV_FILE"
-set +a
+TARGET_DIR="${APP_ROOT}/releases/${TARGET_SHA}"
+[[ -d "$TARGET_DIR" ]] || die "Release directory does not exist: ${TARGET_DIR}"
 
-cd "$APP_DIR"
+log "Switching current symlink to ${TARGET_DIR}"
+ln -sfn "$TARGET_DIR" "${APP_ROOT}/current.rollback"
+mv -Tf "${APP_ROOT}/current.rollback" "${APP_ROOT}/current"
 
-log "Fetching origin"
-git fetch origin
+log "Restarting systemd service ${SERVICE_NAME}"
+systemctl restart "$SERVICE_NAME"
 
-if ! git cat-file -e "${TARGET_SHA}^{commit}" 2>/dev/null; then
-  die "Commit does not exist locally after fetch: ${TARGET_SHA}"
-fi
+for attempt in {1..20}; do
+  if curl --fail --silent http://127.0.0.1:3210/api/health >/dev/null; then
+    log "Rollback completed: ${TARGET_SHA}"
+    exit 0
+  fi
+  sleep 2
+done
 
-log "Resetting code to ${TARGET_SHA}"
-git reset --hard "$TARGET_SHA"
-
-log "Installing dependencies"
-corepack enable
-yarn install --immutable
-
-log "Building"
-AUTH_DATABASE_PATH=/tmp/vnutri-build-auth.db yarn build
-rm -f /tmp/vnutri-build-auth.db
-
-log "Reloading PM2 without DB rollback"
-pm2 reload "$PROCESS_NAME" --update-env
-
-log "Running healthcheck"
-"${APP_DIR}/scripts/server/healthcheck.sh"
-
-log "Rollback completed"
+die "Healthcheck failed after rollback to ${TARGET_SHA}"
