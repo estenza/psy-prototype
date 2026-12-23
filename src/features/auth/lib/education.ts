@@ -1,7 +1,7 @@
 import { sanitizeProfileText } from "@/features/auth/lib/profile";
+import { normalizeApplicantDocumentReviewFields } from "@/features/auth/lib/specialist-document-security";
 import type {
   SpecialistAttachedDocument,
-  SpecialistDocumentStatus,
   SpecialistEducationItem,
 } from "@/features/auth/types";
 
@@ -19,11 +19,6 @@ const SPECIALIST_DOCUMENT_MIME_TYPES = new Set([
 ]);
 const SAFE_DOCUMENT_DATA_URL_PATTERN = /^data:(?:application\/pdf|image\/(?:jpeg|png));base64,/i;
 const SAFE_DOCUMENT_PREVIEW_URL_PATTERN = /^(?:https?:\/\/|data:image\/(?:jpeg|png);base64,)/i;
-const SPECIALIST_DOCUMENT_STATUSES = new Set<SpecialistDocumentStatus>([
-  "pending_review",
-  "verified",
-  "rejected",
-]);
 
 function normalizeOptionalProfileText(value: unknown) {
   return sanitizeProfileText(typeof value === "string" ? value : "");
@@ -42,12 +37,6 @@ function normalizeEducationKind(value: unknown): SpecialistEducationItem["kind"]
 
 function normalizeEducationStatus(value: unknown): SpecialistEducationItem["status"] | undefined {
   return value === "completed" || value === "in_progress" ? value : undefined;
-}
-
-function normalizeDocumentStatus(value: unknown) {
-  return typeof value === "string" && SPECIALIST_DOCUMENT_STATUSES.has(value as SpecialistDocumentStatus)
-    ? value as SpecialistDocumentStatus
-    : "pending_review";
 }
 
 function isSafeDocumentUrl(value: string, mimeType: string) {
@@ -111,10 +100,8 @@ function normalizeSpecialistDocument(value: unknown): SpecialistAttachedDocument
     mimeType,
     previewUrl,
     size,
-    status: normalizeDocumentStatus(record.status),
+    ...normalizeApplicantDocumentReviewFields(),
     url,
-    moderationComment: normalizeOptionalProfileText(record.moderationComment) || null,
-    verifiedAt: normalizeOptionalProfileText(record.verifiedAt) || null,
   };
 }
 

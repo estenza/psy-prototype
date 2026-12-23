@@ -61,6 +61,8 @@ import {
   EMAIL_PATTERN,
   PROFILE_NAME_MAX_LENGTH,
 } from "@/features/auth/constants";
+import { buildDefaultUserDisplayName } from "@/features/auth/lib/auth-service";
+import { shouldActivateSpecialistAccount } from "@/features/specialists/lib/specialist-application-access";
 import {
   sendSpecialistApplicationApprovalEmail,
   sendSpecialistApplicationRejectionEmail,
@@ -776,73 +778,25 @@ export async function createSpecialistApplication(
   };
 
   if (existingUser) {
-    const updatedUser = await updateUserAdminManagedFields({
-      avatarCardUrl: normalizedPayload.avatarCardUrl,
-      avatarSourceUrl: normalizedPayload.avatarSourceUrl,
-      avatarUrl: normalizedPayload.avatarUrl,
-      displayName: normalizedPayload.displayName,
-      firstName: normalizedPayload.firstName,
-      isModerator: false,
-      lastName: normalizedPayload.lastName,
-      patronymic: normalizedPayload.patronymic,
-      onboardingStep: "complete",
-      profileDescription: normalizedPayload.profileDescription,
-      education: normalizedPayload.education,
-      role: "specialist",
-      specialties: normalizedPayload.specialties,
-      specialistGender: normalizedPayload.specialistGender,
-      specialistBirthDate: normalizedPayload.specialistBirthDate,
-      specialistPhoneCountry: normalizedPayload.specialistPhoneCountry,
-      specialistPhoneNumber: normalizedPayload.specialistPhoneNumber,
-      specialistTelegramUrl: normalizedPayload.specialistTelegramUrl,
-      specialistMaxUrl: normalizedPayload.specialistMaxUrl,
-      specialistWhatsappUrl: normalizedPayload.specialistWhatsappUrl,
-      workTopics: normalizedPayload.workTopics,
-      specialistStatus: "pending",
-      userId: existingUser.id,
-    });
-
-    if (!updatedUser) {
-      throw new AdminServiceError("Не удалось отправить заявку.", 500);
-    }
-
     await createSpecialistApplicationRecord({
       email,
       payload: applicationPayload,
       status: "pending_review",
-      userId: updatedUser.id,
+      userId: existingUser.id,
     });
 
-    return updatedUser;
+    return existingUser;
   }
 
   const passwordHash = `otp-only:${randomUUID()}`;
 
   const user = await createUser({
-    avatarCardUrl: normalizedPayload.avatarCardUrl,
-    avatarSourceUrl: normalizedPayload.avatarSourceUrl,
-    avatarUrl: normalizedPayload.avatarUrl,
-    displayName: normalizedPayload.displayName,
+    displayName: await buildDefaultUserDisplayName(),
     email,
-    firstName: normalizedPayload.firstName,
-    lastName: normalizedPayload.lastName,
-    patronymic: normalizedPayload.patronymic,
-    nickname: null,
-    onboardingStep: "complete",
+    onboardingStep: "role",
     passwordHash,
-    profileDescription: normalizedPayload.profileDescription,
-    education: normalizedPayload.education,
-    role: "specialist",
-    specialties: normalizedPayload.specialties,
-    specialistGender: normalizedPayload.specialistGender,
-    specialistBirthDate: normalizedPayload.specialistBirthDate,
-    specialistPhoneCountry: normalizedPayload.specialistPhoneCountry,
-    specialistPhoneNumber: normalizedPayload.specialistPhoneNumber,
-    specialistTelegramUrl: normalizedPayload.specialistTelegramUrl,
-    specialistMaxUrl: normalizedPayload.specialistMaxUrl,
-    specialistWhatsappUrl: normalizedPayload.specialistWhatsappUrl,
-    workTopics: normalizedPayload.workTopics,
-    specialistStatus: "pending",
+    role: "user",
+    specialistStatus: "none",
   });
 
   if (!user) {
@@ -1054,11 +1008,30 @@ export async function updateAdminSpecialistApplicationStatus(
     );
   }
 
-  if (application.userId) {
+  if (application.userId && shouldActivateSpecialistAccount(nextApplicationStatus)) {
+    const applicationPayload = application.payload;
     const updatedUser = await updateUserAdminManagedFields({
+      avatarCardUrl: typeof applicationPayload.avatarCardUrl === "string" ? applicationPayload.avatarCardUrl : null,
+      avatarSourceUrl: typeof applicationPayload.avatarSourceUrl === "string" ? applicationPayload.avatarSourceUrl : null,
+      avatarUrl: typeof applicationPayload.avatarUrl === "string" ? applicationPayload.avatarUrl : null,
+      displayName: typeof applicationPayload.displayName === "string" ? applicationPayload.displayName : undefined,
+      firstName: typeof applicationPayload.firstName === "string" ? applicationPayload.firstName : null,
       isModerator: false,
+      lastName: typeof applicationPayload.lastName === "string" ? applicationPayload.lastName : null,
+      patronymic: typeof applicationPayload.patronymic === "string" ? applicationPayload.patronymic : null,
+      profileDescription: typeof applicationPayload.profileDescription === "string" ? applicationPayload.profileDescription : null,
+      education: Array.isArray(applicationPayload.education) ? applicationPayload.education as never : [],
       role: "specialist",
-      specialistStatus: nextApplicationStatus === "published" ? "verified" : "rejected",
+      specialties: Array.isArray(applicationPayload.specialties) ? applicationPayload.specialties as string[] : [],
+      specialistGender: applicationPayload.specialistGender === "male" || applicationPayload.specialistGender === "female" ? applicationPayload.specialistGender : null,
+      specialistBirthDate: typeof applicationPayload.specialistBirthDate === "string" ? applicationPayload.specialistBirthDate : null,
+      specialistPhoneCountry: typeof applicationPayload.specialistPhoneCountry === "string" ? applicationPayload.specialistPhoneCountry : null,
+      specialistPhoneNumber: typeof applicationPayload.specialistPhoneNumber === "string" ? applicationPayload.specialistPhoneNumber : null,
+      specialistTelegramUrl: typeof applicationPayload.specialistTelegramUrl === "string" ? applicationPayload.specialistTelegramUrl : null,
+      specialistMaxUrl: typeof applicationPayload.specialistMaxUrl === "string" ? applicationPayload.specialistMaxUrl : null,
+      specialistWhatsappUrl: typeof applicationPayload.specialistWhatsappUrl === "string" ? applicationPayload.specialistWhatsappUrl : null,
+      workTopics: Array.isArray(applicationPayload.workTopics) ? applicationPayload.workTopics as string[] : [],
+      specialistStatus: "verified",
       userId: application.userId,
     });
 
@@ -1066,9 +1039,6 @@ export async function updateAdminSpecialistApplicationStatus(
       throw new AdminServiceError("Связанный пользователь не найден.", 404);
     }
 
-    if (nextApplicationStatus !== "published") {
-      await deleteSessionsByUserId(application.userId);
-    }
   }
 
   const updatedApplication = await updateSpecialistApplicationReviewState({
