@@ -1,0 +1,27 @@
+[Unit]
+Description=Vnutri production web application
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=vnutri
+Group=vnutri
+WorkingDirectory=/opt/vnutri/current
+EnvironmentFile=/etc/vnutri/app.env
+Environment=NODE_ENV=production
+Environment=PORT=3210
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/node /opt/vnutri/current/server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=90
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/vnutri /var/log/vnutri
+
+[Install]
+WantedBy=multi-user.target

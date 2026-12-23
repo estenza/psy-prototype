@@ -14,11 +14,11 @@
 Приложение выбирает доставку через единый `sendEmail`.
 
 - `EMAIL_DELIVERY_MODE=real` и `EMAIL_PROVIDER=postbox` - реальная отправка через Postbox SMTP
-- `EMAIL_DELIVERY_MODE=telegram` - dev/staging fallback через Telegram
+- `EMAIL_DELIVERY_MODE=telegram` - локальный fallback через Telegram
 - `EMAIL_DELIVERY_MODE=console` - локальный preview в server logs
 - `EMAIL_DELIVERY_MODE=disabled` - письма не отправляются, но событие пишется как `skipped`
 
-Если `EMAIL_DELIVERY_MODE` не указан, production требует real-доставку. Staging и локальная среда могут использовать безопасный fallback: Telegram при наличии `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`, иначе console.
+Если `EMAIL_DELIVERY_MODE` не указан, production требует реальную доставку. В локальной среде можно использовать Telegram при наличии `TELEGRAM_BOT_TOKEN` и `TELEGRAM_CHAT_ID`, иначе console.
 
 ## Переменные окружения
 
@@ -27,8 +27,8 @@
 ```bash
 EMAIL_DELIVERY_MODE=real
 EMAIL_PROVIDER=postbox
-EMAIL_FROM=no-reply@vnutri.live
-EMAIL_REPLY_TO=support@vnutri.live
+EMAIL_FROM=no-reply@vnutri.vadimzaripov.ru
+EMAIL_REPLY_TO=support@vnutri.vadimzaripov.ru
 POSTBOX_SMTP_HOST=postbox.cloud.yandex.net
 POSTBOX_SMTP_PORT=587
 POSTBOX_API_KEY_ID=<api-key-id>
@@ -38,7 +38,7 @@ POSTBOX_API_KEY_SECRET=<api-key-secret>
 Можно использовать display name, если env-хранилище поддерживает пробелы и угловые скобки:
 
 ```bash
-EMAIL_FROM="внутри. <no-reply@vnutri.live>"
+EMAIL_FROM="внутри. <no-reply@vnutri.vadimzaripov.ru>"
 ```
 
 Алиасы для SMTP:
@@ -54,7 +54,7 @@ Legacy SMTP переменные `AUTH_EMAIL_FROM` и `AUTH_SMTP_*` поддер
 2. Назначьте role `postbox.sender`.
 3. Создайте API key со scope `yc.postbox.send`.
 4. Сохраните ID ключа в `POSTBOX_API_KEY_ID`, secret - в `POSTBOX_API_KEY_SECRET`.
-5. Создайте address для домена `vnutri.live` или нужного отправочного домена.
+5. Создайте sender address для домена, прошедшего проверку в Postbox.
 6. Убедитесь, что `EMAIL_FROM` использует подтверждённый домен.
 
 По документации Postbox для SMTP:
@@ -95,7 +95,7 @@ curl -X POST http://localhost:3000/api/auth/send-otp \
 
 В console-mode код вернётся в ответе и появится в server logs. В production-like окружениях OTP не логируется.
 
-## Staging/Production проверка
+## Production проверка
 
 1. Запустите миграции:
 
@@ -117,7 +117,7 @@ yarn migrate:auth:postgres:schema
 
 `email_events` хранит metadata доставки: адрес получателя, template, category, subject, status, provider, provider message id, idempotency key и sanitized error. Тело письма, HTML и OTP-коды в таблицу не пишутся.
 
-Ошибки провайдера не раскрываются пользователю. В production/staging при real-mode без обязательных credentials приложение падает с понятной configuration error вместо тихого console fallback.
+Ошибки провайдера не раскрываются пользователю. В production при real-mode без обязательных credentials приложение падает с понятной configuration error вместо тихого console fallback.
 
 ## Текущие ограничения
 

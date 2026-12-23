@@ -1,9 +1,9 @@
-name: Deploy Production
+name: Production
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,240 +12,68 @@ concurrency:
   group: production-deploy
   cancel-in-progress: false
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  YC_FOLDER_ID: b1ghrmp0mr8mr0jcj9gc
-  YC_SERVICE_ACCOUNT_ID: ajeh4qnls5se5raj12ua
-  YC_CONTAINER_NAME: psy-container
-  YC_NETWORK_ID: enpgiiep4cceg1u2j18d
-  YC_REGISTRY_ID: crphtumcsi9us93u61ir
-  IMAGE_NAME: psy
-  IMAGE_TAG: latest
-  IMAGE: cr.yandex/crphtumcsi9us93u61ir/psy:latest
-
 jobs:
-  deploy:
-    name: Build, Push, Deploy
+  build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: production
-
     steps:
-      - name: Validate Yandex auth secret
-        env:
-          YC_SA_JSON_CREDENTIALS: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
-        run: |
-          if [ -z "${YC_SA_JSON_CREDENTIALS//[[:space:]]/}" ]; then
-            echo "::error::Missing YC_SA_JSON_CREDENTIALS. Add it as an Environment secret in GitHub: Settings -> Environments -> production -> Secrets and variables -> Actions."
-            exit 1
-          fi
-
-          node <<'NODE'
-          const raw = process.env.YC_SA_JSON_CREDENTIALS;
-          const expectedServiceAccountId = process.env.YC_SERVICE_ACCOUNT_ID?.trim();
-
-          let parsed;
-
-          try {
-            parsed = JSON.parse(raw);
-          } catch {
-            console.error(
-              "::error::YC_SA_JSON_CREDENTIALS in the production Environment is not valid JSON. Paste the full Yandex Cloud authorized key JSON into GitHub: Settings -> Environments -> production -> Secrets and variables -> Actions.",
-            );
-            process.exit(1);
-          }
-
-          const requiredFields = ["id", "service_account_id", "private_key"];
-          const missingFields = requiredFields.filter((field) => {
-            const value = parsed?.[field];
-            return typeof value !== "string" || value.trim().length === 0;
-          });
-
-          if (missingFields.length > 0) {
-            console.error(
-              `::error::YC_SA_JSON_CREDENTIALS in the production Environment is missing required authorized-key fields: ${missingFields.join(", ")}.`,
-            );
-            process.exit(1);
-          }
-
-          if (
-            expectedServiceAccountId &&
-            parsed.service_account_id !== expectedServiceAccountId
-          ) {
-            console.error(
-              `::warning::YC_SA_JSON_CREDENTIALS is valid JSON, but it belongs to service account ${parsed.service_account_id}, while this workflow is configured for ${expectedServiceAccountId}.`,
-            );
-          } else {
-            console.log(
-              `Yandex auth secret is present and valid for production service account ${expectedServiceAccountId || parsed.service_account_id}.`,
-            );
-          }
-          NODE
-
-      - name: Validate auth database secret
-        env:
-          AUTH_DATABASE_URL: ${{ secrets.AUTH_DATABASE_URL }}
-        run: |
-          if [ -z "${AUTH_DATABASE_URL//[[:space:]]/}" ]; then
-            echo "::error::Missing AUTH_DATABASE_URL. Add it as an Environment secret in GitHub: Settings -> Environments -> production -> Secrets and variables -> Actions."
-            exit 1
-          fi
-
-      - name: Validate admin rollout secrets
-        env:
-          ADMIN_APP_HOST: ${{ secrets.ADMIN_APP_HOST }}
-          ADMIN_APP_URL: ${{ secrets.ADMIN_APP_URL }}
-          ADMIN_ALLOWED_EMAILS: ${{ secrets.ADMIN_ALLOWED_EMAILS }}
-          ADMIN_ACCESS_KEY: ${{ secrets.ADMIN_ACCESS_KEY }}
-        run: |
-          has_admin_host=0
-          has_allowlist=0
-          has_admin_key=0
-
-          if [ -n "${ADMIN_APP_HOST//[[:space:]]/}" ] || [ -n "${ADMIN_APP_URL//[[:space:]]/}" ]; then
-            has_admin_host=1
-          fi
-
-          if [ -n "${ADMIN_ALLOWED_EMAILS//[[:space:]]/}" ]; then
-            has_allowlist=1
-          fi
-
-          if [ -n "${ADMIN_ACCESS_KEY//[[:space:]]/}" ]; then
-            has_admin_key=1
-          fi
-
-          if [ "$has_admin_key" -eq 1 ] && [ "$has_admin_host" -eq 0 ]; then
-            echo "::error::ADMIN_ACCESS_KEY is set but ADMIN_APP_HOST/ADMIN_APP_URL is empty in production Environment secrets."
-            exit 1
-          fi
-
-          if [ "$has_admin_key" -eq 1 ] && [ "$has_allowlist" -eq 0 ]; then
-            echo "::error::ADMIN_ACCESS_KEY is set but ADMIN_ALLOWED_EMAILS is empty in production Environment secrets."
-            exit 1
-          fi
-
-          if [ "$has_admin_host" -eq 1 ] && [ "$has_allowlist" -eq 0 ]; then
-            echo "::warning::ADMIN_APP_HOST/ADMIN_APP_URL is set but ADMIN_ALLOWED_EMAILS is empty; admin access will be denied for everyone."
-          fi
-
-      - name: Check optional runtime feature secrets
-        env:
-          AUTH_EMAIL_FROM: ${{ secrets.AUTH_EMAIL_FROM }}
-          AUTH_SMTP_HOST: ${{ secrets.AUTH_SMTP_HOST }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          DOMAIN_EVENTS_WORKER_SECRET: ${{ secrets.DOMAIN_EVENTS_WORKER_SECRET }}
-          HYVOR_TALK_DATA_API_KEY: ${{ secrets.HYVOR_TALK_DATA_API_KEY }}
-          HYVOR_TALK_CONSOLE_API_KEY: ${{ secrets.HYVOR_TALK_CONSOLE_API_KEY }}
-        run: |
-          has_smtp=0
-          has_telegram=0
-
-          if [ -n "${AUTH_EMAIL_FROM//[[:space:]]/}" ] && [ -n "${AUTH_SMTP_HOST//[[:space:]]/}" ]; then
-            has_smtp=1
-          fi
-
-          if [ -n "${TELEGRAM_BOT_TOKEN//[[:space:]]/}" ] && [ -n "${TELEGRAM_CHAT_ID//[[:space:]]/}" ]; then
-            has_telegram=1
-          fi
-
-          if [ "$has_smtp" -eq 0 ] && [ "$has_telegram" -eq 0 ]; then
-            echo "::warning::No OTP delivery channel is configured for production. Deploy can proceed, but auth codes will fail at runtime unless SMTP or Telegram secrets are added."
-          fi
-
-          if [ -z "${DOMAIN_EVENTS_WORKER_SECRET//[[:space:]]/}" ]; then
-            echo "::warning::DOMAIN_EVENTS_WORKER_SECRET is not configured for production. Domain-event worker calls will be denied."
-          fi
-
-          if [ -z "${HYVOR_TALK_DATA_API_KEY//[[:space:]]/}" ] || [ -z "${HYVOR_TALK_CONSOLE_API_KEY//[[:space:]]/}" ]; then
-            echo "::warning::Hyvor API secrets are incomplete for production. Hyvor-backed comment operations may be disabled."
-          fi
-
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Authenticate Docker to Yandex Container Registry
-        uses: yc-actions/yc-cr-login@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          yc-sa-json-credentials: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
-
-      - name: Build and push linux/amd64 image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile
-          platforms: linux/amd64
-          provenance: false
-          push: true
-          tags: ${{ env.IMAGE }}
-
-      - name: Deploy new Serverless Container revision
-        id: deploy
-        uses: yc-actions/yc-sls-container-deploy@v4
-        with:
-          yc-sa-json-credentials: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
-          container-name: ${{ env.YC_CONTAINER_NAME }}
-          folder-id: ${{ env.YC_FOLDER_ID }}
-          revision-service-account-id: ${{ env.YC_SERVICE_ACCOUNT_ID }}
-          revision-cores: 1
-          revision-memory: 512Mb
-          revision-core-fraction: 100
-          revision-concurrency: 8
-          revision-execution-timeout: 30
-          revision-image-url: ${{ env.IMAGE }}
-          revision-network-id: ${{ env.YC_NETWORK_ID }}
-          revision-env: |
-            APP_ENV=production
-            GIT_COMMIT=${{ github.sha }}
-            AUTH_APP_URL=https://vnutri.live
-            AUTH_DATABASE_URL=${{ secrets.AUTH_DATABASE_URL }}
-            AUTH_DATABASE_SSL=false
-            DOMAIN_EVENTS_WORKER_SECRET=${{ secrets.DOMAIN_EVENTS_WORKER_SECRET }}
-            HYVOR_TALK_WEBSITE_ID=${{ vars.HYVOR_TALK_WEBSITE_ID || '15244' }}
-            HYVOR_TALK_DATA_API_KEY=${{ secrets.HYVOR_TALK_DATA_API_KEY }}
-            HYVOR_TALK_CONSOLE_API_KEY=${{ secrets.HYVOR_TALK_CONSOLE_API_KEY }}
-            AUTH_EMAIL_FROM=${{ secrets.AUTH_EMAIL_FROM }}
-            AUTH_SMTP_HOST=${{ secrets.AUTH_SMTP_HOST }}
-            AUTH_SMTP_PORT=${{ secrets.AUTH_SMTP_PORT }}
-            AUTH_SMTP_SECURE=${{ secrets.AUTH_SMTP_SECURE }}
-            AUTH_SMTP_USERNAME=${{ secrets.AUTH_SMTP_USERNAME }}
-            AUTH_SMTP_PASSWORD=${{ secrets.AUTH_SMTP_PASSWORD }}
-            AUTH_SMTP_HELO_HOST=${{ secrets.AUTH_SMTP_HELO_HOST }}
-            TELEGRAM_BOT_TOKEN=${{ secrets.TELEGRAM_BOT_TOKEN }}
-            TELEGRAM_CHAT_ID=${{ secrets.TELEGRAM_CHAT_ID }}
-            ADMIN_APP_HOST=${{ secrets.ADMIN_APP_HOST }}
-            ADMIN_APP_URL=${{ secrets.ADMIN_APP_URL }}
-            ADMIN_ALLOWED_EMAILS=${{ secrets.ADMIN_ALLOWED_EMAILS }}
-            ADMIN_ACCESS_KEY=${{ secrets.ADMIN_ACCESS_KEY }}
-
-      - name: Smoke check production health
+          node-version: 22
+          cache: yarn
+      - run: corepack enable
+      - run: yarn install --immutable
+      - run: yarn lint
+      - run: yarn exec tsc --noEmit
+      - run: yarn test:integration
+      - run: yarn build
+      - name: Assemble standalone release
         run: |
-          curl --fail --show-error --silent --location --retry 5 --retry-delay 3 \
-            --output /tmp/production-health.json \
-            https://vnutri.live/api/health
+          mkdir -p release/.next
+          cp -R .next/standalone/. release/
+          cp -R .next/static release/.next/static
+          cp -R public release/public
+          tar -czf release.tar.gz -C release .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: production-release
+          path: release.tar.gz
+          if-no-files-found: error
+          retention-days: 1
 
-          node <<'NODE'
-          const fs = require("node:fs");
-          const response = JSON.parse(fs.readFileSync("/tmp/production-health.json", "utf8"));
-
-          const checks = [
-            ["status", response.status === "ok"],
-            ["db", response.db === "ok"],
-            ["appEnv", response.appEnv === "production"],
-            ["migration", typeof response.migration === "string" && response.migration.length > 0],
-          ];
-
-          const failedChecks = checks
-            .filter(([, passed]) => !passed)
-            .map(([name]) => name);
-
-          if (failedChecks.length > 0) {
-            console.error(`::error::Production health check failed: ${failedChecks.join(", ")}`);
-            process.exit(1);
-          }
-
-          console.log(`Production health is ok: env=${response.appEnv}, db=${response.db}, migration=${response.migration}, commit=${response.commit || "unknown"}.`);
-          NODE
+  deploy:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: production-release
+      - name: Configure SSH
+        env:
+          BEGET_DEPLOY_KEY: ${{ secrets.BEGET_DEPLOY_KEY }}
+        run: |
+          test -n "$BEGET_DEPLOY_KEY" || { echo 'Missing BEGET_DEPLOY_KEY'; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$BEGET_DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H 62.113.104.232 >> ~/.ssh/known_hosts
+      - name: Deploy release
+        run: |
+          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes vnutri-deploy@62.113.104.232 "release $GITHUB_SHA" < release.tar.gz
+      - name: Verify production health
+        run: |
+          curl --fail --show-error --silent --retry 5 --retry-delay 3 \
+            https://vnutri.vadimzaripov.ru/api/health | node -e '
+              let data = "";
+              process.stdin.on("data", chunk => data += chunk);
+              process.stdin.on("end", () => {
+                const health = JSON.parse(data);
+                if (health.status !== "ok" || health.db !== "ok" || health.appEnv !== "production") {
+                  console.error("Production health check failed", health);
+                  process.exit(1);
+                }
+              });
+            '
