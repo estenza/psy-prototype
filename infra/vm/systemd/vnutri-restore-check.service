@@ -7,5 +7,5 @@ After=network-online.target postgresql.service
 Type=oneshot
 User=root
 Group=root
-WorkingDirectory=/opt/vnutri/app
-ExecStart=/opt/vnutri/app/scripts/server/test-restore-postgres.sh
+WorkingDirectory=/opt/vnutri/current
+ExecStart=/opt/vnutri/current/scripts/server/test-restore-postgres.sh

@@ -2,9 +2,19 @@
 set -euo pipefail
 
 BACKUP_ENV_FILE="${BACKUP_ENV_FILE:-/etc/vnutri/backup.env}"
+APP_ENV_FILE="${APP_ENV_FILE:-/etc/vnutri/app.env}"
 LOG_FILE="${LOG_FILE:-/var/log/vnutri/restore-check.log}"
+POSTGRES_OS_USER="${POSTGRES_OS_USER:-postgres}"
 TEST_DB="${TEST_DB:-vnutri_restore_test}"
 KEEP_DB="false"
+
+run_postgres() {
+  if [[ "$(id -un)" == "$POSTGRES_OS_USER" ]]; then
+    "$@"
+  else
+    sudo -u "$POSTGRES_OS_USER" "$@"
+  fi
+}
 
 log() {
   printf '[test-restore-postgres] %s\n' "$*" | tee -a "$LOG_FILE"
@@ -32,17 +42,38 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -f "$BACKUP_ENV_FILE" ]] || die "Missing backup env file: $BACKUP_ENV_FILE"
+[[ -f "$APP_ENV_FILE" ]] || die "Missing app env file: $APP_ENV_FILE"
 
 set -a
 # shellcheck disable=SC1090
 source "$BACKUP_ENV_FILE"
 set +a
+set -a
+# This file is read only to protect the live database name. No app credentials are used.
+# shellcheck disable=SC1090
+source "$APP_ENV_FILE"
+set +a
 
 [[ -n "${VNUTRI_BACKUP_BUCKET:-}" ]] || die "VNUTRI_BACKUP_BUCKET is required."
 [[ -n "${S3_ENDPOINT_URL:-}" ]] || die "S3_ENDPOINT_URL is required."
+[[ "$TEST_DB" =~ ^[a-zA-Z0-9_]+_restore_test$ ]] || die "TEST_DB must end in _restore_test. Refusing destructive operation."
+PRODUCTION_DB_NAME="${VNUTRI_DB_NAME:-}"
+PROTECTED_DB_NAMES=()
+if [[ -n "$PRODUCTION_DB_NAME" ]]; then PROTECTED_DB_NAMES+=("$PRODUCTION_DB_NAME"); fi
+if [[ -n "${AUTH_DATABASE_URL:-}" ]]; then
+  URL_DB_NAME="$(node -e 'try { const u = new URL(process.argv[1]); process.stdout.write(decodeURIComponent(u.pathname.replace(/^\//, ""))); } catch { process.exit(2); }' "$AUTH_DATABASE_URL")" \
+    || die "AUTH_DATABASE_URL is not a valid PostgreSQL URL."
+  PROTECTED_DB_NAMES+=("$URL_DB_NAME")
+fi
+[[ ${#PROTECTED_DB_NAMES[@]} -gt 0 ]] || die "Set VNUTRI_DB_NAME or AUTH_DATABASE_URL in app.env to protect the production database."
+for protected_database in "${PROTECTED_DB_NAMES[@]}"; do
+  [[ "$TEST_DB" != "$protected_database" ]] || die "TEST_DB matches the production database. Refusing to drop it."
+done
 
 PREFIX="${VNUTRI_BACKUP_PREFIX:-postgres}"
-WORK_DIR="$(mktemp -d)"
+WORK_DIR="$(mktemp -d "${VNUTRI_RESTORE_TMP_ROOT:-/var/tmp}/vnutri-restore.XXXXXX")"
+chown "$POSTGRES_OS_USER" "$WORK_DIR"
+chmod 0700 "$WORK_DIR"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
 latest_key="$(
@@ -61,23 +92,25 @@ log "Downloading ${latest_key}"
 aws --endpoint-url "$S3_ENDPOINT_URL" s3 cp \
   "s3://${VNUTRI_BACKUP_BUCKET}/${PREFIX}/${latest_key}" "$local_dump" \
   >/dev/null
+chown "$POSTGRES_OS_USER" "$local_dump"
+chmod 0600 "$local_dump"
 
 log "Recreating test database ${TEST_DB}"
-sudo -u postgres dropdb --if-exists "$TEST_DB"
-sudo -u postgres createdb "$TEST_DB"
+run_postgres dropdb --if-exists "$TEST_DB"
+run_postgres createdb "$TEST_DB"
 
 log "Restoring backup into ${TEST_DB}"
-sudo -u postgres pg_restore --no-owner --no-acl --dbname "$TEST_DB" "$local_dump"
+run_postgres pg_restore --no-owner --no-acl --dbname "$TEST_DB" "$local_dump"
 
 log "Checking restored tables"
 print_table_count() {
   local table_name="$1"
   local exists
-  exists="$(sudo -u postgres psql -Atqc "SELECT to_regclass('public.${table_name}') IS NOT NULL;" -d "$TEST_DB")"
+  exists="$(run_postgres psql -Atqc "SELECT to_regclass('public.${table_name}') IS NOT NULL;" -d "$TEST_DB")"
 
   if [[ "$exists" == "t" ]]; then
     local row_count
-    row_count="$(sudo -u postgres psql -Atqc "SELECT COUNT(*) FROM public.${table_name};" -d "$TEST_DB")"
+    row_count="$(run_postgres psql -Atqc "SELECT COUNT(*) FROM public.${table_name};" -d "$TEST_DB")"
     log "${table_name}=${row_count}"
   else
     log "${table_name}=missing"
@@ -91,7 +124,7 @@ print_table_count specialist_applications
 
 if [[ "$KEEP_DB" != "true" ]]; then
   log "Dropping test database ${TEST_DB}"
-  sudo -u postgres dropdb "$TEST_DB"
+  run_postgres dropdb "$TEST_DB"
 else
   log "Keeping test database ${TEST_DB}"
 fi

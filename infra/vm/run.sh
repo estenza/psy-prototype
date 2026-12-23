@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/vnutri/app}"
+APP_DIR="${APP_DIR:-/opt/vnutri/current}"
 APP_ENV_FILE="${APP_ENV_FILE:-/etc/vnutri/app.env}"
 
 cd "$APP_DIR"

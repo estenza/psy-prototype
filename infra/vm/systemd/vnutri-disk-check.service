@@ -5,5 +5,5 @@ Description=vnutri disk usage check
 Type=oneshot
 User=root
 Group=root
-WorkingDirectory=/opt/vnutri/app
-ExecStart=/opt/vnutri/app/scripts/server/check-disk.sh
+WorkingDirectory=/opt/vnutri/current
+ExecStart=/opt/vnutri/current/scripts/server/check-disk.sh

@@ -27,6 +27,7 @@ set +a
 [[ -n "${AUTH_DATABASE_URL:-}" ]] || die "AUTH_DATABASE_URL is required."
 [[ -n "${VNUTRI_BACKUP_BUCKET:-}" ]] || die "VNUTRI_BACKUP_BUCKET is required."
 [[ -n "${S3_ENDPOINT_URL:-}" ]] || die "S3_ENDPOINT_URL is required."
+[[ -d "$(dirname "$LOG_FILE")" ]] || mkdir -p "$(dirname "$LOG_FILE")"
 
 LOCAL_DIR="${VNUTRI_BACKUP_LOCAL_DIR:-/var/backups/vnutri/postgres}"
 PREFIX="${VNUTRI_BACKUP_PREFIX:-postgres}"
@@ -49,9 +50,10 @@ aws --endpoint-url "$S3_ENDPOINT_URL" s3 cp \
   >/dev/null
 
 log "Pruning local dumps, keeping latest 2"
-find "$LOCAL_DIR" -maxdepth 1 -type f -name 'vnutri-*.dump' -print \
-  | sort \
-  | head -n -2 \
-  | xargs -r rm -f
+shopt -s nullglob
+LOCAL_DUMPS=("$LOCAL_DIR"/vnutri-*.dump)
+for ((index = 0; index < ${#LOCAL_DUMPS[@]} - 2; index += 1)); do
+  rm -f -- "${LOCAL_DUMPS[$index]}"
+done
 
 log "Backup completed: ${FILENAME}"

@@ -4,7 +4,7 @@
 # VM strategy is explicitly revived and separately approved.
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/vnutri/app}"
+APP_DIR="${APP_DIR:-/opt/vnutri/current}"
 APP_ENV_FILE="${APP_ENV_FILE:-/etc/vnutri/app.env}"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/vnutri/pre-import}"
 REQUIRED_MIGRATION="${REQUIRED_MIGRATION:-0015_specialist_contact_links}"
