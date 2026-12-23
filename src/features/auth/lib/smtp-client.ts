@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import net from "node:net";
 import tls from "node:tls";
+import { isSmtpAuthenticationTransportSecure } from "@/features/auth/lib/smtp-transport-policy";
 
 type SocketLike = net.Socket | tls.TLSSocket;
 
@@ -388,6 +389,10 @@ export async function sendEmailViaSmtp({
 
     let ehloResponse = await sendEhlo(connection, heloHost);
     let capabilities = parseCapabilities(ehloResponse.lines);
+
+    if (username && !isSmtpAuthenticationTransportSecure({ secureConnection: secure, capabilities })) {
+      throw new Error("SMTP authentication requires TLS or STARTTLS.");
+    }
 
     if (!secure && capabilities.includes("STARTTLS")) {
       connection.writeLine("STARTTLS");
