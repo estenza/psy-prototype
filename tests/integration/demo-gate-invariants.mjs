@@ -28,11 +28,20 @@ test("demo gate preserves public reads and blocks every public mutation", () => 
 });
 
 test("public host exposes only approved read paths", () => {
-  for (const pathname of ["/", "/posts/demo-1", "/u/demo-user", "/demo-user", "/psychologists", "/search", "/api/posts", "/api/comments", "/api/search", "/avatar-assets/head_round.svg"]) {
+  for (const pathname of ["/", "/posts/demo-1", "/u/demo-user", "/demo-user", "/psychologists", "/search", "/profile", "/for-psychologists", "/api/posts", "/api/comments", "/api/search", "/avatar-assets/head_round.svg"]) {
     assert.equal(decide("demo.vnutri.invalid", "GET", null, pathname).allowed, true, pathname);
   }
-  for (const pathname of ["/create-topic", "/notifications", "/profile", "/settings", "/for-psychologists", "/api/auth/me", "/api/notifications", "/api/reports", "/api/domain-events/process"]) {
+  for (const pathname of ["/create-topic", "/notifications", "/settings", "/api/auth/me", "/api/notifications", "/api/reports", "/api/domain-events/process"]) {
     assert.equal(decide("demo.vnutri.invalid", "GET", null, pathname).reason, "private-surface", pathname);
+  }
+});
+
+test("new public previews remain read-only, including with a valid session cookie", () => {
+  for (const pathname of ["/profile", "/for-psychologists"]) {
+    assert.equal(decide("demo.vnutri.invalid", "GET", null, pathname).area, "public");
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      assert.equal(decide("demo.vnutri.invalid", method, null, pathname).reason, "read-only");
+    }
   }
 });
 

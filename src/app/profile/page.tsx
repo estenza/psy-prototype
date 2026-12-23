@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ProfilePageContent } from "@/features/auth/components/profile-page-content";
 import { listAuthorPublishedComments } from "@/features/comments/lib/comments-service";
@@ -9,8 +10,16 @@ import {
   listAuthorFollowers,
   listAuthorFollowing,
 } from "@/features/social/lib/follows-repository";
+import { getDemoProfilePreview } from "@/features/auth/lib/demo-profile-preview";
+import { isPublicDemoHost } from "@/lib/demo-runtime";
 
 export default async function ProfilePage() {
+  if (isPublicDemoHost((await headers()).get("host"))) {
+    const preview = await getDemoProfilePreview("community");
+    if (!preview) redirect("/");
+    return <ProfilePageContent {...preview} />;
+  }
+
   const currentUser = await getCurrentUser();
 
   if (!currentUser) {

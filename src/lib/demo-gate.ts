@@ -25,6 +25,8 @@ const PUBLIC_PAGE_PATHS = new Set([
   "/",
   "/psychologists",
   "/search",
+  "/profile",
+  "/for-psychologists",
   "/community-guidelines",
   "/contacts",
   "/cookies",
@@ -38,7 +40,7 @@ const PUBLIC_PAGE_PATHS = new Set([
 const PRIVATE_TOP_LEVEL_PATHS = new Set([
   "access", "admin", "bookmarks", "complete-profile", "create-topic", "drafts",
   "forgot-password", "notifications", "profile", "reset-password", "settings",
-  "sign-in", "sign-up", "for-psychologists",
+  "sign-in", "sign-up",
 ]);
 
 function isPublicReadPath(pathname: string) {

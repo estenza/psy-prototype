@@ -15,7 +15,7 @@ import { AuthRequiredProvider } from "@/features/auth/components/auth-required-p
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 import { getAppEnvironment } from "@/lib/app-env";
 import { buildPublicAppUrl } from "@/lib/app-url";
-import { normalizeHost } from "@/features/admin/lib/admin-console";
+import { isPublicDemoHost } from "@/lib/demo-runtime";
 import { APP_THEME_COOKIE_NAME } from "@/components/theme/theme-constants";
 import "./globals.css";
 
@@ -93,11 +93,13 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const appEnvironment = getAppEnvironment();
-  const currentUser = await getCurrentUser({
-    completeSkippableUserOnboarding: false,
-  });
   const cookieStore = await cookies();
   const requestHeaders = await headers();
+  const demoMode = process.env.DEMO_MODE === "true";
+  const demoPublicRequest = isPublicDemoHost(requestHeaders.get("host"));
+  const currentUser = demoPublicRequest
+    ? null
+    : await getCurrentUser({ completeSkippableUserOnboarding: false });
   const themeCookie = cookieStore.get(APP_THEME_COOKIE_NAME)?.value;
   const cookieConsentValue = cookieStore.get(COOKIE_CONSENT_COOKIE_NAME)?.value;
   const initialCookieConsent: CookieConsentValue | null =
@@ -109,10 +111,6 @@ export default async function RootLayout({
       ? themeCookie
       : "light";
   const initialTheme = initialThemePreference === "dark" ? "dark" : "light";
-  const demoMode = process.env.DEMO_MODE === "true";
-  const demoPublicRequest = demoMode
-    && normalizeHost(requestHeaders.get("host")) === normalizeHost(process.env.DEMO_PUBLIC_HOST);
-
   return (
     <html
       lang={APP_LANGUAGE}

@@ -15,6 +15,7 @@ type ProfileHeaderActionsProps = {
   userHandle: string;
   userId: string;
   viewerIsOwner: boolean;
+  demoReadOnly?: boolean;
 };
 
 export function ProfileHeaderActions({
@@ -27,13 +28,14 @@ export function ProfileHeaderActions({
   userHandle,
   userId,
   viewerIsOwner,
+  demoReadOnly = false,
 }: ProfileHeaderActionsProps) {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   return (
     <>
       <div className="pointer-events-auto flex items-center justify-end gap-2">
-        {viewerIsOwner ? (
+        {viewerIsOwner && !demoReadOnly ? (
           <button
             type="button"
             className={buttonClassName({
@@ -47,15 +49,15 @@ export function ProfileHeaderActions({
           </button>
         ) : null}
 
-        <ProfileMoreMenu
+        {!demoReadOnly ? <ProfileMoreMenu
           profilePath={profilePath}
           userHandle={userHandle}
           userId={userId}
           viewerIsOwner={viewerIsOwner}
-        />
+        /> : null}
       </div>
 
-      {viewerIsOwner ? (
+      {viewerIsOwner && !demoReadOnly ? (
         <ProfileEditModal
           avatarSeed={avatarSeed}
           avatarSourceUrl={avatarSourceUrl}

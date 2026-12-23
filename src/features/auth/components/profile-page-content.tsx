@@ -1,4 +1,5 @@
 import { AccountSectionShell } from "@/components/layout/account-section-shell";
+import { DemoReadonlyNotice } from "@/components/layout/demo-readonly-notice";
 import { HistoryPageHeader } from "@/components/layout/history-page-header";
 import { ProfileActivityTabs } from "@/features/auth/components/profile-activity-tabs";
 import { ProfileFollowPanel } from "@/features/auth/components/profile-follow-panel";
@@ -32,6 +33,7 @@ type ProfilePrimaryColumnProps = {
   replies: ProfileCommentItem[];
   user: AuthUser;
   viewerIsOwner: boolean;
+  demoReadOnly?: boolean;
 };
 
 export function ProfilePrimaryColumn({
@@ -43,6 +45,7 @@ export function ProfilePrimaryColumn({
   replies,
   user,
   viewerIsOwner,
+  demoReadOnly = false,
 }: ProfilePrimaryColumnProps) {
   const isVerifiedSpecialist = user.role === "specialist"
     && user.specialistStatus === "verified";
@@ -50,6 +53,12 @@ export function ProfilePrimaryColumn({
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-2">
+      {demoReadOnly ? (
+        <DemoReadonlyNotice
+          title="Синтетический профиль"
+          description="Это демонстрационные данные. Просмотр доступен, изменения, подписки и внешние контакты отключены."
+        />
+      ) : null}
       <section className="surface-elevated overflow-hidden rounded-[28px]">
         <div className="relative p-4 min-[480px]:p-6">
           <div className="flex flex-col gap-4">
@@ -94,8 +103,10 @@ export function ProfilePrimaryColumn({
                     userHandle={user.displayName}
                     userId={user.id}
                     viewerIsOwner={viewerIsOwner}
+                    demoReadOnly={demoReadOnly}
                   />
                 )}
+                demoReadOnly={demoReadOnly}
               >
                 {profileDescription && user.role !== "specialist" ? (
                   <p className="pt-4 whitespace-pre-wrap type-body text-[var(--label-primary)]">
@@ -129,6 +140,7 @@ export function ProfilePrimaryColumn({
           specialistTelegramUrl={user.specialistTelegramUrl}
           specialistMaxUrl={user.specialistMaxUrl}
           specialistWhatsappUrl={user.specialistWhatsappUrl}
+          readOnly={demoReadOnly}
         />
       ) : null}
 
@@ -143,19 +155,24 @@ export function ProfilePrimaryColumn({
   );
 }
 
-export function ProfilePageContent(props: ProfilePrimaryColumnProps) {
+type ProfilePageContentProps = ProfilePrimaryColumnProps & {
+  activeSection?: "profile" | "for-psychologists" | null;
+  sectionTitle?: string;
+};
+
+export function ProfilePageContent(props: ProfilePageContentProps) {
   return (
     <AccountSectionShell
-      activeSection={props.viewerIsOwner ? "profile" : null}
+      activeSection={props.activeSection ?? (props.viewerIsOwner ? "profile" : null)}
       contentClassName="flex w-full min-w-0 flex-col gap-0"
       header={
         <HistoryPageHeader
           alwaysUseFallback
           fallbackHref={props.returnFallbackHref ?? "/"}
           hideBackOnMobile={props.viewerIsOwner}
-          title={props.user.role === "specialist"
+          title={props.sectionTitle ?? (props.user.role === "specialist"
             ? "Профиль специалиста"
-            : "Профиль"}
+            : "Профиль")}
         />
       }
       sectionClassName="w-full min-w-0"

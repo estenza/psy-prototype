@@ -17,6 +17,7 @@ import { UserAvatar } from "@/features/auth/components/user-avatar";
 import { buildOwnProfilePath } from "@/features/auth/lib/profile";
 import { rememberSettingsReturnPath } from "@/features/auth/lib/settings-return-path";
 import { buildCreateTopicHref } from "@/features/topic-creation/lib/create-topic-navigation";
+import { isPublicDemoBrowser } from "@/lib/demo-runtime";
 import type { NavigationItem, NavigationItemKey } from "@/types/navigation";
 
 type MenuColumnProps = {
@@ -97,7 +98,7 @@ export function MenuColumn({
   ) {
     const href = item.key === "profile" ? profileHref : item.href;
 
-    if (item.requiresAuth && !user) {
+    if (item.requiresAuth && !user && !isPublicDemoBrowser()) {
       event.preventDefault();
       openAuthModal({
         methodTitle: getNavigationAuthModalTitle(item.key),

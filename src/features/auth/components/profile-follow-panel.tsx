@@ -19,6 +19,7 @@ type ProfileFollowPanelProps = {
   profilePath: string;
   userHandle: string;
   viewerIsOwner: boolean;
+  demoReadOnly?: boolean;
 };
 
 type AuthorFollowResponse = {
@@ -51,6 +52,7 @@ export function ProfileFollowPanel({
   profilePath,
   userHandle,
   viewerIsOwner,
+  demoReadOnly = false,
 }: ProfileFollowPanelProps) {
   const { runIfAuthorized } = useAuthRequiredAction();
   const [summary, setSummary] = useState(initialSummary);
@@ -140,7 +142,7 @@ export function ProfileFollowPanel({
         </ProfileTextLink>
       </div>
 
-      {!viewerIsOwner || actionSlot ? (
+      {!demoReadOnly && (!viewerIsOwner || actionSlot) ? (
         <div className="mt-4 flex w-full max-w-[360px] items-center gap-2">
           {!viewerIsOwner ? (
           <button
