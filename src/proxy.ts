@@ -64,6 +64,7 @@ function buildSignInUrl(request: NextRequest) {
 export function proxy(request: NextRequest) {
   const requestHost = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host;
   const adminConsoleRequest = isAdminConsoleHost(requestHost);
+  const adminRoute = isAdminRoute(request.nextUrl.pathname);
 
   function withNoIndex(response: NextResponse) {
     if (adminConsoleRequest) {
@@ -72,45 +73,32 @@ export function proxy(request: NextRequest) {
     return response;
   }
 
-  // Non-admin host: block admin routes
+  // Admin routes stay private when the console shares the public host.
   if (!adminConsoleRequest) {
-    if (isAdminRoute(request.nextUrl.pathname)) {
+    if (adminRoute) {
       return new NextResponse("Access denied", { status: 404 });
     }
     return NextResponse.next();
   }
 
-  // Admin host: always pass through static assets, auth API, and the sign-in page
+  // Shared public routes and authentication endpoints must remain available.
   if (
     ADMIN_ALLOWED_EXACT_PATHS.has(request.nextUrl.pathname)
     || request.nextUrl.pathname.startsWith("/_next/")
     || request.nextUrl.pathname.startsWith("/api/auth/")
     || isAdminAuthPagePath(request.nextUrl.pathname)
   ) {
-    return withNoIndex(NextResponse.next());
+    const response = NextResponse.next();
+    return isAdminAuthPagePath(request.nextUrl.pathname)
+      ? withNoIndex(response)
+      : response;
   }
 
-  const hasSession = Boolean(
-    request.cookies.get(SESSION_COOKIE_NAME)?.value?.trim(),
-  );
-
-  if (request.nextUrl.pathname === "/") {
-    return withNoIndex(
-      hasSession
-        ? NextResponse.redirect(new URL("/admin/users", request.url))
-        : NextResponse.redirect(buildSignInUrl(request)),
-    );
+  if (!adminRoute) {
+    return NextResponse.next();
   }
 
-  if (!isAllowedAdminPath(request.nextUrl.pathname)) {
-    if (isApiPath(request.nextUrl.pathname)) {
-      return withNoIndex(
-        NextResponse.json({ error: "Not found" }, { status: 404 }),
-      );
-    }
-
-    return withNoIndex(new NextResponse("Not found", { status: 404 }));
-  }
+  const hasSession = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value?.trim());
 
   // Admin host: no session → redirect to sign-in (or 401 for API)
   if (!hasSession) {
@@ -126,6 +114,14 @@ export function proxy(request: NextRequest) {
   if (isAllowedAdminPath(request.nextUrl.pathname)) {
     return withNoIndex(NextResponse.next());
   }
+
+  if (isApiPath(request.nextUrl.pathname)) {
+    return withNoIndex(
+      NextResponse.json({ error: "Not found" }, { status: 404 }),
+    );
+  }
+
+  return withNoIndex(new NextResponse("Not found", { status: 404 }));
 }
 
 export const config = {
