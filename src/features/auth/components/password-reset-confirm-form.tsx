@@ -88,24 +88,24 @@ export function PasswordResetConfirmForm({
   }
 
   return (
-    <div className="surface-primary border-separator w-full max-w-[460px] rounded-[28px] border px-5 py-6 shadow-[0_24px_80px_rgba(15,23,42,0.08)] sm:px-7">
+    <div className="surface-primary border-separator w-full max-w-[460px] rounded-[28px] border px-5 py-6 min-[480px]:px-7">
       <div className="flex flex-col gap-3">
-        <h1 className="font-helvetica text-[28px] font-bold leading-none text-[var(--label-primary)]">
+        <h1 className="type-h1 font-bold text-label-primary">
           Новый пароль
         </h1>
-        <p className="text-[14px] leading-6 text-[var(--label-secondary)]">
+        <p className="type-caption text-[var(--label-secondary)]">
           Задайте новый пароль для входа. После сохранения старые сессии будут
           завершены, и войти можно будет только с новым паролем.
         </p>
       </div>
 
       {!tokenValid ? (
-        <div className="mt-6 rounded-2xl bg-[color-mix(in_srgb,var(--accent-critical)_10%,white)] px-4 py-4 text-[14px] leading-6 text-[var(--label-primary)]">
+        <div className="feedback-critical-surface type-caption mt-6 rounded-2xl px-4 py-4">
           <p>Ссылка для восстановления недействительна или уже истекла.</p>
           <p className="mt-2">
             <Link
               href="/forgot-password"
-              className="font-semibold underline underline-offset-4"
+              className="app-link-underline-always font-semibold"
             >
               Запросить новую ссылку
             </Link>
@@ -114,12 +114,12 @@ export function PasswordResetConfirmForm({
       ) : null}
 
       {successMessage ? (
-        <div className="mt-6 rounded-2xl bg-[color-mix(in_srgb,var(--accent-primary)_10%,white)] px-4 py-4 text-[14px] leading-6 text-[var(--label-primary)]">
+        <div className="feedback-primary-surface type-caption mt-6 rounded-2xl px-4 py-4">
           <p>{successMessage}</p>
           <p className="mt-2">
             <Link
               href="/sign-in"
-              className="font-semibold underline underline-offset-4"
+              className="app-link-underline-always font-semibold"
             >
               Перейти ко входу
             </Link>
@@ -159,13 +159,13 @@ export function PasswordResetConfirmForm({
           />
 
           {fieldErrors.token ? (
-            <div className="rounded-2xl bg-[color-mix(in_srgb,var(--accent-critical)_10%,white)] px-4 py-3 text-[13px] leading-5 text-[var(--accent-critical)]">
+            <div className="feedback-critical-surface type-caption rounded-2xl px-4 py-3">
               {fieldErrors.token}
             </div>
           ) : null}
 
           {formError ? (
-            <div className="rounded-2xl bg-[color-mix(in_srgb,var(--accent-critical)_10%,white)] px-4 py-3 text-[13px] leading-5 text-[var(--accent-critical)]">
+            <div className="feedback-critical-surface type-caption rounded-2xl px-4 py-3">
               {formError}
             </div>
           ) : null}
@@ -173,19 +173,20 @@ export function PasswordResetConfirmForm({
           <Button
             type="submit"
             variant="primary"
-            size="lg"
-            className="mt-2 w-full !rounded-full"
+            size="md"
+          className="mt-2 w-full"
             disabled={isSubmitting}
+            isLoading={isSubmitting}
           >
-            {isSubmitting ? "Сохраняем..." : "Сохранить новый пароль"}
+            Сохранить новый пароль
           </Button>
         </form>
       ) : null}
 
-      <div className="mt-5 text-[14px] leading-6 text-[var(--label-secondary)]">
+      <div className="type-caption mt-5 text-[var(--label-secondary)]">
         <Link
           href="/sign-in"
-          className="font-semibold text-[var(--label-primary)] underline decoration-[color-mix(in_srgb,var(--label-primary)_18%,transparent)] underline-offset-4"
+          className="app-link-underline-always font-semibold text-[var(--label-primary)]"
         >
           Вернуться ко входу
         </Link>

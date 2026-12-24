@@ -1,5 +1,9 @@
+"use client";
+
+import { Input } from "@heroui/react";
 import { forwardRef } from "react";
 import type { InputHTMLAttributes } from "react";
+import { fieldControlInputClassName } from "@/components/ui/field-control";
 
 type TextInputProps = InputHTMLAttributes<HTMLInputElement> & {
   invalid?: boolean;
@@ -12,16 +16,14 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(
     ref,
   ) {
     return (
-      <label
-        className={`field-shell flex items-center rounded-[22px] px-5 py-4 ${shellClassName}`.trim()}
-        data-invalid={invalid ? "true" : undefined}
-      >
-        <input
+      <div className={`${shellClassName}`.trim()}>
+        <Input
           ref={ref}
-          className={`text-label-primary w-full min-w-0 bg-transparent outline-none placeholder:text-[var(--label-tertiary)] ${className}`.trim()}
+          data-invalid={invalid ? "true" : undefined}
+          className={`${fieldControlInputClassName} w-full ${className}`.trim()}
           {...props}
         />
-      </label>
+      </div>
     );
   },
 );

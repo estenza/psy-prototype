@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily local vnutri PostgreSQL backup with optional off-VPS copy
+Wants=postgresql.service
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=vnutri
+Group=vnutri
+WorkingDirectory=/opt/vnutri/ops
+ExecStart=/opt/vnutri/ops/backup-postgres.sh

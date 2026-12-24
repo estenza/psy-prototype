@@ -1,48 +1,39 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buildCommentsCapabilities, getHyvorServerConfig } from "@/features/comments/lib/hyvor-config";
-import { reportHyvorComment } from "@/features/comments/lib/hyvor-api";
+import { getCurrentUser } from "@/features/auth/lib/current-user";
+import { buildReportsErrorResponse } from "@/features/reports/lib/reports-http";
+import { submitContentReport } from "@/features/reports/lib/reports-service";
+import type {
+  ContentReportResponse,
+  CreateContentReportPayload,
+} from "@/features/reports/types";
 
-type ReportPayload = {
-  reason?: string | null;
-};
+export const runtime = "nodejs";
 
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ commentId: string }> },
 ) {
-  const { commentId } = await context.params;
-  const payload = (await request.json()) as ReportPayload;
-  const capabilities = buildCommentsCapabilities(getHyvorServerConfig());
-
-  if (!capabilities.canReport) {
-    return NextResponse.json(
-      {
-        error:
-          "Report actions are intentionally disabled in the custom UI until Hyvor SSO-backed user attribution is available.",
-      },
-      {
-        status: 501,
-      },
-    );
-  }
-
   try {
-    await reportHyvorComment(Number(commentId), payload.reason ?? null);
+    const { commentId } = await context.params;
+    const payload = (await request.json()) as CreateContentReportPayload;
 
-    return NextResponse.json({
+    const result = await submitContentReport({
+      currentUser: await getCurrentUser(),
+      details: payload.details ?? null,
+      reason: payload.reason ?? null,
+      targetId: commentId,
+      targetType: "comment",
+    });
+
+    return NextResponse.json<ContentReportResponse>({
+      duplicate: result.duplicate,
       ok: true,
     });
   } catch (error) {
-    return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Failed to report the comment.",
-      },
-      {
-        status: 502,
-      },
+    return buildReportsErrorResponse(
+      error,
+      "Не удалось отправить жалобу на комментарий.",
+      "api/comments/report",
     );
   }
 }

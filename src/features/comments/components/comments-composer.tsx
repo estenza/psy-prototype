@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { CommentAvatar } from "@/features/comments/components/comment-avatar";
 import { CommentEditor } from "@/features/comments/components/comment-editor";
+import { hasCommentBodyContent } from "@/features/comments/lib/comment-format";
 import type { CommentsViewer } from "@/features/comments/types";
 
 type CommentsComposerProps = {
   viewer: CommentsViewer;
   placeholder: string;
   submitLabel: string;
+  initialValue?: string;
+  showInlineCancel?: boolean;
   submitDisabled: boolean;
   editorDisabled?: boolean;
   disabledReason?: string | null;
@@ -24,6 +26,8 @@ export function CommentsComposer({
   viewer,
   placeholder,
   submitLabel,
+  initialValue = "",
+  showInlineCancel = false,
   submitDisabled,
   editorDisabled = false,
   disabledReason = null,
@@ -33,19 +37,23 @@ export function CommentsComposer({
   onCancel,
   onSubmit,
 }: CommentsComposerProps) {
-  const [draft, setDraft] = useState("");
-  const [isActive, setIsActive] = useState(autoFocus);
+  const [draft, setDraft] = useState(initialValue);
+  const [isActive, setIsActive] = useState(
+    autoFocus || hasCommentBodyContent(initialValue),
+  );
+  void viewer;
 
-  const trimmedDraft = draft.trim();
+  const hasDraft = hasCommentBodyContent(draft);
+  const showEditorTools = isActive || hasDraft || showInlineCancel;
   const canSubmit =
-    !editorDisabled && !submitDisabled && trimmedDraft.length > 0 && !submitting;
+    !editorDisabled && !submitDisabled && hasDraft && !submitting;
 
   async function handleSubmit() {
     if (!canSubmit) {
       return;
     }
 
-    const isSuccessful = await onSubmit(trimmedDraft);
+    const isSuccessful = await onSubmit(draft);
 
     if (!isSuccessful) {
       return;
@@ -53,79 +61,70 @@ export function CommentsComposer({
 
     setDraft("");
     setIsActive(false);
-  }
-
-  function handleCancel() {
-    setDraft("");
-    setIsActive(false);
     onCancel?.();
   }
 
   return (
-    <div className="flex w-full items-start gap-3">
-      <CommentAvatar
-        avatarUrl={viewer.avatarUrl}
-        initials={viewer.initials}
-        name={viewer.displayName}
-        size={compact ? "sm" : "md"}
-      />
+    <div className="flex w-full min-w-0 flex-col gap-3">
+      <div
+        className="relative w-full"
+        onClick={() => {
+          if (editorDisabled) {
+            return;
+          }
 
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div
-          className="w-full"
-          onClick={() => {
-            if (editorDisabled) {
-              return;
+          setIsActive(true);
+        }}
+      >
+        <CommentEditor
+          value={draft}
+          onChange={(nextValue) => {
+            setDraft(nextValue);
+            if (!isActive) {
+              setIsActive(true);
             }
-
-            setIsActive(true);
           }}
-        >
-          <CommentEditor
-            value={draft}
-            onChange={(nextValue) => {
-              setDraft(nextValue);
-              if (!isActive) {
-                setIsActive(true);
-              }
-            }}
-            placeholder={placeholder}
-            disabled={submitting || editorDisabled}
-            compact={compact}
-            autoFocus={autoFocus && !editorDisabled}
-          />
-        </div>
+          placeholder={placeholder}
+          disabled={submitting || editorDisabled}
+          compact={compact}
+          autoFocus={autoFocus && !editorDisabled}
+          showToolbar={showEditorTools}
+          actions={
+            showInlineCancel || hasDraft ? (
+              <>
+                {showInlineCancel ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={onCancel}
+                    disabled={submitting}
+                  >
+                    Отменить
+                  </Button>
+                ) : null}
 
-        {submitDisabled && disabledReason ? (
-          <p className="text-label-tertiary text-[12px] leading-4">
-            {disabledReason}
-          </p>
-        ) : null}
-
-        {isActive || trimmedDraft.length > 0 ? (
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="!rounded-full !px-4 !py-2 text-[13px] font-semibold"
-              onClick={handleCancel}
-              disabled={submitting}
-            >
-              Отмена
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="sm"
-              className="!rounded-full !px-4 !py-2 text-[13px] font-semibold"
-              onClick={handleSubmit}
-              disabled={!canSubmit}
-            >
-              {submitting ? "Отправка..." : submitLabel}
-            </Button>
-          </div>
-        ) : null}
+                {hasDraft ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={handleSubmit}
+                    disabled={!canSubmit}
+                    isLoading={submitting}
+                  >
+                    {submitLabel}
+                  </Button>
+                ) : null}
+              </>
+            ) : null
+          }
+        />
       </div>
+
+      {submitDisabled && disabledReason ? (
+        <p className="type-caption-small text-label-tertiary">
+          {disabledReason}
+        </p>
+      ) : null}
     </div>
   );
 }

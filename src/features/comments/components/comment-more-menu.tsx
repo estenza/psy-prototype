@@ -1,7 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { MoreHorizontalIcon } from "@/components/ui/icons";
+import { useState } from "react";
+import type { ReactNode } from "react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  CircleBanIcon,
+  DeleteOutlineIcon,
+  EditOutlineIcon,
+  FlagIcon,
+} from "@/components/ui/icons";
+import { MoreMenuButton } from "@/components/ui/more-menu-button";
+import { ResponsiveActionMenu } from "@/components/ui/responsive-action-menu";
+import { useAuthClient } from "@/features/auth/components/auth-required-provider";
+import { ContentReportDialog } from "@/features/reports/components/content-report-dialog";
+import type { CreateContentReportPayload } from "@/features/reports/types";
 
 type CommentMoreMenuProps = {
   canReport: boolean;
@@ -9,8 +21,19 @@ type CommentMoreMenuProps = {
   canDelete: boolean;
   isViewerAuthenticated: boolean;
   viewerOwnsComment: boolean;
+  actionRow?: boolean;
+  onDelete: () => Promise<void> | void;
+  onEdit: () => void;
   onBlock: () => void;
-  onReport: () => void;
+  onReport: (payload: Pick<CreateContentReportPayload, "details" | "reason">) => Promise<void> | void;
+};
+
+type CommentMenuItem = {
+  disabled: boolean;
+  icon: ReactNode;
+  id: string;
+  label: string;
+  onSelect: () => void;
 };
 
 export function CommentMoreMenu({
@@ -19,88 +42,157 @@ export function CommentMoreMenu({
   canDelete,
   isViewerAuthenticated,
   viewerOwnsComment,
+  onDelete,
+  onEdit,
   onBlock,
   onReport,
 }: CommentMoreMenuProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
+  const { openAuthModal } = useAuthClient();
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleteSubmitting, setIsDeleteSubmitting] = useState(false);
+  const [deleteErrorMessage, setDeleteErrorMessage] = useState<string | null>(null);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
+  const [isReportSubmitting, setIsReportSubmitting] = useState(false);
+  const [reportErrorMessage, setReportErrorMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    function handlePointerDown(event: PointerEvent) {
-      const eventTarget = event.target;
-
-      if (!(eventTarget instanceof Node)) {
-        return;
-      }
-
-      if (!rootRef.current?.contains(eventTarget)) {
-        setIsOpen(false);
-      }
-    }
-
-    window.addEventListener("pointerdown", handlePointerDown);
-
-    return () => {
-      window.removeEventListener("pointerdown", handlePointerDown);
-    };
-  }, []);
-
-  const items =
+  const items: CommentMenuItem[] =
     isViewerAuthenticated && viewerOwnsComment
       ? [
           {
+            id: "edit",
             label: "Редактировать",
+            icon: <EditOutlineIcon />,
             disabled: !canEdit,
-            onSelect: () => undefined,
+            onSelect: onEdit,
           },
           {
+            id: "delete",
             label: "Удалить",
+            icon: <DeleteOutlineIcon />,
             disabled: !canDelete,
-            onSelect: () => undefined,
+            onSelect: () => {
+              setDeleteErrorMessage(null);
+              setIsDeleteDialogOpen(true);
+            },
           },
         ]
       : [
           {
+            id: "report",
             label: "Пожаловаться",
-            disabled: !canReport,
-            onSelect: onReport,
+            icon: <FlagIcon />,
+            disabled: isViewerAuthenticated ? !canReport : false,
+            onSelect: () => {
+              if (!isViewerAuthenticated) {
+                openAuthModal({
+                  methodTitle: "Войдите, чтобы отправить жалобу",
+                });
+                return;
+              }
+
+              setReportErrorMessage(null);
+              setIsReportDialogOpen(true);
+            },
           },
           {
+            id: "block",
             label: "Заблокировать",
+            icon: <CircleBanIcon />,
             disabled: false,
             onSelect: onBlock,
           },
         ];
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        type="button"
-        className="comment-icon-button text-label-secondary inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
-        onClick={() => setIsOpen((currentState) => !currentState)}
-        aria-label="Открыть меню действий"
-      >
-        <MoreHorizontalIcon />
-      </button>
+    <>
+      <ResponsiveActionMenu
+        ariaLabel="Меню комментария"
+        isOpen={isMenuOpen}
+        onOpenChange={setIsMenuOpen}
+        items={items.map((item) => ({
+          id: item.id,
+          icon: item.icon,
+          isDisabled: item.disabled,
+          label: item.label,
+          onSelect: item.onSelect,
+        }))}
+        popoverClassName="min-w-[188px]"
+        renderTrigger={({ isOpen, isMobile, open }) => (
+          <MoreMenuButton
+            ariaLabel="Открыть меню действий"
+            aria-expanded={isOpen}
+            isTooltipDisabled={isOpen}
+            onPress={isMobile ? open : undefined}
+          />
+        )}
+      />
 
-      {isOpen ? (
-        <div className="surface-elevated border-separator absolute right-0 top-[calc(100%+4px)] z-30 min-w-[188px] rounded-[18px] border p-1 shadow-[0_14px_32px_rgba(0,0,0,0.08)]">
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              className="comment-menu-item w-full justify-start rounded-[14px] px-3 py-2.5 text-left text-[13px] leading-4"
-              disabled={item.disabled}
-              onClick={() => {
-                item.onSelect();
-                setIsOpen(false);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+      {isDeleteDialogOpen ? (
+        <ConfirmDialog
+          title="Удалить комментарий?"
+          description="Восстановить уже не получится"
+          actionLabel="Удалить"
+          errorMessage={deleteErrorMessage}
+          isLoading={isDeleteSubmitting}
+          onClose={() => {
+            if (!isDeleteSubmitting) {
+              setIsDeleteDialogOpen(false);
+              setDeleteErrorMessage(null);
+            }
+          }}
+          onConfirm={() => {
+            setIsDeleteSubmitting(true);
+            setDeleteErrorMessage(null);
+
+            Promise.resolve(onDelete())
+              .then(() => {
+                setIsDeleteDialogOpen(false);
+              })
+              .catch((error: unknown) => {
+                setDeleteErrorMessage(
+                  error instanceof Error
+                    ? error.message
+                    : "Не удалось удалить комментарий.",
+                );
+              })
+              .finally(() => {
+                setIsDeleteSubmitting(false);
+              });
+          }}
+        />
       ) : null}
-    </div>
+
+      {isReportDialogOpen ? (
+        <ContentReportDialog
+          ariaLabel="Пожаловаться на комментарий"
+          errorMessage={reportErrorMessage}
+          isSubmitting={isReportSubmitting}
+          onClose={() => {
+            setIsReportDialogOpen(false);
+            setReportErrorMessage(null);
+          }}
+          onSubmit={(payload) => {
+            setIsReportSubmitting(true);
+            setReportErrorMessage(null);
+
+            Promise.resolve(onReport(payload))
+              .then(() => {
+                setIsReportDialogOpen(false);
+              })
+              .catch((error: unknown) => {
+                setReportErrorMessage(
+                  error instanceof Error
+                    ? error.message
+                    : "Не удалось отправить жалобу.",
+                );
+              })
+              .finally(() => {
+                setIsReportSubmitting(false);
+              });
+          }}
+        />
+      ) : null}
+    </>
   );
 }

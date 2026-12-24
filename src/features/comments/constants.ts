@@ -24,7 +24,7 @@ export const COMMENTS_SORT_OPTIONS: Array<{
 
 export const PROTOTYPE_COMMENTS_VIEWER: CommentsViewer = {
   displayName: "VZ",
-  handle: "@vz",
+  handle: "VZ",
   initials: "VZ",
   avatarUrl: null,
   hyvorUserHtid: null,

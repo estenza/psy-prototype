@@ -1,89 +1,183 @@
 import "server-only";
 
-import { sendEmailViaSmtp } from "@/features/auth/lib/smtp-client";
+import { isProductionLikeEmailRuntime } from "@/lib/email/email-config";
+import { sendEmail } from "@/lib/email/email-service";
+import type { EmailCategory } from "@/lib/email/email-service-types";
+import type { EmailTemplateId } from "@/lib/email/email-templates";
+import type { OtpPurpose } from "@/features/auth/lib/otp";
 
 type SendPasswordResetEmailInput = {
   expiresAt: string;
   resetUrl: string;
   toEmail: string;
+  userId?: string | null;
 };
 
 type SendPasswordResetEmailResult = {
   debugResetUrl?: string;
 };
 
-function getSmtpConfig() {
-  const host = process.env.AUTH_SMTP_HOST?.trim() || "";
-  const port = Number.parseInt(process.env.AUTH_SMTP_PORT?.trim() || "", 10);
-  const username = process.env.AUTH_SMTP_USERNAME?.trim() || "";
-  const password = process.env.AUTH_SMTP_PASSWORD ?? "";
-  const from = process.env.AUTH_EMAIL_FROM?.trim() || "";
-  const heloHost = process.env.AUTH_SMTP_HELO_HOST?.trim() || "localhost";
-  const secure =
-    process.env.AUTH_SMTP_SECURE?.trim() === "true" ||
-    (!Number.isNaN(port) && port === 465);
+type SendSpecialistApplicationReceivedEmailInput = {
+  firstName: string;
+  toEmail: string;
+};
 
-  return {
-    from,
-    heloHost,
-    host,
-    password,
-    port: Number.isNaN(port) ? secure ? 465 : 587 : port,
-    secure,
-    username,
-  };
+type SendSpecialistApplicationRejectionEmailInput = {
+  applicationUrl: string;
+  comment: string;
+  firstName: string;
+  toEmail: string;
+};
+
+type SendSpecialistApplicationApprovalEmailInput = {
+  firstName: string;
+  preferredContactLabel: string;
+  toEmail: string;
+};
+
+type SendEmailChangedEmailInput = {
+  toEmail: string;
+  userId?: string | null;
+};
+
+type SendOTPEmailInput = {
+  adminContext?: boolean;
+  code: string;
+  purpose: OtpPurpose;
+  toEmail: string;
+  userId?: string | null;
+};
+
+type SendOTPEmailResult = {
+  debugOtpCode?: string;
+};
+
+function getOtpTemplate(purpose: OtpPurpose): EmailTemplateId {
+  if (purpose === "sign-up") {
+    return "specialist_application_email_code";
+  }
+
+  if (purpose === "email-change") {
+    return "email_change_otp";
+  }
+
+  return "auth_otp";
 }
 
-function isSmtpConfigured() {
-  const config = getSmtpConfig();
-  return Boolean(config.host && config.from);
+function getOtpCategory(purpose: OtpPurpose): EmailCategory {
+  if (purpose === "sign-up") {
+    return "specialist_application";
+  }
+
+  if (purpose === "email-change") {
+    return "security";
+  }
+
+  return "auth";
+}
+
+function shouldExposeDebugValue(provider: string) {
+  return provider === "console"
+    && !isProductionLikeEmailRuntime();
+}
+
+export async function sendOTPEmail({
+  code,
+  purpose,
+  toEmail,
+  userId,
+}: SendOTPEmailInput): Promise<SendOTPEmailResult> {
+  const result = await sendEmail({
+    category: getOtpCategory(purpose),
+    template: getOtpTemplate(purpose),
+    to: toEmail,
+    userId,
+    variables: { code },
+  });
+
+  return {
+    debugOtpCode: shouldExposeDebugValue(result.provider) ? code : undefined,
+  };
 }
 
 export async function sendPasswordResetEmail({
   expiresAt,
   resetUrl,
   toEmail,
+  userId,
 }: SendPasswordResetEmailInput): Promise<SendPasswordResetEmailResult> {
-  const config = getSmtpConfig();
-  const text = [
-    "Здравствуйте!",
-    "",
-    "Мы получили запрос на восстановление пароля для аккаунта внутри.",
-    "Чтобы задать новый пароль, откройте ссылку:",
-    resetUrl,
-    "",
-    `Ссылка действует до ${new Date(expiresAt).toISOString()} и сработает только один раз.`,
-    "Если это были не вы, просто проигнорируйте это письмо.",
-  ].join("\n");
-
-  if (!isSmtpConfigured()) {
-    if (process.env.NODE_ENV === "production") {
-      throw new Error("Password reset email transport is not configured.");
-    }
-
-    console.info("[auth/password-reset][preview]", {
-      resetUrl,
-      toEmail,
-    });
-
-    return {
-      debugResetUrl: resetUrl,
-    };
-  }
-
-  await sendEmailViaSmtp({
-    from: config.from,
-    fromName: "vnutri.live",
-    heloHost: config.heloHost,
-    host: config.host,
-    password: config.password,
-    port: config.port,
-    secure: config.secure,
-    subject: "Сброс пароля для внутри",
-    text,
+  const result = await sendEmail({
+    category: "auth",
+    template: "password_reset",
     to: toEmail,
-    username: config.username || undefined,
+    userId,
+    variables: {
+      expiresAt: new Date(expiresAt).toISOString(),
+      resetUrl,
+    },
   });
 
-  return {};
+  return {
+    debugResetUrl: shouldExposeDebugValue(result.provider) ? resetUrl : undefined,
+  };
+}
+
+export async function sendSpecialistApplicationReceivedEmail({
+  firstName,
+  toEmail,
+}: SendSpecialistApplicationReceivedEmailInput) {
+  await sendEmail({
+    category: "specialist_application",
+    template: "specialist_application_received",
+    to: toEmail,
+    variables: {
+      name: firstName,
+    },
+  });
+}
+
+export async function sendSpecialistApplicationRejectionEmail({
+  applicationUrl,
+  comment,
+  firstName,
+  toEmail,
+}: SendSpecialistApplicationRejectionEmailInput) {
+  await sendEmail({
+    category: "specialist_application",
+    template: "specialist_application_rejected",
+    to: toEmail,
+    variables: {
+      applicationUrl,
+      name: firstName,
+      reason: comment,
+    },
+  });
+}
+
+export async function sendSpecialistApplicationApprovalEmail({
+  firstName,
+  preferredContactLabel,
+  toEmail,
+}: SendSpecialistApplicationApprovalEmailInput) {
+  await sendEmail({
+    category: "specialist_application",
+    template: "specialist_application_review_passed",
+    to: toEmail,
+    variables: {
+      contactMethod: preferredContactLabel,
+      name: firstName,
+    },
+  });
+}
+
+export async function sendEmailChangedEmail({
+  toEmail,
+  userId,
+}: SendEmailChangedEmailInput) {
+  await sendEmail({
+    category: "security",
+    template: "email_changed",
+    to: toEmail,
+    userId,
+  });
 }

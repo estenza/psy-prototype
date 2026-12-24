@@ -59,13 +59,13 @@ export function PasswordResetRequestForm({
   }
 
   return (
-    <div className="surface-primary border-separator w-full max-w-[460px] rounded-[28px] border px-5 py-6 shadow-[0_24px_80px_rgba(15,23,42,0.08)] sm:px-7">
+    <div className="surface-primary border-separator w-full max-w-[460px] rounded-[28px] border px-5 py-6 min-[480px]:px-7">
       <div className="flex flex-col gap-3">
-        <h1 className="font-helvetica text-[28px] font-bold leading-none text-[var(--label-primary)]">
+        <h1 className="type-h1 font-bold text-label-primary">
           Восстановление пароля
         </h1>
-        <p className="text-[14px] leading-6 text-[var(--label-secondary)]">
-          Введите email, который использовали при регистрации. Если такой аккаунт
+        <p className="type-caption text-[var(--label-secondary)]">
+          Введите email, который использовали для входа. Если такой аккаунт
           существует, мы отправим письмо со ссылкой для сброса пароля.
         </p>
       </div>
@@ -90,20 +90,20 @@ export function PasswordResetRequestForm({
         />
 
         {formError ? (
-          <div className="rounded-2xl bg-[color-mix(in_srgb,var(--accent-critical)_10%,white)] px-4 py-3 text-[13px] leading-5 text-[var(--accent-critical)]">
+          <div className="feedback-critical-surface type-caption rounded-2xl px-4 py-3">
             {formError}
           </div>
         ) : null}
 
         {successMessage ? (
-          <div className="rounded-2xl bg-[color-mix(in_srgb,var(--accent-primary)_10%,white)] px-4 py-3 text-[13px] leading-6 text-[var(--label-primary)]">
+          <div className="feedback-primary-surface type-caption rounded-2xl px-4 py-3">
             <p>{successMessage}</p>
             {debugResetUrl ? (
               <p className="mt-2">
                 Локальный preview:{" "}
                 <a
                   href={debugResetUrl}
-                  className="font-semibold underline underline-offset-4"
+                  className="app-link-underline-always font-semibold"
                 >
                   открыть ссылку для сброса
                 </a>
@@ -115,19 +115,20 @@ export function PasswordResetRequestForm({
         <Button
           type="submit"
           variant="primary"
-          size="lg"
-          className="mt-2 w-full !rounded-full"
+          size="md"
+          className="mt-2 w-full"
           disabled={isSubmitting}
+          isLoading={isSubmitting}
         >
-          {isSubmitting ? "Отправляем..." : "Отправить письмо"}
+          Отправить письмо
         </Button>
       </form>
 
-      <div className="mt-5 text-[14px] leading-6 text-[var(--label-secondary)]">
+      <div className="type-caption mt-5 text-[var(--label-secondary)]">
         Вспомнили пароль?{" "}
         <Link
           href="/sign-in"
-          className="font-semibold text-[var(--label-primary)] underline decoration-[color-mix(in_srgb,var(--label-primary)_18%,transparent)] underline-offset-4"
+          className="app-link-underline-always font-semibold text-[var(--label-primary)]"
         >
           Вернуться ко входу
         </Link>

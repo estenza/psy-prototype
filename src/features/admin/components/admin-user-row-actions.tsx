@@ -1,162 +1,349 @@
 "use client";
 
+import { Dropdown } from "@heroui/react";
+import { toast } from "@/components/feedback/toast";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useEffect, useRef, useState } from "react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DropdownPopover } from "@/components/ui/dropdown-popover";
+import { MoreMenuDropdownTrigger } from "@/components/ui/more-menu-button";
+import { AdminUserEditorModal } from "@/features/admin/components/admin-user-editor-modal";
 import type { AdminListedUser } from "@/features/admin/types";
-import { ROLE_LABELS, SPECIALIST_STATUS_LABELS } from "@/features/auth/constants";
-import type { SpecialistStatus, UserRole } from "@/features/auth/types";
+import type { SpecialistStatus } from "@/features/auth/types";
 
 type AdminUserRowActionsProps = {
   user: AdminListedUser;
 };
 
-const ROLE_OPTIONS: UserRole[] = ["user", "specialist"];
-const SPECIALIST_STATUS_OPTIONS: SpecialistStatus[] = [
-  "none",
-  "pending",
-  "verified",
-  "rejected",
-  "suspended",
-];
-
 export function AdminUserRowActions({ user }: AdminUserRowActionsProps) {
   const router = useRouter();
-  const [role, setRole] = useState<UserRole>(user.role);
-  const [specialistStatus, setSpecialistStatus] = useState<SpecialistStatus>(
-    user.specialistStatus,
-  );
-  const [isModerator, setIsModerator] = useState(user.isModerator);
-  const [isSaving, setIsSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [messageTone, setMessageTone] = useState<"error" | "success">("success");
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [isBanDialogOpen, setIsBanDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const pendingActionTimeoutsRef = useRef<Map<string, number>>(new Map());
+  const accountName = [user.firstName, user.lastName].filter(Boolean).join(" ").trim()
+    || user.displayName
+    || user.email;
 
-  async function updateUser(nextPayload: {
-    isModerator?: boolean;
-    role?: UserRole;
-    specialistStatus?: SpecialistStatus;
-  }) {
-    setIsSaving(true);
-    setMessage(null);
+  useEffect(() => {
+    const pendingActionTimeouts = pendingActionTimeoutsRef.current;
 
-    try {
-      const response = await fetch(`/api/admin/users/${user.id}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(nextPayload),
+    return () => {
+      pendingActionTimeouts.forEach((timeoutId) => {
+        window.clearTimeout(timeoutId);
       });
-      const payload = (await response.json()) as {
-        error?: string;
-      };
+      pendingActionTimeouts.clear();
+    };
+  }, []);
 
-      if (!response.ok) {
-        throw new Error(payload.error ?? "Не удалось обновить пользователя.");
-      }
+  async function banUser() {
+    const response = await fetch(`/api/admin/users/${user.id}/ban`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        reason: null,
+      }),
+    });
+    const payload = (await response.json()) as {
+      error?: string;
+    };
 
-      setMessageTone("success");
-      setMessage("Сохранено.");
-      router.refresh();
-    } catch (error) {
-      setMessageTone("error");
-      setMessage(
-        error instanceof Error ? error.message : "Не удалось обновить пользователя.",
-      );
-    } finally {
-      setIsSaving(false);
+    if (!response.ok) {
+      throw new Error(payload.error ?? "Не удалось заблокировать аккаунт.");
     }
   }
 
-  async function handleSave() {
-    await updateUser({
-      isModerator,
-      role,
-      specialistStatus,
+  async function deleteUser() {
+    const response = await fetch(`/api/admin/users/${user.id}`, {
+      method: "DELETE",
+    });
+    const payload = (await response.json()) as {
+      error?: string;
+    };
+
+    if (!response.ok) {
+      throw new Error(payload.error ?? "Не удалось удалить аккаунт.");
+    }
+  }
+
+  async function updateSpecialistStatus(specialistStatus: SpecialistStatus) {
+    const response = await fetch(`/api/admin/users/${user.id}/specialist-status`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        specialistStatus,
+      }),
+    });
+    const payload = (await response.json()) as {
+      error?: string;
+    };
+
+    if (!response.ok) {
+      throw new Error(payload.error ?? "Не удалось обновить статус специалиста.");
+    }
+  }
+
+  async function handleSpecialistStatusChange(specialistStatus: SpecialistStatus) {
+    setIsSubmitting(true);
+    setFeedbackMessage(null);
+
+    try {
+      await updateSpecialistStatus(specialistStatus);
+      router.refresh();
+      toast.success(
+        specialistStatus === "verified"
+          ? "Заявка подтверждена."
+          : "Заявка отклонена.",
+      );
+    } catch (error) {
+      const resolvedErrorMessage =
+        error instanceof Error ? error.message : "Не удалось обновить статус специалиста.";
+
+      setFeedbackMessage(resolvedErrorMessage);
+      toast.danger(resolvedErrorMessage);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  function scheduleUndoableAction({
+    actionKey,
+    commit,
+    description,
+    errorMessage,
+    pendingMessage,
+    successMessage,
+    toastVariant,
+    undoMessage,
+  }: {
+    actionKey: string;
+    commit: () => Promise<void>;
+    description: string;
+    errorMessage: string;
+    pendingMessage: string;
+    successMessage: string;
+    toastVariant: "danger" | "warning";
+    undoMessage: string;
+  }) {
+    const existingTimeoutId = pendingActionTimeoutsRef.current.get(actionKey);
+
+    if (existingTimeoutId) {
+      window.clearTimeout(existingTimeoutId);
+      pendingActionTimeoutsRef.current.delete(actionKey);
+    }
+
+    const toastId = toast(pendingMessage, {
+      variant: toastVariant,
+      description,
+      timeout: 2000,
+      actionProps: {
+        children: "Отменить",
+        onPress: () => {
+          const timeoutId = pendingActionTimeoutsRef.current.get(actionKey);
+
+          if (timeoutId) {
+            window.clearTimeout(timeoutId);
+            pendingActionTimeoutsRef.current.delete(actionKey);
+          }
+
+          toast.close(toastId);
+          toast.info(undoMessage);
+        },
+      },
+    });
+
+    const timeoutId = window.setTimeout(async () => {
+      pendingActionTimeoutsRef.current.delete(actionKey);
+
+      setIsSubmitting(true);
+      setFeedbackMessage(null);
+
+      try {
+        await commit();
+        router.refresh();
+        toast.success(successMessage);
+      } catch (error) {
+        const resolvedErrorMessage =
+          error instanceof Error ? error.message : errorMessage;
+
+        setFeedbackMessage(resolvedErrorMessage);
+        toast.danger(resolvedErrorMessage);
+      } finally {
+        setIsSubmitting(false);
+      }
+    }, 2000);
+
+    pendingActionTimeoutsRef.current.set(actionKey, timeoutId);
+  }
+
+  function handleBan() {
+    setIsBanDialogOpen(false);
+    setFeedbackMessage(null);
+
+    scheduleUndoableAction({
+      actionKey: `ban:${user.id}`,
+      commit: banUser,
+      description: `Действие будет выполнено через 2 секунды для ${accountName}`,
+      errorMessage: "Не удалось заблокировать аккаунт.",
+      pendingMessage: "Пользователь будет забанен",
+      successMessage: "Пользователь забанен.",
+      toastVariant: "warning",
+      undoMessage: "Бан отменен.",
     });
   }
 
-  async function handleToggleModerator() {
-    const nextIsModerator = !isModerator;
-    setIsModerator(nextIsModerator);
-    await updateUser({
-      isModerator: nextIsModerator,
+  function handleDelete() {
+    setIsDeleteDialogOpen(false);
+    setFeedbackMessage(null);
+
+    scheduleUndoableAction({
+      actionKey: `delete:${user.id}`,
+      commit: deleteUser,
+      description: `Действие будет выполнено через 2 секунды для ${accountName}`,
+      errorMessage: "Не удалось удалить аккаунт.",
+      pendingMessage: "Аккаунт будет удален",
+      successMessage: "Аккаунт удален.",
+      toastVariant: "danger",
+      undoMessage: "Удаление отменено.",
     });
   }
 
   return (
-    <div className="flex min-w-[240px] flex-col gap-2">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <select
-          value={role}
-          onChange={(event) => {
-            setRole(event.target.value as UserRole);
-          }}
-          className="border-separator bg-background-primary rounded-xl border px-3 py-2 text-sm"
-          disabled={isSaving}
-        >
-          {ROLE_OPTIONS.map((option) => (
-            <option
-              key={option}
-              value={option}
-            >
-              {ROLE_LABELS[option]}
-            </option>
-          ))}
-        </select>
+    <>
+      <div
+        data-admin-row-action="true"
+        className="relative flex justify-center"
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <Dropdown.Root>
+          <MoreMenuDropdownTrigger
+            ariaLabel="Открыть меню действий"
+            className="text-[var(--label-primary)]"
+          />
 
-        <select
-          value={specialistStatus}
-          onChange={(event) => {
-            setSpecialistStatus(event.target.value as SpecialistStatus);
-          }}
-          className="border-separator bg-background-primary rounded-xl border px-3 py-2 text-sm"
-          disabled={isSaving}
-        >
-          {SPECIALIST_STATUS_OPTIONS.map((option) => (
-            <option
-              key={option}
-              value={option}
+          <DropdownPopover placement="bottom end" className="min-w-[220px]">
+            <Dropdown.Menu
+              aria-label="Действия с аккаунтом"
+              selectionMode="none"
+              className="dropdown-menu-default"
+              onAction={(key) => {
+                const action = String(key);
+
+                if (action === "edit") {
+                  setIsEditorOpen(true);
+                  return;
+                }
+
+                if (action === "approve-specialist") {
+                  void handleSpecialistStatusChange("verified");
+                  return;
+                }
+
+                if (action === "reject-specialist") {
+                  void handleSpecialistStatusChange("rejected");
+                  return;
+                }
+
+                if (action === "ban") {
+                  setIsBanDialogOpen(true);
+                  setFeedbackMessage(null);
+                  return;
+                }
+
+                if (action === "delete") {
+                  setIsDeleteDialogOpen(true);
+                  setFeedbackMessage(null);
+                }
+              }}
             >
-              {SPECIALIST_STATUS_LABELS[option]}
-            </option>
-          ))}
-        </select>
+              <Dropdown.Item key="edit" id="edit" textValue="Редактировать">
+                Редактировать
+              </Dropdown.Item>
+              {user.role === "specialist" && user.specialistStatus !== "verified" ? (
+                <Dropdown.Item
+                  key="approve-specialist"
+                  id="approve-specialist"
+                  textValue="Подтвердить заявку"
+                  isDisabled={isSubmitting}
+                >
+                  Подтвердить заявку
+                </Dropdown.Item>
+              ) : null}
+              {user.role === "specialist" && user.specialistStatus !== "rejected" ? (
+                <Dropdown.Item
+                  key="reject-specialist"
+                  id="reject-specialist"
+                  textValue="Отклонить заявку"
+                  isDisabled={isSubmitting}
+                >
+                  Отклонить заявку
+                </Dropdown.Item>
+              ) : null}
+              {!user.isBanned ? (
+                <Dropdown.Item key="ban" id="ban" textValue="Забанить">
+                  Забанить
+                </Dropdown.Item>
+              ) : null}
+              <Dropdown.Item
+                key="delete"
+                id="delete"
+                textValue="Удалить аккаунт"
+              >
+                Удалить аккаунт
+              </Dropdown.Item>
+            </Dropdown.Menu>
+          </DropdownPopover>
+        </Dropdown.Root>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          variant="secondary"
-          className="!rounded-full !px-4"
-          disabled={isSaving}
-          onClick={handleSave}
-        >
-          {isSaving ? "Сохраняем..." : "Сохранить"}
-        </Button>
+      <AdminUserEditorModal
+        initialUser={user}
+        isOpen={isEditorOpen}
+        onClose={() => setIsEditorOpen(false)}
+      />
 
-        <Button
-          size="sm"
-          variant="ghost"
-          className="!rounded-full !px-4"
-          disabled={isSaving}
-          onClick={handleToggleModerator}
-        >
-          {isModerator ? "Снять moderator" : "Назначить moderator"}
-        </Button>
-      </div>
-
-      {message ? (
-        <p
-          className={`text-[12px] leading-4 ${
-            messageTone === "error"
-              ? "text-[var(--accent-critical)]"
-              : "text-[var(--label-secondary)]"
-          }`}
-        >
-          {message}
-        </p>
+      {isBanDialogOpen ? (
+        <ConfirmDialog
+          title={`Забанить пользователя ${accountName}?`}
+          actionLabel="Забанить"
+          errorMessage={feedbackMessage}
+          isLoading={isSubmitting}
+          onClose={() => {
+            if (!isSubmitting) {
+              setIsBanDialogOpen(false);
+              setFeedbackMessage(null);
+            }
+          }}
+          onConfirm={() => {
+            handleBan();
+          }}
+        />
       ) : null}
-    </div>
+
+      {isDeleteDialogOpen ? (
+        <ConfirmDialog
+          title={`Удалить пользователя ${accountName}?`}
+          actionLabel="Удалить"
+          errorMessage={feedbackMessage}
+          isLoading={isSubmitting}
+          onClose={() => {
+            if (!isSubmitting) {
+              setIsDeleteDialogOpen(false);
+              setFeedbackMessage(null);
+            }
+          }}
+          onConfirm={() => {
+            handleDelete();
+          }}
+        />
+      ) : null}
+    </>
   );
 }

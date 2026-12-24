@@ -16,10 +16,10 @@ export function CommentsHeader({
   onSortChange,
 }: CommentsHeaderProps) {
   return (
-    <div className="flex items-start justify-between gap-4 pt-6">
-      <h2 className="font-helvetica text-label-primary text-[16px] font-bold leading-5 tracking-[0.16px]">
+    <div className="flex items-center justify-between gap-4 px-1 pt-5">
+      <h4 className="type-h4 font-semibold text-label-primary">
         {formatCommentCount(totalCount)}
-      </h2>
+      </h4>
 
       <CommentsSortControl value={sort} onChange={onSortChange} />
     </div>

@@ -1,12 +1,38 @@
 import "server-only";
 
-import { readFileSync } from "node:fs";
-import { Pool, type PoolConfig } from "pg";
+import { readdirSync, readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { Pool, type PoolConfig, type QueryResult, type QueryResultRow } from "pg";
+import { getAppEnvironment } from "@/lib/app-env";
+import { shouldAutomaticallyApplyPostgresMigrations } from "@/lib/auth-postgres-policy";
 
 type GlobalPostgresCache = typeof globalThis & {
   __psyPrototypeAuthPostgresPool?: Pool;
   __psyPrototypeAuthPostgresSchemaPromise?: Promise<void>;
 };
+
+export type AuthPostgresTransaction = {
+  query<T extends QueryResultRow>(
+    query: string,
+    values?: unknown[],
+  ): Promise<QueryResult<T>>;
+};
+
+const AUTH_POSTGRES_MIGRATIONS_DIR = join(process.cwd(), "database", "migrations");
+
+function readAuthPostgresMigrationFiles() {
+  return readdirSync(AUTH_POSTGRES_MIGRATIONS_DIR)
+    .filter((fileName) => /^\d+_[\w-]+\.sql$/.test(fileName))
+    .sort()
+    .map((fileName) => ({
+      path: join(AUTH_POSTGRES_MIGRATIONS_DIR, fileName),
+      version: basename(fileName, ".sql"),
+    }));
+}
+
+export const LATEST_AUTH_POSTGRES_MIGRATION =
+  readAuthPostgresMigrationFiles().at(-1)?.version ?? "0000_no_migrations";
 
 function getSslConfig(): PoolConfig["ssl"] {
   const sslMode = process.env.AUTH_DATABASE_SSL?.trim()?.toLowerCase();
@@ -34,8 +60,45 @@ export function getAuthDatabaseUrl() {
   return process.env.AUTH_DATABASE_URL?.trim() || "";
 }
 
+function shouldRequirePostgresAuthStorage() {
+  const appEnvironment = getAppEnvironment();
+
+  return (
+    process.env.NODE_ENV === "production"
+    || appEnvironment === "production"
+  );
+}
+
 export function isPostgresAuthEnabled() {
-  return Boolean(getAuthDatabaseUrl());
+  const databaseUrl = getAuthDatabaseUrl();
+
+  if (!databaseUrl && shouldRequirePostgresAuthStorage()) {
+    throw new Error(
+      "Production auth storage requires AUTH_DATABASE_URL. Refusing to fall back to SQLite in the container filesystem.",
+    );
+  }
+
+  return Boolean(databaseUrl);
+}
+
+function readGlobalPostgresCache() {
+  return globalThis as GlobalPostgresCache;
+}
+
+function isRetryableConnectionError(error: unknown) {
+  if (!(error instanceof Error)) {
+    return false;
+  }
+
+  const message = error.message.toLowerCase();
+
+  return (
+    message.includes("connection terminated unexpectedly")
+    || message.includes("server closed the connection unexpectedly")
+    || message.includes("connection ended unexpectedly")
+    || message.includes("terminating connection due to administrator command")
+    || message.includes("client has encountered a connection error")
+  );
 }
 
 function buildPoolConfig(): PoolConfig {
@@ -52,78 +115,220 @@ function buildPoolConfig(): PoolConfig {
   };
 }
 
+const AUTH_POSTGRES_MIGRATION_LOCK_ID = 825441337;
+
+function buildMissingMigrationMessage() {
+  return [
+    "PostgreSQL schema is not migrated.",
+    'Run "npm run migrate:auth:postgres:schema" before starting the app.',
+    `Required migration: ${LATEST_AUTH_POSTGRES_MIGRATION}.`,
+  ].join(" ");
+}
+
+async function closePool(pool: Pool) {
+  pool.removeAllListeners("error");
+
+  try {
+    await pool.end();
+  } catch (error) {
+    console.error("[auth-postgres/pool-end]", error);
+  }
+}
+
+export async function resetAuthPostgresPool(poolToClose?: Pool) {
+  const globalCache = readGlobalPostgresCache();
+  const activePool = poolToClose ?? globalCache.__psyPrototypeAuthPostgresPool;
+
+  globalCache.__psyPrototypeAuthPostgresPool = undefined;
+  globalCache.__psyPrototypeAuthPostgresSchemaPromise = undefined;
+
+  if (!activePool) {
+    return;
+  }
+
+  await closePool(activePool);
+}
+
 export function getAuthPostgresPool() {
-  const globalCache = globalThis as GlobalPostgresCache;
+  const globalCache = readGlobalPostgresCache();
 
   if (globalCache.__psyPrototypeAuthPostgresPool) {
     return globalCache.__psyPrototypeAuthPostgresPool;
   }
 
   const pool = new Pool(buildPoolConfig());
+
+  pool.on("error", (error) => {
+    console.error("[auth-postgres/pool]", error);
+    void resetAuthPostgresPool(pool);
+  });
+
   globalCache.__psyPrototypeAuthPostgresPool = pool;
 
   return pool;
 }
 
-async function initializePostgresSchema() {
+async function runAuthPostgresQuery<T extends QueryResultRow>(
+  query: string,
+  values: unknown[] = [],
+  options?: {
+    skipSchema?: boolean;
+  },
+) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const pool = getAuthPostgresPool();
+
+    try {
+      if (!options?.skipSchema) {
+        await ensureAuthPostgresSchema();
+      }
+
+      return await pool.query<T>(query, values);
+    } catch (error) {
+      if (attempt === 0 && isRetryableConnectionError(error)) {
+        console.error("[auth-postgres/retry]", error);
+        await resetAuthPostgresPool(pool);
+        continue;
+      }
+
+      throw error;
+    }
+  }
+
+  throw new Error("Auth PostgreSQL query retry loop exhausted.");
+}
+
+async function verifyPostgresMigrations() {
+  const result = await runAuthPostgresQuery(
+    "SELECT 1 FROM schema_migrations WHERE version = $1 LIMIT 1",
+    [LATEST_AUTH_POSTGRES_MIGRATION],
+    {
+      skipSchema: true,
+    },
+  ).catch((error) => {
+    if (error?.code === "42P01") {
+      throw new Error(buildMissingMigrationMessage(), {
+        cause: error,
+      });
+    }
+
+    throw error;
+  });
+
+  if (!result.rowCount) {
+    throw new Error(buildMissingMigrationMessage());
+  }
+}
+
+async function applyPostgresMigrations() {
   const pool = getAuthPostgresPool();
+  const client = await pool.connect();
 
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY,
-      email TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL,
-      display_name TEXT NOT NULL,
-      nickname TEXT UNIQUE,
-      first_name TEXT,
-      last_name TEXT,
-      patronymic TEXT,
-      avatar_url TEXT,
-      role TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'specialist')),
-      specialist_status TEXT NOT NULL DEFAULT 'none' CHECK (
-        specialist_status IN ('none', 'pending', 'verified', 'rejected', 'suspended')
-      ),
-      is_moderator BOOLEAN NOT NULL DEFAULT FALSE,
-      onboarding_step TEXT NOT NULL DEFAULT 'role' CHECK (
-        onboarding_step IN ('role', 'user-profile', 'specialist-profile', 'complete')
-      ),
-      created_at TIMESTAMPTZ NOT NULL,
-      updated_at TIMESTAMPTZ NOT NULL
-    );
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock($1)", [AUTH_POSTGRES_MIGRATION_LOCK_ID]);
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS schema_migrations (
+        version TEXT PRIMARY KEY,
+        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
 
-    CREATE TABLE IF NOT EXISTS sessions (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-      token_hash TEXT NOT NULL UNIQUE,
-      expires_at TIMESTAMPTZ NOT NULL,
-      created_at TIMESTAMPTZ NOT NULL
-    );
+    for (const migration of readAuthPostgresMigrationFiles()) {
+      const existing = await client.query(
+        "SELECT 1 FROM schema_migrations WHERE version = $1 LIMIT 1",
+        [migration.version],
+      );
 
-    CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions (user_id);
-    CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions (expires_at);
+      if (existing.rowCount) {
+        continue;
+      }
 
-    CREATE TABLE IF NOT EXISTS password_reset_tokens (
-      id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
-      token_hash TEXT NOT NULL UNIQUE,
-      expires_at TIMESTAMPTZ NOT NULL,
-      used_at TIMESTAMPTZ,
-      created_at TIMESTAMPTZ NOT NULL
-    );
+      const sql = await readFile(migration.path, "utf8");
 
-    CREATE INDEX IF NOT EXISTS password_reset_tokens_user_id_idx
-      ON password_reset_tokens (user_id);
-    CREATE INDEX IF NOT EXISTS password_reset_tokens_expires_at_idx
-      ON password_reset_tokens (expires_at);
-  `);
+      await client.query(sql);
+      await client.query(
+        "INSERT INTO schema_migrations (version) VALUES ($1) ON CONFLICT DO NOTHING",
+        [migration.version],
+      );
+      console.info(`[auth-postgres/migration] applied ${migration.version}`);
+    }
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch((rollbackError) => {
+      console.error("[auth-postgres/migration-rollback]", rollbackError);
+    });
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function initializePostgresSchema() {
+  if (shouldAutomaticallyApplyPostgresMigrations({
+    appEnv: getAppEnvironment(),
+    nodeEnv: process.env.NODE_ENV,
+  })) {
+    await applyPostgresMigrations();
+  }
+  await verifyPostgresMigrations();
 }
 
 export async function ensureAuthPostgresSchema() {
-  const globalCache = globalThis as GlobalPostgresCache;
+  const globalCache = readGlobalPostgresCache();
 
   if (!globalCache.__psyPrototypeAuthPostgresSchemaPromise) {
-    globalCache.__psyPrototypeAuthPostgresSchemaPromise = initializePostgresSchema();
+    globalCache.__psyPrototypeAuthPostgresSchemaPromise = initializePostgresSchema().catch(
+      async (error) => {
+        globalCache.__psyPrototypeAuthPostgresSchemaPromise = undefined;
+
+        if (isRetryableConnectionError(error)) {
+          await resetAuthPostgresPool();
+        }
+
+        throw error;
+      },
+    );
   }
 
   await globalCache.__psyPrototypeAuthPostgresSchemaPromise;
+}
+
+export async function queryAuthPostgres<T extends QueryResultRow>(
+  query: string,
+  values: unknown[] = [],
+) {
+  return await runAuthPostgresQuery<T>(query, values);
+}
+
+export async function execAuthPostgres(query: string, values: unknown[] = []) {
+  await runAuthPostgresQuery(query, values);
+}
+
+export async function runAuthPostgresTransaction<T>(
+  callback: (transaction: AuthPostgresTransaction) => Promise<T>,
+) {
+  await ensureAuthPostgresSchema();
+
+  const pool = getAuthPostgresPool();
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const result = await callback({
+      query(query, values = []) {
+        return client.query(query, values);
+      },
+    });
+
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }

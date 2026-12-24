@@ -1,84 +1,172 @@
 :root {
   /* Layout */
-  --app-shell-max-width: 1440px;
-  --app-shell-content-max-width: 720px;
-  --app-shell-side-column-min-width: 248px;
-  --app-shell-side-rail-width: 244px;
-  --app-header-search-width: 560px;
+  --app-shell-max-width: calc(var(--spacing) * 360);
+  --app-shell-nav-compact-width: 56px;
+  --app-shell-nav-width-min: 248px;
+  --app-shell-nav-width-max: 280px;
+  --app-shell-nav-width: clamp(
+    var(--app-shell-nav-width-min),
+    17.5vw,
+    var(--app-shell-nav-width-max)
+  );
+  --app-shell-primary-column-width: calc(var(--spacing) * 180);
+  --app-shell-primary-column-half-width: calc(var(--spacing) * 90);
+  --app-shell-sidebar-column-width: var(--app-shell-nav-width);
+  --app-shell-column-gap: 16px;
+  --app-shell-content-max-width: var(--app-shell-primary-column-width);
+  --app-shell-legal-width: var(--app-shell-sidebar-column-width);
+  --app-shell-main-width: calc(
+    var(--app-shell-primary-column-width) + var(--app-shell-column-gap) + var(--app-shell-sidebar-column-width)
+  );
+  --app-shell-side-column-min-width: calc(var(--spacing) * 66);
+  --app-shell-side-rail-width: calc(var(--spacing) * 65);
+  --app-header-search-width: clamp(
+    calc(var(--spacing) * 90),
+    calc(calc(var(--spacing) * 90) + (100vw - 1024px) * 0.4807692308),
+    calc(var(--spacing) * 140)
+  );
+  --app-shell-side-offset: clamp(
+    calc(var(--spacing) * 6),
+    calc(calc(var(--spacing) * 6) + (100vw - 1280px) * 0.1),
+    calc(var(--spacing) * 10)
+  );
+  --app-shell-desktop-side-offset: calc(var(--app-shell-side-offset) + 16px);
+  --app-shell-rail-gap: calc(var(--spacing) * 6);
 
-  /* Accents */
-  --accent-primary: #007aff;
-  --accent-like: #ff3b30;
-  --accent-bookmark: #ffab36;
-  --accent-success: #34c759;
+  /* Neutral color system */
+  --neutral-base: oklch(22% 0.024 265);
+  --neutral-inverse: #fff;
+  --neutral-white: #fff;
+  --neutral-canvas: color-mix(in oklab, var(--neutral-base) 5%, var(--neutral-inverse));
+  --neutral-surface: var(--neutral-white);
+  --neutral-surface-secondary: color-mix(in oklab, var(--neutral-base) 4%, var(--neutral-inverse));
+  --neutral-surface-tertiary: color-mix(in oklab, var(--neutral-base) 7%, var(--neutral-inverse));
+  --neutral-fill: color-mix(in oklab, var(--neutral-base) 6%, transparent);
+  --neutral-fill-hover: color-mix(in oklab, var(--neutral-base) 9%, transparent);
+  --neutral-fill-pressed: color-mix(in oklab, var(--neutral-base) 12%, transparent);
+  --neutral-separator: color-mix(in oklab, var(--neutral-base) 12%, transparent);
+
+  /* HeroUI neutral overrides */
+  --background: var(--neutral-canvas);
+  --foreground: var(--neutral-base);
+  --surface: var(--neutral-surface);
+  --surface-secondary: var(--neutral-surface-secondary);
+  --surface-tertiary: var(--neutral-surface-tertiary);
+  --default: var(--neutral-fill);
+  --default-hover: var(--neutral-fill-hover);
+  --default-pressed: var(--neutral-fill-pressed);
+  --color-default: var(--default);
+  --color-default-hover: var(--default-hover);
+  --color-default-foreground: var(--label-secondary);
+  --separator: var(--neutral-separator);
+
+  /* Brand accent */
+  --accent-primary: oklch(65.75% 0.1755 253.83);
+  --accent-primary-hover: color-mix(in oklab, var(--accent-primary) 94%, white);
+  --accent-primary-pressed: color-mix(in oklab, var(--accent-primary) 88%, black);
+  --accent-primary-soft: color-mix(in oklab, var(--accent-primary) 15%, transparent);
+  --accent-primary-soft-hover: color-mix(in oklab, var(--accent-primary) 20%, transparent);
+  --accent-like: var(--danger);
+
+  /* HeroUI accent compatibility */
+  --accent: var(--accent-primary);
+  --accent-hover: var(--accent-primary-hover);
+  --accent-foreground: var(--neutral-white);
+  --color-accent: var(--accent-primary);
+  --color-accent-hover: var(--accent-primary-hover);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-soft: var(--accent-primary-soft);
+  --color-accent-soft-foreground: var(--accent-primary);
+  --color-accent-soft-hover: var(--accent-primary-soft-hover);
+  --focus: var(--accent-primary);
 
   /* Backgrounds */
-  --background-primary: #ffffff;
-  --background-secondary: #f5f5f7;
-  --background-elevated: #ffffff;
+  --background-primary: var(--background);
+  --background-secondary: var(--surface-secondary);
+  --background-elevated: var(--surface);
 
   /* Fills */
-  --fill-primary: rgba(120, 120, 128, 0.2);
-  --fill-secondary: rgba(120, 120, 128, 0.12);
-  --fill-tertiary: rgba(120, 120, 128, 0.18);
-  --fill-quaternary: rgba(120, 120, 128, 0.08);
-  --fill-card-hover: rgba(0, 0, 0, 0.01);
-  --fill-control-hover: rgba(120, 120, 128, 0.08);
-  --fill-like: rgba(255, 59, 48, 0.14);
-  --fill-like-hover: rgba(255, 59, 48, 0.22);
-  --fill-bookmark: rgba(255, 171, 54, 0.16);
-  --fill-bookmark-hover: rgba(255, 171, 54, 0.24);
+  --fill-primary: var(--surface-tertiary);
+  --fill-secondary: var(--default);
+  --fill-tertiary: var(--default-hover);
+  --fill-quaternary: color-mix(in oklab, var(--neutral-base) 4%, transparent);
+  --fill-selected-subtle: color-mix(in srgb, var(--label-primary) 3%, var(--background-primary));
+  --fill-control-subtle: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --fill-control-subtle-hover: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --fill-control-subtle-pressed: color-mix(in oklab, var(--foreground) 16%, transparent);
+  --fill-inverse-primary: rgba(255, 255, 255, 0.16);
+  --fill-inverse-secondary: rgba(255, 255, 255, 0.24);
+  --fill-inverse-tertiary: rgba(255, 255, 255, 0.32);
+  --fill-card-hover: color-mix(in oklab, var(--default) 24%, transparent);
+  --fill-control-hover: var(--default-hover);
+  --fill-bookmark: color-mix(in oklab, var(--warning) 16%, transparent);
+  --fill-bookmark-hover: color-mix(in oklab, var(--warning) 24%, transparent);
+  --interactive-secondary-fill: var(--fill-secondary);
+  --interactive-secondary-hover-fill: var(--fill-tertiary);
+  --interactive-secondary-pressed-fill: var(--fill-primary);
+  --interactive-secondary-disabled-fill: color-mix(in srgb, var(--fill-secondary) 56%, transparent);
+  --interactive-tertiary-fill: transparent;
+  --interactive-tertiary-hover-fill: var(--fill-secondary);
+  --interactive-tertiary-pressed-fill: var(--fill-tertiary);
+  --interactive-tertiary-foreground: var(--label-secondary);
+  --interactive-fill-inverse-fill: var(--fill-inverse-primary);
+  --interactive-fill-inverse-hover-fill: var(--fill-inverse-secondary);
+  --interactive-fill-inverse-pressed-fill: var(--fill-inverse-tertiary);
+  --interactive-primary-hover-fill: color-mix(in oklab, var(--foreground) 92%, var(--background-primary));
+  --interactive-primary-pressed-fill: color-mix(in oklab, var(--foreground) 84%, var(--background-primary));
+  --interactive-primary-disabled-fill: color-mix(in oklab, var(--foreground) 22%, transparent);
 
   /* Labels */
-  --label-primary: rgba(0, 0, 0, 0.88);
-  --label-secondary: rgb(60, 60, 67);
-  --label-tertiary: rgba(60, 60, 67, 0.64);
-  --label-quaternary: rgba(60, 60, 67, 0.36);
-  --label-inverse: #ffffff;
+  --label-primary: var(--foreground);
+  --label-secondary: color-mix(in oklab, var(--foreground) 76%, var(--background-primary));
+  --label-tertiary: color-mix(in oklab, var(--foreground) 52%, var(--background-primary));
+  --label-quaternary: color-mix(in oklab, var(--foreground) 34%, var(--background-primary));
+  --label-inverse: var(--neutral-inverse);
+  --underline-primary: color-mix(in srgb, var(--label-primary) 18%, transparent);
+  --underline-secondary: color-mix(in srgb, var(--label-secondary) 20%, transparent);
+
+  /* Typography */
+  --type-h1-size: 24px;
+  --type-h1-leading: 32px;
+  --type-h2-size: 22px;
+  --type-h2-leading: 28px;
+  --type-h3-size: 20px;
+  --type-h3-leading: 24px;
+  --type-h4-size: 18px;
+  --type-h4-leading: 22px;
+  --type-body-size: 16px;
+  --type-body-leading: 24px;
+  --type-caption-size: 14px;
+  --type-caption-leading: 20px;
+  --type-caption-small-size: 12px;
+  --type-caption-small-leading: 16px;
 
   /* Separators */
-  --separator-primary: rgba(60, 60, 67, 0.18);
-  --separator-strong: rgba(60, 60, 67, 0.28);
-
-  /* Overlays */
-  --tooltip-background: #939393;
+  --separator-primary: color-mix(in oklab, var(--separator) 92%, var(--foreground) 8%);
+  --separator-strong: color-mix(in oklab, var(--separator) 78%, var(--foreground) 22%);
+  --color-field-border: color-mix(in oklab, var(--separator-primary) 68%, var(--background-primary) 32%);
+  --color-field-border-hover: color-mix(in oklab, var(--separator-primary) 84%, var(--foreground) 16%);
+  --field-focus-border: color-mix(
+    in oklab,
+    var(--accent-primary) 82%,
+    var(--separator-primary)
+  );
 }
 
-.theme-dark {
-  /* Accents */
-  --accent-primary: #0a84ff;
-  --accent-like: #ff6b5f;
-  --accent-bookmark: #ffbb4d;
-  --accent-success: #30d158;
-
-  /* Backgrounds */
-  --background-primary: #111215;
-  --background-secondary: #17191d;
-  --background-elevated: #1c1f24;
-
-  /* Fills */
-  --fill-primary: rgba(255, 255, 255, 0.18);
-  --fill-secondary: rgba(255, 255, 255, 0.1);
-  --fill-tertiary: rgba(255, 255, 255, 0.14);
-  --fill-quaternary: rgba(255, 255, 255, 0.06);
-  --fill-card-hover: rgba(255, 255, 255, 0.03);
-  --fill-control-hover: rgba(255, 255, 255, 0.08);
-  --fill-like: rgba(255, 107, 95, 0.18);
-  --fill-like-hover: rgba(255, 107, 95, 0.28);
-  --fill-bookmark: rgba(255, 187, 77, 0.18);
-  --fill-bookmark-hover: rgba(255, 187, 77, 0.26);
-
-  /* Labels */
-  --label-primary: rgba(255, 255, 255, 0.92);
-  --label-secondary: rgb(235, 235, 245);
-  --label-tertiary: rgba(235, 235, 245, 0.64);
-  --label-quaternary: rgba(235, 235, 245, 0.26);
-  --label-inverse: #111215;
-
-  /* Separators */
-  --separator-primary: rgba(255, 255, 255, 0.12);
-  --separator-strong: rgba(255, 255, 255, 0.18);
+.dark,
+[data-theme="dark"] {
+  --neutral-base: oklch(91% 0.012 255);
+  --neutral-inverse: oklch(14% 0.018 255);
+  --neutral-separator: color-mix(in oklab, var(--neutral-base) 14%, transparent);
+  --separator-primary: color-mix(in oklab, var(--separator) 92%, var(--foreground) 8%);
+  --separator-strong: color-mix(in oklab, var(--separator) 78%, var(--foreground) 22%);
+  --color-field-border: color-mix(in oklab, var(--separator-primary) 72%, var(--background-primary) 28%);
+  --color-field-border-hover: color-mix(in oklab, var(--separator-primary) 88%, var(--foreground) 12%);
 
   /* Overlays */
-  --tooltip-background: #24262b;
+  --overlay-scrim: color-mix(in srgb, #000 32%, transparent);
+  --overlay-scrim-strong: color-mix(in srgb, #000 56%, transparent);
+  --overlay-media-scrim: color-mix(in srgb, #000 40%, transparent);
+  --tooltip-foreground: var(--overlay-foreground);
+  --tooltip-background: var(--overlay);
 }

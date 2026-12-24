@@ -1,97 +1,187 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect } from "react";
+import { Modal } from "@heroui/react";
+import { useCallback, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { buttonClassName } from "@/components/ui/button-styles";
+import { CloseIcon } from "@/components/ui/icons";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
+import { AuthOnboarding } from "@/features/auth/components/auth-onboarding";
+import { AuthOtpFlow } from "@/features/auth/components/auth-otp-flow";
+import { resolveOnboardingStep } from "@/features/auth/lib/profile";
+import type { AuthUser, SessionUser } from "@/features/auth/types";
+import { useMobileViewport } from "@/hooks/use-mobile-viewport";
 
 type AuthRequiredModalProps = {
+  initialEmail?: string;
   isOpen: boolean;
+  methodTitle?: string;
   nextHref: string;
+  onAuthStateChanged: () => Promise<SessionUser | null>;
   onClose: () => void;
 };
 
 export function AuthRequiredModal({
+  initialEmail,
   isOpen,
+  methodTitle,
   nextHref,
+  onAuthStateChanged,
   onClose,
 }: AuthRequiredModalProps) {
-  useEffect(() => {
-    if (!isOpen) {
+  const isMobileViewport = useMobileViewport();
+  const [onboardingUser, setOnboardingUser] = useState<AuthUser | null>(null);
+  const onboardingCloseHandlerRef = useRef<(() => Promise<void>) | null>(null);
+
+  const closeAndReset = useCallback(() => {
+    onboardingCloseHandlerRef.current = null;
+    setOnboardingUser(null);
+    onClose();
+  }, [onClose]);
+
+  const finishAuth = useCallback(async () => {
+    await onAuthStateChanged();
+    onboardingCloseHandlerRef.current = null;
+    setOnboardingUser(null);
+    onClose();
+  }, [onAuthStateChanged, onClose]);
+
+  const handleAuthenticated = useCallback(async (user: AuthUser) => {
+    await onAuthStateChanged();
+
+    if (resolveOnboardingStep(user) === "complete") {
+      closeAndReset();
       return;
     }
 
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
-      }
+    setOnboardingUser(user);
+  }, [closeAndReset, onAuthStateChanged]);
+
+  const handleBackdropClick = useCallback((event: React.MouseEvent) => {
+    const target = event.target instanceof HTMLElement ? event.target : null;
+
+    if (target?.closest('[data-slot="modal-dialog"]')) {
+      return;
     }
 
-    document.addEventListener("keydown", handleEscape);
+    const closeOnboarding = onboardingCloseHandlerRef.current;
 
-    return () => {
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [isOpen, onClose]);
+    if (closeOnboarding) {
+      void closeOnboarding();
+      return;
+    }
+
+    closeAndReset();
+  }, [closeAndReset]);
+
+  const requestClose = useCallback(() => {
+    const closeOnboarding = onboardingCloseHandlerRef.current;
+
+    if (closeOnboarding) {
+      void closeOnboarding();
+      return;
+    }
+
+    closeAndReset();
+  }, [closeAndReset]);
 
   if (!isOpen) {
     return null;
   }
 
-  const signInHref = `/sign-in?next=${encodeURIComponent(nextHref)}`;
-  const signUpHref = `/sign-up?next=${encodeURIComponent(nextHref)}`;
-
-  return (
-    <div
-      className="fixed inset-0 z-[200] flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="auth-required-modal-title"
-    >
+  const authContent = onboardingUser ? (
+    <AuthOnboarding
+      closeHref={nextHref}
+      currentUser={onboardingUser}
+      nextPath={nextHref}
+      onCancel={closeAndReset}
+      onCloseHandlerChange={(handler) => {
+        onboardingCloseHandlerRef.current = handler;
+      }}
+      onComplete={finishAuth}
+      presentation={isMobileViewport ? "sheet" : "modal"}
+    />
+  ) : (
+    <>
       <button
         type="button"
         aria-label="Закрыть"
-        onClick={onClose}
-        className="absolute inset-0 bg-[rgba(15,23,42,0.4)] backdrop-blur-[2px]"
+        onClick={closeAndReset}
+        className={buttonClassName({
+          className: "absolute right-5 top-5 text-[var(--label-secondary)] hover:text-[var(--label-primary)]",
+          isIconOnly: true,
+          size: "sm",
+          variant: "quaternary",
+        })}
+      >
+        <CloseIcon />
+      </button>
+      <AuthOtpFlow
+        initialEmail={initialEmail}
+        methodTitle={methodTitle}
+        nextHref={nextHref}
+        onAuthenticated={handleAuthenticated}
+        onSessionChanged={onAuthStateChanged}
+        titleAs="h2"
       />
+    </>
+  );
 
-      <div className="surface-primary border-separator relative z-10 w-full max-w-[420px] rounded-[28px] border px-5 py-6 shadow-[0_24px_80px_rgba(15,23,42,0.16)] sm:px-6">
-        <button
-          type="button"
-          aria-label="Закрыть модалку авторизации"
-          onClick={onClose}
-          className="interactive-control absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full text-lg leading-none"
+  if (isMobileViewport) {
+    return createPortal(
+      <MobileBottomSheet
+        isOpen
+        onOpenChange={(nextIsOpen) => {
+          if (!nextIsOpen) {
+            requestClose();
+          }
+        }}
+        ariaLabel={onboardingUser ? "Завершить вход" : undefined}
+        ariaLabelledBy={onboardingUser ? undefined : "auth-modal-title"}
+        backdropClassName="fixed inset-0 z-[200]"
+        className="modal-surface surface-elevated relative max-h-[calc(100dvh-16px)] w-full overflow-y-auto p-6 pb-[calc(24px+env(safe-area-inset-bottom))]"
+      >
+        {authContent}
+      </MobileBottomSheet>,
+      document.body,
+    );
+  }
+
+  return createPortal(
+    <Modal.Backdrop
+      isOpen
+      variant="opaque"
+      isDismissable
+      onClickCapture={handleBackdropClick}
+      className="fixed inset-0 z-[200]"
+    >
+      <Modal.Container className="flex min-h-dvh items-center justify-center p-4">
+      {onboardingUser ? (
+        <Modal.Dialog
+          aria-label="Завершить вход"
+          className="contents"
         >
-          x
-        </button>
-
-        <div className="pr-8">
-          <h2
-            id="auth-required-modal-title"
-            className="font-helvetica text-[26px] font-bold leading-none text-[var(--label-primary)]"
-          >
-            Нужна авторизация
-          </h2>
-          <p className="mt-3 text-[14px] leading-6 text-[var(--label-secondary)]">
-            Чтобы продолжить это действие, войдите в аккаунт или зарегистрируйтесь.
-          </p>
-        </div>
-
-        <div className="mt-6 flex flex-col gap-3">
-          <Link
-            href={signInHref}
-            onClick={onClose}
-            className="interactive-fill inline-flex min-h-11 items-center justify-center rounded-full px-4 py-3 text-sm font-semibold"
-          >
-            Войти
-          </Link>
-          <Link
-            href={signUpHref}
-            onClick={onClose}
-            className="interactive-control inline-flex min-h-11 items-center justify-center rounded-full px-4 py-3 text-sm font-semibold"
-          >
-            Регистрация
-          </Link>
-        </div>
-      </div>
-    </div>
+          <AuthOnboarding
+            closeHref={nextHref}
+            currentUser={onboardingUser}
+            nextPath={nextHref}
+            onCancel={closeAndReset}
+            onCloseHandlerChange={(handler) => {
+              onboardingCloseHandlerRef.current = handler;
+            }}
+            onComplete={finishAuth}
+          />
+        </Modal.Dialog>
+      ) : (
+      <Modal.Dialog
+        aria-labelledby="auth-modal-title"
+        className="modal-surface surface-elevated relative w-full max-w-[420px] p-6"
+      >
+        {authContent}
+      </Modal.Dialog>
+      )}
+      </Modal.Container>
+    </Modal.Backdrop>,
+    document.body,
   );
 }

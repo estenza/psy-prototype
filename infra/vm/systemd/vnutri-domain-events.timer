@@ -1,0 +1,9 @@
+[Unit]
+Description=Process vnutri notification events every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=15s
+[Install]
+WantedBy=timers.target

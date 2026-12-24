@@ -1,0 +1,11 @@
+[Unit]
+Description=vnutri PostgreSQL restore check
+Wants=postgresql.service
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/opt/vnutri/ops
+ExecStart=/opt/vnutri/ops/test-restore-postgres.sh

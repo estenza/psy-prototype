@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/components/feedback/toast";
 import {
   startTransition,
   useCallback,
@@ -14,6 +15,10 @@ import type {
   CreateCommentPayload,
   CreateCommentResult,
 } from "@/features/comments/types";
+import type {
+  ContentReportResponse,
+  CreateContentReportPayload,
+} from "@/features/reports/types";
 
 type FeedbackState = {
   kind: "error" | "info" | "success";
@@ -34,7 +39,7 @@ export function useComments(pageId: string) {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
-  const [submittingTarget, setSubmittingTarget] = useState<number | "root" | null>(
+  const [submittingTarget, setSubmittingTarget] = useState<string | "root" | null>(
     null,
   );
 
@@ -45,26 +50,35 @@ export function useComments(pageId: string) {
       );
       setError(null);
 
-      const response = await fetch(
-        `/api/comments?pageId=${encodeURIComponent(pageId)}&sort=${encodeURIComponent(nextSort)}`,
-        {
-          cache: "no-store",
-        },
-      );
+      try {
+        const response = await fetch(
+          `/api/comments?pageId=${encodeURIComponent(pageId)}&sort=${encodeURIComponent(nextSort)}`,
+          {
+            cache: "no-store",
+          },
+        );
 
-      const payload = await readJsonResponse<CommentsResponsePayload>(response);
+        const payload = await readJsonResponse<CommentsResponsePayload>(response);
 
-      if ("data" in payload && payload.data) {
-        setData(payload.data);
-      }
+        if ("data" in payload && payload.data) {
+          setData(payload.data);
+        }
 
-      if (!response.ok) {
-        setError(payload.error ?? "Не удалось загрузить комментарии.");
+        if (!response.ok) {
+          setError(payload.error ?? "Не удалось загрузить комментарии.");
+          setStatus("error");
+          return;
+        }
+
+        setStatus("ready");
+      } catch (loadError) {
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "Не удалось загрузить комментарии.",
+        );
         setStatus("error");
-        return;
       }
-
-      setStatus("ready");
     },
     [pageId],
   );
@@ -105,10 +119,7 @@ export function useComments(pageId: string) {
           message: "Комментарий отправлен на модерацию.",
         });
       } else {
-        setFeedback({
-          kind: "success",
-          message: "Комментарий опубликован.",
-        });
+        setFeedback(null);
       }
 
       await loadComments(sort);
@@ -128,7 +139,7 @@ export function useComments(pageId: string) {
     }
   }
 
-  async function voteComment(commentId: number, type: "up" | "down" | null) {
+  async function voteComment(commentId: string, type: "up" | "down" | null) {
     try {
       const response = await fetch(`/api/comments/${commentId}/vote`, {
         method: "POST",
@@ -158,7 +169,10 @@ export function useComments(pageId: string) {
     }
   }
 
-  async function reportComment(commentId: number) {
+  async function reportComment(
+    commentId: string,
+    payload: Pick<CreateContentReportPayload, "details" | "reason">,
+  ) {
     try {
       const response = await fetch(`/api/comments/${commentId}/report`, {
         method: "POST",
@@ -166,33 +180,102 @@ export function useComments(pageId: string) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          reason: null,
+          details: payload.details ?? null,
+          reason: payload.reason,
+        }),
+      });
+
+      const responsePayload = await readJsonResponse<
+        CommentActionResult & ContentReportResponse
+      >(response);
+
+      if (!response.ok) {
+        throw new Error(responsePayload.error ?? "Не удалось пожаловаться на комментарий.");
+      }
+
+      if (responsePayload.duplicate) {
+        toast.warning("Вы уже отправляли жалобу на этот материал.");
+        return;
+      }
+
+      toast.success("Жалоба отправлена. Мы проверим материал.");
+    } catch (actionError) {
+      throw new Error(
+        actionError instanceof Error
+          ? actionError.message
+          : "Не удалось пожаловаться на комментарий.",
+      );
+    }
+  }
+
+  async function editComment(commentId: string, body: string) {
+    setSubmittingTarget(commentId);
+    setFeedback(null);
+
+    try {
+      const response = await fetch(`/api/comments/${commentId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          body,
         }),
       });
 
       const payload = await readJsonResponse<CommentActionResult>(response);
 
       if (!response.ok) {
-        throw new Error(payload.error ?? "Не удалось пожаловаться на комментарий.");
+        throw new Error(payload.error ?? "Не удалось обновить комментарий.");
       }
 
-      setFeedback({
-        kind: "success",
-        message: "Жалоба отправлена.",
-      });
       await loadComments(sort);
+      return true;
     } catch (actionError) {
       setFeedback({
         kind: "error",
         message:
           actionError instanceof Error
             ? actionError.message
-            : "Не удалось пожаловаться на комментарий.",
+            : "Не удалось обновить комментарий.",
       });
+
+      return false;
+    } finally {
+      setSubmittingTarget(null);
     }
   }
 
-  function blockCommentAuthor(commentId: number) {
+  async function deleteComment(commentId: string) {
+    setFeedback(null);
+
+    try {
+      const response = await fetch(`/api/comments/${commentId}`, {
+        method: "DELETE",
+      });
+
+      const payload = await readJsonResponse<CommentActionResult>(response);
+
+      if (!response.ok) {
+        throw new Error(payload.error ?? "Не удалось удалить комментарий.");
+      }
+
+      await loadComments(sort);
+      toast.success("Комментарий удален");
+    } catch (actionError) {
+      setFeedback({
+        kind: "error",
+        message:
+          actionError instanceof Error
+            ? actionError.message
+            : "Не удалось удалить комментарий.",
+      });
+
+      throw actionError;
+    }
+  }
+
+  function blockCommentAuthor(commentId: string) {
     void commentId;
     setFeedback({
       kind: "info",
@@ -218,7 +301,9 @@ export function useComments(pageId: string) {
   return {
     blockCommentAuthor,
     data,
+    deleteComment,
     dismissFeedback,
+    editComment,
     error,
     feedback,
     refresh,

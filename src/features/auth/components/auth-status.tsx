@@ -1,130 +1,76 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { buttonClassName } from "@/components/ui/button-styles";
+import { UserAvatarAction } from "@/components/ui/user-avatar-action";
 import { useAuthClient } from "@/features/auth/components/auth-required-provider";
-import { ROLE_LABELS } from "@/features/auth/constants";
-import { getUserHandle } from "@/features/auth/lib/profile";
-import { dispatchAuthStateChanged } from "@/features/auth/hooks/use-current-user";
-import { getUserAvatarTone } from "@/lib/avatar-tone";
+import { buildOwnProfilePath } from "@/features/auth/lib/profile";
 
 type AuthStatusProps = {
   compact?: boolean;
 };
 
-function AvatarBadge({
-  initials,
-  toneClass,
-}: {
-  initials: string;
-  toneClass: string;
-}) {
+function UnauthorizedProfileIcon() {
   return (
-    <div
-      className={`relative inline-flex h-11 w-11 flex-none items-center justify-center rounded-full text-sm font-semibold ${toneClass}`}
-    >
-      {initials}
-      <span className="absolute bottom-0.5 right-0.5 h-2.5 w-2.5 rounded-full border border-[var(--background-primary)] bg-[var(--accent-success)]" />
-    </div>
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M14 5C16.8995 5 19.25 7.3505 19.25 10.25C19.25 13.1495 16.8995 15.5 14 15.5C11.1005 15.5 8.75 13.1495 8.75 10.25C8.75 7.3505 11.1005 5 14 5ZM14 6.5C11.9289 6.5 10.25 8.17893 10.25 10.25C10.25 12.3211 11.9289 14 14 14C16.0711 14 17.75 12.3211 17.75 10.25C17.75 8.17893 16.0711 6.5 14 6.5Z"
+        fill="currentColor"
+      />
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M14 1.25C21.0416 1.25 26.75 6.95837 26.75 14C26.75 21.0416 21.0416 26.75 14 26.75C6.95837 26.75 1.25 21.0416 1.25 14C1.25 6.95837 6.95837 1.25 14 1.25ZM12.0762 18.5C9.58274 18.5001 7.27909 19.7799 5.95703 21.8623C7.99957 23.9515 10.8474 25.25 14 25.25C17.1523 25.25 19.9995 23.9512 22.042 21.8623C20.7199 19.7802 18.4171 18.5001 15.9238 18.5H12.0762ZM14 2.75C7.7868 2.75 2.75 7.7868 2.75 14C2.75 16.5007 3.56715 18.8099 4.94727 20.6777C6.57394 18.39 9.22179 17.0001 12.0762 17H15.9238C18.778 17.0001 21.4251 18.3902 23.0518 20.6777C24.4321 18.8098 25.25 16.5009 25.25 14C25.25 7.7868 20.2132 2.75 14 2.75Z"
+        fill="currentColor"
+      />
+    </svg>
   );
 }
 
-function getInitials(displayName: string) {
-  const parts = displayName.split(/\s+/).filter(Boolean).slice(0, 2);
-
-  if (parts.length === 0) {
-    return "U";
-  }
-
-  return parts.map((part) => part[0]?.toUpperCase() ?? "").join("");
-}
-
-export function AuthStatus({ compact = false }: AuthStatusProps) {
-  const router = useRouter();
-  const { status, user } = useAuthClient();
-  const [isSigningOut, setIsSigningOut] = useState(false);
-
-  async function handleSignOut() {
-    setIsSigningOut(true);
-
-    try {
-      await fetch("/api/auth/sign-out", {
-        method: "POST",
-      });
-      dispatchAuthStateChanged();
-      router.refresh();
-      router.push("/");
-    } finally {
-      setIsSigningOut(false);
-    }
-  }
+export function AuthStatus({
+  compact = false,
+}: AuthStatusProps) {
+  const { openAuthModal, status, user } = useAuthClient();
 
   if (status === "loading") {
     return (
-      <div className="flex items-center gap-2">
-        <div className="bg-[color-mix(in_srgb,var(--label-primary)_10%,transparent)] h-11 w-24 animate-pulse rounded-full" />
-        <div className="bg-[color-mix(in_srgb,var(--label-primary)_10%,transparent)] h-11 w-11 animate-pulse rounded-full" />
-      </div>
+      <div
+        className={`bg-[var(--fill-control-subtle-hover)] animate-pulse rounded-full ${
+          compact ? "h-9 w-9" : "h-10 w-10"
+        }`}
+      />
     );
   }
 
   if (!user) {
     return (
-      <Link
-        href="/sign-in"
-        className="interactive-fill inline-flex h-11 items-center rounded-full px-4 text-sm font-semibold"
+      <button
+        type="button"
+        aria-label="Войти"
+        onClick={() => openAuthModal()}
+        className={buttonClassName({
+          className: "flex-none bg-transparent text-[var(--label-primary)] hover:bg-[var(--accent-primary-soft)] hover:text-[var(--accent-primary)]",
+          isIconOnly: true,
+          size: "sm",
+          variant: "quaternary",
+        })}
       >
-        Войти
-      </Link>
+        <UnauthorizedProfileIcon />
+      </button>
     );
   }
 
-  const initials = getInitials(user.displayName);
-  const toneClass = getUserAvatarTone(user.displayName);
-  const secondaryLabel = [getUserHandle(user), ROLE_LABELS[user.role], user.isModerator ? "moderator" : null]
-    .filter(Boolean)
-    .join(" · ");
-
   return (
-    <div className="flex items-center gap-3">
-      {!compact ? (
-        <div className="hidden min-w-0 flex-col items-end xl:flex">
-          <span className="truncate text-sm font-semibold text-[var(--label-primary)]">
-            {user.displayName}
-          </span>
-          <span className="text-[12px] leading-4 text-[var(--label-secondary)]">
-            {secondaryLabel}
-          </span>
-        </div>
-      ) : null}
-
-      {!compact ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="!rounded-full !px-4 !py-2 text-[13px] font-semibold"
-          disabled={isSigningOut}
-          onClick={handleSignOut}
-        >
-          {isSigningOut ? "Выходим..." : "Выйти"}
-        </Button>
-      ) : null}
-
-      {!compact && user.isModerator ? (
-        <Link
-          href="/admin/users"
-          className="interactive-control inline-flex h-9 items-center rounded-full px-4 text-[13px] font-semibold"
-        >
-          Admin
-        </Link>
-      ) : null}
-
-      <AvatarBadge
-        initials={initials}
-        toneClass={toneClass}
-      />
-    </div>
+    <UserAvatarAction
+      avatarUrl={user.avatarUrl}
+      avatarSeed={user.id}
+      ariaLabel="Открыть профиль"
+      href={buildOwnProfilePath(user) ?? "/profile"}
+      interactive
+      name={user.displayName}
+      showStatusDot={false}
+      size={compact ? "header" : "md"}
+    />
   );
 }

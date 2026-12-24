@@ -1,5 +1,7 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { canAccessAdminConsole } from "@/features/admin/lib/admin-console";
+import { isAdminConsoleRequest } from "@/features/admin/lib/admin-console-request";
+import { AuthFlowModalPageShell } from "@/features/auth/components/auth-flow-modal-page-shell";
 import { AuthOnboarding } from "@/features/auth/components/auth-onboarding";
 import { getCurrentUser } from "@/features/auth/lib/current-user";
 import { buildPostAuthRedirectPath, resolveOnboardingStep } from "@/features/auth/lib/profile";
@@ -11,29 +13,35 @@ export default async function CompleteProfilePage({
     next?: string;
   }>;
 }) {
-  const currentUser = await getCurrentUser();
+  const adminConsoleRequest = await isAdminConsoleRequest();
+  const currentUser = await getCurrentUser({
+    completeSkippableUserOnboarding: false,
+  });
   const resolvedSearchParams = await searchParams;
-  const nextPath = resolvedSearchParams.next?.trim() || "/";
+  const nextPath =
+    resolvedSearchParams.next?.trim() || (adminConsoleRequest ? "/admin/users" : "/");
 
   if (!currentUser) {
-    redirect(`/sign-in?next=${encodeURIComponent(`/complete-profile?next=${nextPath}`)}`);
+    redirect(adminConsoleRequest
+      ? `/sign-in?next=${encodeURIComponent(`/complete-profile?next=${nextPath}`)}`
+      : "/");
+  }
+
+  if (adminConsoleRequest && !canAccessAdminConsole(currentUser)) {
+    redirect(`/sign-in?next=${encodeURIComponent(nextPath)}`);
   }
 
   if (resolveOnboardingStep(currentUser) === "complete") {
-    redirect(buildPostAuthRedirectPath(currentUser, nextPath));
+    redirect(
+      adminConsoleRequest
+        ? nextPath
+        : buildPostAuthRedirectPath(currentUser, nextPath),
+    );
   }
 
   return (
-    <main className="surface-primary flex min-h-dvh flex-col items-center justify-center px-4 py-10">
-      <div className="mb-6 text-center">
-        <Link
-          href="/"
-          className="app-brand font-helvetica text-[32px] font-black leading-none"
-        >
-          внутри.
-        </Link>
-      </div>
-      <AuthOnboarding currentUser={currentUser} nextPath={nextPath} />
-    </main>
+    <AuthFlowModalPageShell nextPath={nextPath}>
+      <AuthOnboarding closeHref={nextPath} currentUser={currentUser} nextPath={nextPath} />
+    </AuthFlowModalPageShell>
   );
 }
