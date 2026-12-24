@@ -92,7 +92,7 @@ jobs:
       - name: Deploy release
         id: deploy_release
         run: |
-          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes vnutri-deploy@62.113.104.232 "release $GITHUB_SHA" < release.tar.gz
+          ssh -p 2222 -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes vnutri-deploy@62.113.104.232 "release $GITHUB_SHA" < release.tar.gz
       - name: Verify production health
         id: verify_production_health
         env:
@@ -118,4 +118,4 @@ jobs:
       - name: Rollback on failed external health check
         if: failure() && steps.deploy_release.outcome == 'success' && steps.verify_production_health.outcome == 'failure'
         run: |
-          ssh -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes vnutri-deploy@62.113.104.232 "rollback"
+          ssh -p 2222 -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes vnutri-deploy@62.113.104.232 "rollback"
