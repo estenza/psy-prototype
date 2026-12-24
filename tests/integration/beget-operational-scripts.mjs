@@ -70,6 +70,51 @@ test("SSH deploy wrapper forwards only a valid release command or a rollback com
   }
 });
 
+test("PostgreSQL setup passes both role names through to the ownership and grants SQL", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "vnutri-postgres-setup-test-"));
+  try {
+    const bin = join(directory, "bin");
+    const config = join(directory, "postgresql.conf");
+    const capture = join(directory, "psql-args");
+    await mkdir(bin);
+    await writeFile(config, "# listen_addresses = '*'\n");
+    const commands = {
+      id: '#!/bin/sh\n[ "$1" = -u ] && { echo 0; exit 0; }\nexit 0\n',
+      sudo: '#!/bin/sh\nshift 2\nexec "$@"\n',
+      psql: '#!/bin/sh\nprintf "%s\\n" "$*" >> "$PSQL_CAPTURE"\ncase "$*" in *"SHOW config_file;"*) printf "%s\\n" "$PG_CONFIG_FILE";; esac\n',
+      systemctl: '#!/bin/sh\nexit 0\n',
+      ss: '#!/bin/sh\necho "LISTEN 0 128 127.0.0.1:5432 0.0.0.0:*"\n',
+      sed: "#!/bin/sh\nprintf \"listen_addresses = 'localhost'\\n\" > \"$3\"\n",
+    };
+    for (const [command, body] of Object.entries(commands)) {
+      const path = join(bin, command);
+      await writeFile(path, body);
+      await chmod(path, 0o755);
+    }
+    const result = spawnSync("bash", [join(root, "scripts/server/setup-postgres.sh")], {
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        PSQL_CAPTURE: capture,
+        PG_CONFIG_FILE: config,
+        VNUTRI_DB_NAME: "vnutri_test",
+        VNUTRI_DB_USER: "vnutri_app",
+        VNUTRI_DB_MIGRATOR_USER: "vnutri_migrator",
+        VNUTRI_DB_PASSWORD: "app-password",
+        VNUTRI_DB_MIGRATOR_PASSWORD: "migrator-password",
+      },
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+    const psqlArgs = await readFile(capture, "utf8");
+    assert.match(psqlArgs, /-v db_user=vnutri_app/);
+    assert.match(psqlArgs, /-v db_migrator=vnutri_migrator/);
+    assert.match(await readFile(config, "utf8"), /listen_addresses = 'localhost'/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("restore-check refuses a TEST_DB that matches the production database before dropping anything", async () => {
   const directory = await mkdtemp(join(tmpdir(), "vnutri-restore-safety-test-"));
   try {

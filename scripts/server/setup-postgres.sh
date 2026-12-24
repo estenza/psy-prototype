@@ -44,7 +44,7 @@ run_psql -d postgres \
   -v db_name="$DB_NAME" -v db_user="$DB_USER" -v db_password="$DB_PASSWORD" \
   -v db_migrator="$DB_MIGRATOR_USER" -v db_migrator_password="$DB_MIGRATOR_PASSWORD" \
   -f "$ROOT/scripts/server/postgres-roles-database.sql"
-run_psql -d postgres -v db_name="$DB_NAME" -v db_migrator="$DB_MIGRATOR_USER" \
+run_psql -d postgres -v db_name="$DB_NAME" -v db_user="$DB_USER" -v db_migrator="$DB_MIGRATOR_USER" \
   -f "$ROOT/scripts/server/postgres-database-owner.sql"
 run_psql -d "$DB_NAME" -v db_user="$DB_USER" -v db_migrator="$DB_MIGRATOR_USER" \
   -f "$ROOT/scripts/server/postgres-roles-grants.sql"
