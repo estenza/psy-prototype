@@ -61,7 +61,7 @@ test("email events schema stores metadata without message bodies or OTP codes", 
   }
 });
 
-test("Postbox real mode is required by the latest auth migration and env example", async () => {
+test("SMTP Beget real mode is configured by default and Yandex OAuth remains disabled", async () => {
   const postgresSource = await readProjectFile("src/lib/auth-postgres.ts");
   const envExample = await readProjectFile("infra/vm/app.env.example");
   const migrationFiles = (await readdir(join(projectRoot, "database/migrations")))
@@ -75,9 +75,12 @@ test("Postbox real mode is required by the latest auth migration and env example
   );
   assert.equal(expectedLatestMigration, "0029_auth_rate_limits");
   assert.match(envExample, /EMAIL_DELIVERY_MODE=real/);
-  assert.match(envExample, /EMAIL_PROVIDER=postbox/);
-  assert.match(envExample, /POSTBOX_API_KEY_ID=/);
-  assert.match(envExample, /POSTBOX_API_KEY_SECRET=/);
+  assert.match(envExample, /EMAIL_PROVIDER=smtp/);
+  assert.match(envExample, /AUTH_SMTP_HOST=smtp\.beget\.com/);
+  assert.match(envExample, /AUTH_SMTP_PORT=465/);
+  assert.match(envExample, /AUTH_SMTP_SECURE=true/);
+  assert.match(envExample, /AUTH_SMTP_PASSWORD=/);
+  assert.match(envExample, /YANDEX_OAUTH_ENABLED=false/);
 });
 
 test("production integration endpoints retain configured email, OAuth and worker flows", async () => {
