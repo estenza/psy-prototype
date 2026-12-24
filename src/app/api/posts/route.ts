@@ -74,6 +74,14 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    if (typeof payload.title !== "string" || typeof payload.content !== "string") {
+      return NextResponse.json(
+        { error: "Укажите заголовок и текст публикации." },
+        { status: 400 },
+      );
+    }
+
     const post = await publishPost(currentUser, payload);
 
     return NextResponse.json<PostMutationResponse>({
