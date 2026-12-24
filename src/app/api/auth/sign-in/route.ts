@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  ADMIN_CONSOLE_REQUEST_HEADER,
   ADMIN_ACCESS_KEY_COOKIE_NAME,
   canAccessAdminConsole,
   clearAdminAccessKeyCookie,
@@ -36,7 +37,8 @@ export async function POST(request: NextRequest) {
         request.headers.get("host") ??
         request.nextUrl.host,
     );
-    const adminConsoleRequest = isAdminConsoleHost(requestHost);
+    const adminConsoleRequest = request.headers.get(ADMIN_CONSOLE_REQUEST_HEADER) === "true"
+      && isAdminConsoleHost(requestHost);
     const input = (await request.json()) as AdminAwareSignInInput;
     const adminAccessKey = resolveAdminAccessKey({
       bodyValue: input.adminAccessKey,

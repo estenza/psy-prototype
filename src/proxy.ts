@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
+  ADMIN_CONSOLE_REQUEST_HEADER,
   isAdminConsoleHost,
   normalizeAdminNextPath,
 } from "@/features/admin/lib/admin-console";
@@ -63,8 +64,23 @@ function buildSignInUrl(request: NextRequest) {
 
 export function proxy(request: NextRequest) {
   const requestHost = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? request.nextUrl.host;
-  const adminConsoleRequest = isAdminConsoleHost(requestHost);
-  const adminRoute = isAdminRoute(request.nextUrl.pathname);
+  const adminConsoleHostRequest = isAdminConsoleHost(requestHost);
+  const pathname = request.nextUrl.pathname;
+  const adminRoute = isAdminRoute(pathname);
+  const nextPath = request.nextUrl.searchParams.get("next") ?? "";
+  const adminSignInRequest = pathname === "/sign-in" && /^\/admin(?:\/|$)/.test(nextPath);
+  const adminConsoleRequest = adminConsoleHostRequest && (
+    adminRoute || pathname === "/access" || adminSignInRequest
+  );
+
+  function continueRequest() {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.delete(ADMIN_CONSOLE_REQUEST_HEADER);
+    if (adminConsoleRequest) {
+      requestHeaders.set(ADMIN_CONSOLE_REQUEST_HEADER, "true");
+    }
+    return NextResponse.next({ request: { headers: requestHeaders } });
+  }
 
   function withNoIndex(response: NextResponse) {
     if (adminConsoleRequest) {
@@ -83,26 +99,26 @@ export function proxy(request: NextRequest) {
 
   // Shared public routes and authentication endpoints must remain available.
   if (
-    ADMIN_ALLOWED_EXACT_PATHS.has(request.nextUrl.pathname)
-    || request.nextUrl.pathname.startsWith("/_next/")
-    || request.nextUrl.pathname.startsWith("/api/auth/")
-    || isAdminAuthPagePath(request.nextUrl.pathname)
+    ADMIN_ALLOWED_EXACT_PATHS.has(pathname)
+    || pathname.startsWith("/_next/")
+    || pathname.startsWith("/api/auth/")
+    || isAdminAuthPagePath(pathname)
   ) {
-    const response = NextResponse.next();
-    return isAdminAuthPagePath(request.nextUrl.pathname)
+    const response = continueRequest();
+    return adminConsoleRequest && isAdminAuthPagePath(pathname)
       ? withNoIndex(response)
       : response;
   }
 
-  if (!adminRoute) {
-    return NextResponse.next();
+  if (!adminConsoleRequest) {
+    return continueRequest();
   }
 
   const hasSession = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value?.trim());
 
   // Admin host: no session → redirect to sign-in (or 401 for API)
   if (!hasSession) {
-    if (isApiPath(request.nextUrl.pathname)) {
+    if (isApiPath(pathname)) {
       return withNoIndex(
         NextResponse.json({ error: "Access denied" }, { status: 401 }),
       );
@@ -111,11 +127,11 @@ export function proxy(request: NextRequest) {
   }
 
   // Admin host + session: allow only admin/auth paths
-  if (isAllowedAdminPath(request.nextUrl.pathname)) {
-    return withNoIndex(NextResponse.next());
+  if (isAllowedAdminPath(pathname)) {
+    return withNoIndex(continueRequest());
   }
 
-  if (isApiPath(request.nextUrl.pathname)) {
+  if (isApiPath(pathname)) {
     return withNoIndex(
       NextResponse.json({ error: "Not found" }, { status: 404 }),
     );

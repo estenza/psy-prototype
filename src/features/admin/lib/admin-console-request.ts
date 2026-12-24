@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies, headers } from "next/headers";
 import {
+  ADMIN_CONSOLE_REQUEST_HEADER,
   ADMIN_ACCESS_KEY_COOKIE_NAME,
   isAdminConsoleHost,
   normalizeHost,
@@ -42,5 +43,7 @@ export async function getAdminAccessKey() {
 }
 
 export async function isAdminConsoleRequest() {
-  return isAdminConsoleHost(await getRequestHost());
+  const requestHeaders = await getRequestHeaders();
+  return requestHeaders.get(ADMIN_CONSOLE_REQUEST_HEADER) === "true"
+    && isAdminConsoleHost(normalizeHost(requestHeaders.get("host")));
 }

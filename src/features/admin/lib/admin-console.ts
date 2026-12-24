@@ -4,6 +4,7 @@ import { getAppEnvironment } from "@/lib/app-env";
 import { isAdminAccessKeyValid } from "@/features/admin/lib/admin-access-key-policy";
 
 export const ADMIN_ACCESS_KEY_COOKIE_NAME = "admin-access-key";
+export const ADMIN_CONSOLE_REQUEST_HEADER = "x-vnutri-admin-console-request";
 const DEFAULT_ADMIN_ACCESS_PROOF_TTL_SECONDS = 60 * 60;
 
 let hasValidatedAdminConfig = false;
