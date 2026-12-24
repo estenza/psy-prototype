@@ -1,7 +1,7 @@
 [Unit]
 Description=vnutri PostgreSQL restore check
-Wants=network-online.target postgresql.service
-After=network-online.target postgresql.service
+Wants=postgresql.service
+After=postgresql.service
 
 [Service]
 Type=oneshot

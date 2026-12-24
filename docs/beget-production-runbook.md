@@ -4,7 +4,7 @@
 
 GitHub environment `production` использует `BEGET_DEPLOY_KEY` и `BEGET_SSH_HOST_KEY`. SSH доступен на порту `2222`, поэтому workflow подключается с `ssh -p 2222`, а `BEGET_SSH_HOST_KEY` должен содержать запись для `[62.113.104.232]:2222`. Не принимайте результат `ssh-keyscan` за проверку подлинности. Получите ожидаемый Ed25519 fingerprint у поддержки Beget или из панели управления по независимому защищённому каналу. Сохраните candidate key через `ssh-keyscan -p 2222 -t ed25519 62.113.104.232 > /tmp/beget-known-hosts`, проверьте `ssh-keygen -lf /tmp/beget-known-hosts` и сравните fingerprint с независимым значением Beget. В GitHub сохраняйте строку из файла только после совпадения.
 
-В `/etc/vnutri/app.env` хранятся только runtime-переменные приложения. Создайте файл с правами `root:vnutri`, `0640`. Используемые приложением SMTP-переменные совпадают с [app.env.example](../infra/vm/app.env.example): `EMAIL_DELIVERY_MODE`, `EMAIL_PROVIDER`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `POSTBOX_SMTP_HOST`, `POSTBOX_SMTP_PORT`, `POSTBOX_API_KEY_ID`, `POSTBOX_API_KEY_SECRET`. Для legacy SMTP доступны `AUTH_SMTP_HOST`, `AUTH_SMTP_PORT`, `AUTH_SMTP_SECURE`, `AUTH_SMTP_USERNAME`, `AUTH_SMTP_PASSWORD`, `AUTH_SMTP_HELO_HOST`. При SMTP AUTH TLS/STARTTLS обязателен.
+В `/etc/vnutri/app.env` хранятся только runtime-переменные приложения. Создайте файл с правами `root:vnutri`, `0640`. Production использует SMTP Beget через настройки `EMAIL_DELIVERY_MODE=real`, `EMAIL_PROVIDER=smtp`, `EMAIL_FROM`, `AUTH_SMTP_HOST=smtp.beget.com`, `AUTH_SMTP_PORT=465`, `AUTH_SMTP_SECURE=true`, `AUTH_SMTP_USERNAME`, `AUTH_SMTP_PASSWORD` и `AUTH_SMTP_HELO_HOST`. SMTP AUTH без TLS или STARTTLS приложением отклоняется. Реквизиты SMTP храните только в `app.env`. Подробный порядок создания почтового ящика описан в [настройке SMTP](email-smtp-setup.md).
 
 Создайте `/etc/vnutri/migration.env` отдельно от runtime-файла, владелец `root:root`, права `0600`. Он содержит только `AUTH_MIGRATION_DATABASE_URL` для роли `vnutri_migrator`. `vnutri.service` этот файл не загружает.
 
@@ -39,9 +39,9 @@ SQL
 
 Проверьте, что обновлена ровно одна запись и адрес входит в `ADMIN_ALLOWED_EMAILS`. После этого доступ требует одновременно действующую сессию, роль модератора, allowlist email, правильный console host и `ADMIN_ACCESS_KEY`. Не выдавайте эти реквизиты в GitHub, кроме SSH deploy key.
 
-## Yandex ID и OAuth
+## Yandex ID
 
-В production Yandex ID выключен по умолчанию (`YANDEX_OAUTH_ENABLED=false`). Текущий browser flow использует `sessionStorage` для nonce состояния OAuth, это не HttpOnly cookie и не PKCE. Не включайте интеграцию, пока отдельно не проверены настройки OAuth-приложения Yandex и допустимость текущего flow. После такой проверки её можно явно включить значением `YANDEX_OAUTH_ENABLED=true` и задать `YANDEX_CLIENT_ID` и зарегистрированный `YANDEX_REDIRECT_URI`.
+Yandex ID отключён (`YANDEX_OAUTH_ENABLED=false`). Production не требует Yandex Cloud, OAuth-реквизитов или ресурсов Yandex Cloud.
 
 ## Релизы, откат и уведомления
 
@@ -51,9 +51,11 @@ Nginx проксирует запросы к `127.0.0.1:3210`; `client_max_body_
 
 После успешного локального health check deploy script сохраняет точную предыдущую ссылку в `/opt/vnutri/previous-release`. Workflow отправляет команду rollback только если команда deploy завершилась успешно, а внешний health check завершился ошибкой. Откат однократный, повторная команда без сохранённой цели завершается без изменения текущего релиза. При первом деплое цели для rollback нет.
 
-## Backup и проверка восстановления
+## Локальный backup и проверка восстановления
 
-Создайте `/etc/vnutri/backup.env` с владельцем `root:vnutri`, mode `0640`, и реквизитами Object Storage из [backup.env.example](../infra/vm/backup.env.example). После проверки доступа к Object Storage установите и включите существующие backup unit-файлы:
+Создайте `/etc/vnutri/backup.env` с владельцем `root:vnutri`, mode `0640`, по [backup.env.example](../infra/vm/backup.env.example). Для локальных ежедневных копий S3-реквизиты не нужны. Скрипт `backup-postgres.sh` создаёт и проверяет custom dump, оставляет последние семь копий в `/var/backups/vnutri/postgres`, затем опционально выгружает его в S3-совместимое хранилище, только если заданы все необходимые реквизиты. Сбой внешней выгрузки не удаляет успешную локальную копию. Скрипт `test-restore-postgres.sh` еженедельно восстанавливает последнюю локальную копию во временную БД с суффиксом `_restore_test`, проверяет архив и обязательные таблицы, затем удаляет тестовую БД. Он не подключается к S3.
+
+Установите и включите backup unit-файлы:
 
 ```bash
 sudo install -m 0644 /opt/vnutri/current/infra/vm/systemd/vnutri-postgres-backup.{service,timer} /etc/systemd/system/
@@ -62,12 +64,14 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now vnutri-postgres-backup.timer vnutri-restore-check.timer
 ```
 
+В панели Beget откройте VPS и раздел `Backup`/`Резервные копии`. Убедитесь, что для текущего VPS отображаются автоматические копии, проверьте дату самой свежей копии и условия хранения в панели. Это отдельная копия всего VPS, а локальные PostgreSQL dumps остаются дополнительной ежедневной точкой восстановления. Если позже будет настроено защищённое внешнее S3-совместимое хранилище, заполните необязательные поля `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `S3_ENDPOINT_URL` и `VNUTRI_BACKUP_BUCKET` в `backup.env`. До этого отсутствие внешнего хранилища не влияет на ежедневные локальные копии и проверку восстановления.
+
 Unit-файлы используют `/opt/vnutri/current`, а не устаревший `/opt/vnutri/app`. Restore-check допускает только имя БД с суффиксом `_restore_test` и сравнивает его со всеми настроенными production DB names до любых drop/create действий. Архив помещается в `/var/tmp` с владельцем `postgres` и mode `0600`.
 
 Проверки состояния:
 
 ```bash
-systemctl status vnutri.service vnutri-domain-events.timer
+systemctl status vnutri.service vnutri-domain-events.timer vnutri-postgres-backup.timer vnutri-restore-check.timer
 systemctl list-timers 'vnutri-*'
 journalctl -u vnutri.service -n 100 --no-pager
 curl -fsS http://127.0.0.1:3210/api/health

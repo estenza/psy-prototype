@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 0077
 
 BACKUP_ENV_FILE="${BACKUP_ENV_FILE:-/etc/vnutri/backup.env}"
 APP_ENV_FILE="${APP_ENV_FILE:-/etc/vnutri/app.env}"
@@ -7,6 +8,7 @@ LOG_FILE="${LOG_FILE:-/var/log/vnutri/restore-check.log}"
 POSTGRES_OS_USER="${POSTGRES_OS_USER:-postgres}"
 TEST_DB="${TEST_DB:-vnutri_restore_test}"
 KEEP_DB="false"
+mkdir -p "$(dirname "$LOG_FILE")"
 
 run_postgres() {
   if [[ "$(id -un)" == "$POSTGRES_OS_USER" ]]; then
@@ -41,21 +43,20 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-[[ -f "$BACKUP_ENV_FILE" ]] || die "Missing backup env file: $BACKUP_ENV_FILE"
 [[ -f "$APP_ENV_FILE" ]] || die "Missing app env file: $APP_ENV_FILE"
 
-set -a
-# shellcheck disable=SC1090
-source "$BACKUP_ENV_FILE"
-set +a
+if [[ -f "$BACKUP_ENV_FILE" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$BACKUP_ENV_FILE"
+  set +a
+fi
 set -a
 # This file is read only to protect the live database name. No app credentials are used.
 # shellcheck disable=SC1090
 source "$APP_ENV_FILE"
 set +a
 
-[[ -n "${VNUTRI_BACKUP_BUCKET:-}" ]] || die "VNUTRI_BACKUP_BUCKET is required."
-[[ -n "${S3_ENDPOINT_URL:-}" ]] || die "S3_ENDPOINT_URL is required."
 [[ "$TEST_DB" =~ ^[a-zA-Z0-9_]+_restore_test$ ]] || die "TEST_DB must end in _restore_test. Refusing destructive operation."
 PRODUCTION_DB_NAME="${VNUTRI_DB_NAME:-}"
 PROTECTED_DB_NAMES=()
@@ -70,30 +71,26 @@ for protected_database in "${PROTECTED_DB_NAMES[@]}"; do
   [[ "$TEST_DB" != "$protected_database" ]] || die "TEST_DB matches the production database. Refusing to drop it."
 done
 
-PREFIX="${VNUTRI_BACKUP_PREFIX:-postgres}"
+LOCAL_DIR="${VNUTRI_BACKUP_LOCAL_DIR:-/var/backups/vnutri/postgres}"
+[[ -d "$LOCAL_DIR" ]] || die "Local backup directory does not exist: $LOCAL_DIR"
+LOCAL_DUMPS=()
+while IFS= read -r backup_file; do
+  [[ -n "$backup_file" ]] && LOCAL_DUMPS+=("$backup_file")
+done < <(find "$LOCAL_DIR" -maxdepth 1 -type f -name 'vnutri-*.dump' -print | LC_ALL=C sort)
+[[ ${#LOCAL_DUMPS[@]} -gt 0 ]] || die "No local PostgreSQL backups found in $LOCAL_DIR"
+LOCAL_DUMP="${LOCAL_DUMPS[$((${#LOCAL_DUMPS[@]} - 1))]}"
+
 WORK_DIR="$(mktemp -d "${VNUTRI_RESTORE_TMP_ROOT:-/var/tmp}/vnutri-restore.XXXXXX")"
 chown "$POSTGRES_OS_USER" "$WORK_DIR"
 chmod 0700 "$WORK_DIR"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
-latest_key="$(
-  aws --endpoint-url "$S3_ENDPOINT_URL" s3 ls "s3://${VNUTRI_BACKUP_BUCKET}/${PREFIX}/" \
-    | awk '{print $4}' \
-    | grep '^vnutri-.*\.dump$' \
-    | sort \
-    | tail -n 1 \
-    || true
-)"
-
-[[ -n "$latest_key" ]] || die "No backups found in s3://${VNUTRI_BACKUP_BUCKET}/${PREFIX}/"
-
-local_dump="${WORK_DIR}/${latest_key}"
-log "Downloading ${latest_key}"
-aws --endpoint-url "$S3_ENDPOINT_URL" s3 cp \
-  "s3://${VNUTRI_BACKUP_BUCKET}/${PREFIX}/${latest_key}" "$local_dump" \
-  >/dev/null
+local_dump="${WORK_DIR}/$(basename "$LOCAL_DUMP")"
+log "Testing local backup $(basename "$LOCAL_DUMP")"
+cp "$LOCAL_DUMP" "$local_dump"
 chown "$POSTGRES_OS_USER" "$local_dump"
 chmod 0600 "$local_dump"
+run_postgres pg_restore --list "$local_dump" >/dev/null || die "Backup archive is not readable by PostgreSQL tools."
 
 log "Recreating test database ${TEST_DB}"
 run_postgres dropdb --if-exists "$TEST_DB"
@@ -113,7 +110,7 @@ print_table_count() {
     row_count="$(run_postgres psql -Atqc "SELECT COUNT(*) FROM public.${table_name};" -d "$TEST_DB")"
     log "${table_name}=${row_count}"
   else
-    log "${table_name}=missing"
+    die "Required table ${table_name} is missing from the restored database."
   fi
 }
 

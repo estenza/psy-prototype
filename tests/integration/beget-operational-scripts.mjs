@@ -152,23 +152,19 @@ test("restore archive is placed in a private directory owned by the configured r
     const logFile = join(directory, "restore.log");
     await mkdir(bin);
     await makeFakeCommands(bin);
-    const awsScript = [
-      "#!/bin/sh",
-      'if [ "$4" = ls ]; then echo \'2026-01-01 00:00:00 10 vnutri-test.dump\'; else for arg do target="$arg"; done; printf data > "$target"; fi',
-      "",
-    ].join("\n");
-    await writeFile(join(bin, "aws"), awsScript);
     await writeFile(join(bin, "pg_restore"), '#!/bin/sh\nfor arg do last=$arg; done\ntest -r "$last" || exit 7\necho "readable:$last" >> "$SUDO_CAPTURE"\n');
-    await writeFile(join(bin, "psql"), '#!/bin/sh\necho f\n');
+    await writeFile(join(bin, "psql"), '#!/bin/sh\ncase "$*" in *to_regclass*) echo t;; *) echo 0;; esac\n');
     await writeFile(join(bin, "dropdb"), '#!/bin/sh\nexit 0\n');
     await writeFile(join(bin, "createdb"), '#!/bin/sh\nexit 0\n');
-    await chmod(join(bin, "aws"), 0o755);
     await chmod(join(bin, "pg_restore"), 0o755);
     await chmod(join(bin, "psql"), 0o755);
     await chmod(join(bin, "dropdb"), 0o755);
     await chmod(join(bin, "createdb"), 0o755);
     await writeFile(appEnv, "AUTH_DATABASE_URL=postgresql://vnutri_app:private-value@127.0.0.1/live_db\n");
-    await writeFile(backupEnv, "VNUTRI_BACKUP_BUCKET=test-bucket\nS3_ENDPOINT_URL=https://example.invalid\n");
+    const backupDirectory = join(directory, "backups");
+    await mkdir(backupDirectory);
+    await writeFile(join(backupDirectory, "vnutri-20260101T000000Z.dump"), "test archive");
+    await writeFile(backupEnv, `VNUTRI_BACKUP_LOCAL_DIR=${backupDirectory}\n`);
     const result = spawnSync("bash", [join(root, "scripts/server/test-restore-postgres.sh")], {
       env: {
         ...process.env,

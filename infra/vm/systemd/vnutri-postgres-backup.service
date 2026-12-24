@@ -1,7 +1,7 @@
 [Unit]
-Description=vnutri PostgreSQL backup to Yandex Object Storage
-Wants=network-online.target postgresql.service
-After=network-online.target postgresql.service
+Description=Daily local vnutri PostgreSQL backup with optional off-VPS copy
+Wants=postgresql.service
+After=postgresql.service
 
 [Service]
 Type=oneshot
