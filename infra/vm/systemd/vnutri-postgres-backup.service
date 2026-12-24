@@ -7,5 +7,5 @@ After=postgresql.service
 Type=oneshot
 User=vnutri
 Group=vnutri
-WorkingDirectory=/opt/vnutri/current
-ExecStart=/opt/vnutri/current/scripts/server/backup-postgres.sh
+WorkingDirectory=/opt/vnutri/ops
+ExecStart=/opt/vnutri/ops/backup-postgres.sh

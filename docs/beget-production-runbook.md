@@ -55,18 +55,23 @@ Nginx проксирует запросы к `127.0.0.1:3210`; `client_max_body_
 
 Создайте `/etc/vnutri/backup.env` с владельцем `root:vnutri`, mode `0640`, по [backup.env.example](../infra/vm/backup.env.example). Для локальных ежедневных копий S3-реквизиты не нужны. Скрипт `backup-postgres.sh` создаёт и проверяет custom dump, оставляет последние семь копий в `/var/backups/vnutri/postgres`, затем опционально выгружает его в S3-совместимое хранилище, только если заданы все необходимые реквизиты. Сбой внешней выгрузки не удаляет успешную локальную копию. Скрипт `test-restore-postgres.sh` еженедельно восстанавливает последнюю локальную копию во временную БД с суффиксом `_restore_test`, проверяет архив, а если схема уже мигрирована — основные таблицы, затем удаляет тестовую БД. Он не подключается к S3.
 
-Установите и включите backup unit-файлы:
+Установите проверенные backup-скрипты в постоянный операционный каталог и включите unit-файлы:
 
 ```bash
-sudo install -m 0644 /opt/vnutri/current/infra/vm/systemd/vnutri-postgres-backup.{service,timer} /etc/systemd/system/
-sudo install -m 0644 /opt/vnutri/current/infra/vm/systemd/vnutri-restore-check.{service,timer} /etc/systemd/system/
+sudo install -d -o root -g root -m 0755 /opt/vnutri/ops
+sudo install -o root -g root -m 0755 scripts/server/backup-postgres.sh /opt/vnutri/ops/backup-postgres.sh
+sudo install -o root -g root -m 0755 scripts/server/test-restore-postgres.sh /opt/vnutri/ops/test-restore-postgres.sh
+sudo install -o root -g root -m 0644 infra/vm/systemd/vnutri-postgres-backup.service /etc/systemd/system/
+sudo install -o root -g root -m 0644 infra/vm/systemd/vnutri-postgres-backup.timer /etc/systemd/system/
+sudo install -o root -g root -m 0644 infra/vm/systemd/vnutri-restore-check.service /etc/systemd/system/
+sudo install -o root -g root -m 0644 infra/vm/systemd/vnutri-restore-check.timer /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now vnutri-postgres-backup.timer vnutri-restore-check.timer
 ```
 
 В панели Beget откройте VPS и раздел `Backup`/`Резервные копии`. Убедитесь, что для текущего VPS отображаются автоматические копии, проверьте дату самой свежей копии и условия хранения в панели. Это отдельная копия всего VPS, а локальные PostgreSQL dumps остаются дополнительной ежедневной точкой восстановления. Если позже будет настроено защищённое внешнее S3-совместимое хранилище, заполните необязательные поля `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `S3_ENDPOINT_URL` и `VNUTRI_BACKUP_BUCKET` в `backup.env`. До этого отсутствие внешнего хранилища не влияет на ежедневные локальные копии и проверку восстановления.
 
-Unit-файлы используют `/opt/vnutri/current`, а не устаревший `/opt/vnutri/app`. Restore-check допускает только имя БД с суффиксом `_restore_test` и сравнивает его со всеми настроенными production DB names до любых drop/create действий. Архив помещается в `/var/tmp` с владельцем `postgres` и mode `0600`.
+Unit-файлы используют постоянный каталог `/opt/vnutri/ops`, поэтому backup и restore-check можно включить до первого app-релиза. Restore-check допускает только имя БД с суффиксом `_restore_test` и сравнивает его со всеми настроенными production DB names до любых drop/create действий. Архив помещается в `/var/tmp` с владельцем `postgres` и mode `0600`.
 
 Проверки состояния:
 
