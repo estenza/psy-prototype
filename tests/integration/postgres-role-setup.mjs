@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import pg from "pg";
@@ -91,9 +91,6 @@ test("backup and restore-check scripts dump and restore a temporary PostgreSQL d
   const restoreDb = `vnutri_${suffix}_restore_test`;
   const admin = new Client({ connectionString: adminUrl });
   const directory = await mkdtemp(join(tmpdir(), "vnutri-backup-restore-test-"));
-  const bin = join(directory, "bin");
-  const archive = join(directory, "s3-object.dump");
-  await mkdir(bin);
   const sourceUrl = new URL(adminUrl);
   sourceUrl.pathname = `/${sourceDb}`;
   try {
@@ -103,33 +100,24 @@ test("backup and restore-check scripts dump and restore a temporary PostgreSQL d
     await source.connect();
     try {
       await source.query("CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL)");
+      await source.query("CREATE TABLE posts (id INTEGER PRIMARY KEY)");
+      await source.query("CREATE TABLE post_comments (id INTEGER PRIMARY KEY)");
+      await source.query("CREATE TABLE specialist_applications (id INTEGER PRIMARY KEY)");
       await source.query("INSERT INTO users VALUES (41, 'backup-proof@example.test')");
     } finally {
       await source.end();
     }
 
-    const aws = [
-      "#!/bin/sh",
-      'if [ "$4" = ls ]; then echo \'2026-01-01 00:00:00 10 vnutri-test.dump\'; exit 0; fi',
-      'for arg do previous="$target"; target="$arg"; done',
-      'if echo "$previous" | grep -q "^s3://"; then cp "$AWS_DUMP_PATH" "$target"; else cp "$previous" "$AWS_DUMP_PATH"; fi',
-      "",
-    ].join("\n");
-    await writeFile(join(bin, "aws"), aws);
-    await chmod(join(bin, "aws"), 0o755);
     const appEnv = join(directory, "app.env");
     const backupEnv = join(directory, "backup.env");
     const backupDir = join(directory, "local-backups");
     await writeFile(appEnv, `AUTH_DATABASE_URL=${sourceUrl.toString()}\n`);
-    await writeFile(backupEnv, "VNUTRI_BACKUP_BUCKET=unit-test-bucket\nVNUTRI_BACKUP_PREFIX=postgres\nS3_ENDPOINT_URL=https://unit-test.invalid\n");
+    await writeFile(backupEnv, `VNUTRI_BACKUP_LOCAL_DIR=${backupDir}\nVNUTRI_BACKUP_RETENTION_COUNT=7\n`);
     const sharedEnv = {
       ...process.env,
-      PATH: `${bin}:${process.env.PATH}`,
       APP_ENV_FILE: appEnv,
       BACKUP_ENV_FILE: backupEnv,
       LOG_FILE: join(directory, "operation.log"),
-      VNUTRI_BACKUP_LOCAL_DIR: backupDir,
-      AWS_DUMP_PATH: archive,
       PGHOST: new URL(adminUrl).hostname,
       PGPORT: new URL(adminUrl).port || "5432",
       PGUSER: new URL(adminUrl).username,
@@ -137,7 +125,9 @@ test("backup and restore-check scripts dump and restore a temporary PostgreSQL d
     };
     const backupResult = spawnSync("bash", [join(root, "scripts/server/backup-postgres.sh")], { env: sharedEnv, encoding: "utf8" });
     assert.equal(backupResult.status, 0, `${backupResult.stdout}\n${backupResult.stderr}`);
-    assert.equal((await readFile(archive)).length > 100, true);
+    const backupNames = await readdir(backupDir);
+    assert.equal(backupNames.length, 1);
+    assert.equal((await readFile(join(backupDir, backupNames[0]))).length > 100, true);
 
     const restoreResult = spawnSync("bash", [join(root, "scripts/server/test-restore-postgres.sh"), "--keep-db"], {
       env: { ...sharedEnv, TEST_DB: restoreDb, POSTGRES_OS_USER: process.env.USER },
