@@ -141,6 +141,7 @@ exit 99
 
     assert.equal(result.status, 0, result.stderr || result.stdout);
     assert.match(result.stdout, /Testing local backup vnutri-20260102T000000Z\.dump/);
+    assert.match(result.stdout, /no public tables yet/);
     assert.match(result.stdout, /Restore check completed/);
     const commands = await readFile(calls, "utf8");
     assert.match(commands, /create:vnutri_restore_test/);

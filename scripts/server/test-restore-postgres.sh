@@ -99,7 +99,11 @@ run_postgres createdb "$TEST_DB"
 log "Restoring backup into ${TEST_DB}"
 run_postgres pg_restore --no-owner --no-acl --dbname "$TEST_DB" "$local_dump"
 
-log "Checking restored tables"
+PUBLIC_TABLE_COUNT="$(run_postgres psql -Atqc "SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public';" -d "$TEST_DB")"
+if [[ "$PUBLIC_TABLE_COUNT" == "0" ]]; then
+  log "Restored database has no public tables yet; schema migrations have not been applied"
+else
+  log "Checking restored tables"
 print_table_count() {
   local table_name="$1"
   local exists
@@ -118,6 +122,7 @@ print_table_count users
 print_table_count posts
 print_table_count post_comments
 print_table_count specialist_applications
+fi
 
 if [[ "$KEEP_DB" != "true" ]]; then
   log "Dropping test database ${TEST_DB}"
