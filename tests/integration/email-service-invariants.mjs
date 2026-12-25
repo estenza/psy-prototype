@@ -73,7 +73,7 @@ test("SMTP Beget real mode is configured by default and Yandex OAuth remains dis
     postgresSource,
     /LATEST_AUTH_POSTGRES_MIGRATION\s*=\s*readAuthPostgresMigrationFiles\(\)\.at\(-1\)\?\.version/,
   );
-  assert.equal(expectedLatestMigration, "0029_auth_rate_limits");
+  assert.equal(expectedLatestMigration, "0030_post_views");
   assert.match(envExample, /EMAIL_DELIVERY_MODE=real/);
   assert.match(envExample, /EMAIL_PROVIDER=smtp/);
   assert.match(envExample, /AUTH_SMTP_HOST=smtp\.beget\.com/);

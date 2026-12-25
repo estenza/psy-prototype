@@ -7,7 +7,7 @@ import {
   queryAuthPostgres,
   type AuthPostgresTransaction,
 } from "@/lib/auth-postgres";
-import { getDatabase } from "@/lib/db";
+import { getDatabase, runDatabaseTransaction } from "@/lib/db";
 import { enqueueDomainEvent } from "@/lib/domain-events/outbox";
 import { sanitizeRichHtml } from "@/lib/safe-html";
 import { runStorageUnitOfWork } from "@/lib/unit-of-work";
@@ -955,18 +955,49 @@ export async function findPostById(postId: string, currentUser: SessionUser | nu
   return row ? mapPost(row, currentUser) : null;
 }
 
-export async function incrementPostViews(postId: string) {
+export async function incrementPostViews(postId: string, viewerUserId: string) {
   if (isPostgresAuthEnabled()) {
     await queryAuthPostgres(
-      "UPDATE posts SET views_count = views_count + 1 WHERE id = $1",
-      [postId],
+      `WITH inserted AS (
+        INSERT INTO post_views (post_id, user_id, created_at)
+        SELECT posts.id, $2, NOW()
+        FROM posts
+        WHERE posts.id = $1
+          AND posts.status = 'published'
+          AND posts.author_user_id <> $2
+        ON CONFLICT (post_id, user_id) DO NOTHING
+        RETURNING post_id
+      )
+      UPDATE posts
+      SET views_count = views_count + 1
+      FROM inserted
+      WHERE posts.id = inserted.post_id`,
+      [postId, viewerUserId],
     );
     return;
   }
 
-  getDatabase()
-    .prepare("UPDATE posts SET views_count = views_count + 1 WHERE id = ?")
-    .run(postId);
+  const createdAt = new Date().toISOString();
+
+  runDatabaseTransaction((database) => {
+    const result = database
+      .prepare(
+        `INSERT INTO post_views (post_id, user_id, created_at)
+         SELECT posts.id, ?, ?
+         FROM posts
+         WHERE posts.id = ?
+           AND posts.status = 'published'
+           AND posts.author_user_id <> ?
+         ON CONFLICT (post_id, user_id) DO NOTHING`,
+      )
+      .run(viewerUserId, createdAt, postId, viewerUserId);
+
+    if (result.changes > 0) {
+      database
+        .prepare("UPDATE posts SET views_count = views_count + 1 WHERE id = ?")
+        .run(postId);
+    }
+  });
 }
 
 export async function createPost(input: PostMutationInput) {

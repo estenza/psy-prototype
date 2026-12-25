@@ -23,9 +23,18 @@ function openDatabase() {
       id TEXT PRIMARY KEY,
       author_user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
       title TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'published',
       comments_count INTEGER NOT NULL DEFAULT 0,
       likes_count INTEGER NOT NULL DEFAULT 0,
+      views_count INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE post_views (
+      post_id TEXT NOT NULL REFERENCES posts (id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (post_id, user_id)
     );
 
     CREATE TABLE post_reactions (
@@ -518,6 +527,65 @@ test("deleting a post cascades comments, reactions, follows and notifications", 
     assert.equal(readCount(database, "SELECT COUNT(*) AS count FROM post_comments"), 0);
     assert.equal(readCount(database, "SELECT COUNT(*) AS count FROM post_reactions"), 0);
     assert.equal(readCount(database, "SELECT COUNT(*) AS count FROM user_notifications"), 0);
+  } finally {
+    close();
+  }
+});
+
+test("post views are deduplicated per viewer, exclude the author and cascade on post delete", () => {
+  const { database, close } = openDatabase();
+  const recordView = (postId, viewerUserId) => {
+    database.exec("BEGIN IMMEDIATE;");
+    try {
+      const result = database
+        .prepare(
+          `INSERT INTO post_views (post_id, user_id, created_at)
+           SELECT posts.id, ?, ?
+           FROM posts
+           WHERE posts.id = ?
+             AND posts.status = 'published'
+             AND posts.author_user_id <> ?
+           ON CONFLICT (post_id, user_id) DO NOTHING`,
+        )
+        .run(viewerUserId, now(), postId, viewerUserId);
+
+      if (result.changes > 0) {
+        database
+          .prepare("UPDATE posts SET views_count = views_count + 1 WHERE id = ?")
+          .run(postId);
+      }
+      database.exec("COMMIT;");
+    } catch (error) {
+      database.exec("ROLLBACK;");
+      throw error;
+    }
+  };
+
+  try {
+    insertUser(database, "author");
+    insertUser(database, "reader-1");
+    insertUser(database, "reader-2");
+    insertPost(database, "post-1", "author");
+    database
+      .prepare("INSERT INTO posts (id, author_user_id, title, status, created_at) VALUES (?, ?, ?, 'hidden', ?)")
+      .run("post-hidden", "author", "Hidden", now());
+
+    recordView("post-1", "author");
+    assert.equal(readCount(database, "SELECT views_count AS count FROM posts WHERE id = ?", "post-1"), 0);
+
+    recordView("post-1", "reader-1");
+    recordView("post-1", "reader-1");
+    assert.equal(readCount(database, "SELECT views_count AS count FROM posts WHERE id = ?", "post-1"), 1);
+
+    recordView("post-1", "reader-2");
+    assert.equal(readCount(database, "SELECT views_count AS count FROM posts WHERE id = ?", "post-1"), 2);
+    assert.equal(readCount(database, "SELECT COUNT(*) AS count FROM post_views WHERE post_id = ?", "post-1"), 2);
+
+    recordView("post-hidden", "reader-1");
+    assert.equal(readCount(database, "SELECT views_count AS count FROM posts WHERE id = ?", "post-hidden"), 0);
+
+    database.prepare("DELETE FROM posts WHERE id = ?").run("post-1");
+    assert.equal(readCount(database, "SELECT COUNT(*) AS count FROM post_views"), 0);
   } finally {
     close();
   }

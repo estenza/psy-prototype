@@ -580,6 +580,22 @@ function createPostsTable(database: DatabaseSync) {
   `);
 }
 
+function createPostViewsTable(database: DatabaseSync) {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS post_views (
+      post_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (post_id, user_id),
+      FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS post_views_user_id_idx
+      ON post_views (user_id);
+  `);
+}
+
 function ensurePostsTableColumns(database: DatabaseSync) {
   const columns = new Set(readTableColumns(database, "posts").map((column) => column.name));
 
@@ -1492,6 +1508,7 @@ function initializeDatabase(database: DatabaseSync) {
   migrateLegacyPostTables(database);
   createPostsTable(database);
   ensurePostsTableColumns(database);
+  createPostViewsTable(database);
   createUserIgnoredAuthorsTable(database);
   createUserBlockedAuthorsTable(database);
   createUserBookmarksTable(database);

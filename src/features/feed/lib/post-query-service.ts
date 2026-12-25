@@ -43,11 +43,11 @@ export async function registerPostView(
   postId: string,
   viewer: SessionUser | null,
 ) {
-  if (!viewer) {
+  if (!viewer || !postId.trim()) {
     return;
   }
 
-  await incrementPostViews(postId);
+  await incrementPostViews(postId, viewer.id);
 }
 
 export function listAuthorProfilePosts(
