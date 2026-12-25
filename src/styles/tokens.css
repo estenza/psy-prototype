@@ -37,7 +37,7 @@
   --neutral-base: oklch(22% 0.024 265);
   --neutral-inverse: #fff;
   --neutral-white: #fff;
-  --neutral-canvas: color-mix(in oklab, var(--neutral-base) 5%, var(--neutral-inverse));
+  --neutral-canvas: #eff4f8;
   --neutral-surface: var(--neutral-white);
   --neutral-surface-secondary: color-mix(in oklab, var(--neutral-base) 4%, var(--neutral-inverse));
   --neutral-surface-tertiary: color-mix(in oklab, var(--neutral-base) 7%, var(--neutral-inverse));
@@ -157,6 +157,7 @@
 [data-theme="dark"] {
   --neutral-base: oklch(91% 0.012 255);
   --neutral-inverse: oklch(14% 0.018 255);
+  --neutral-canvas: color-mix(in oklab, var(--neutral-base) 5%, var(--neutral-inverse));
   --neutral-separator: color-mix(in oklab, var(--neutral-base) 14%, transparent);
   --separator-primary: color-mix(in oklab, var(--separator) 92%, var(--foreground) 8%);
   --separator-strong: color-mix(in oklab, var(--separator) 78%, var(--foreground) 22%);
